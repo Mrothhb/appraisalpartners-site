@@ -222,7 +222,7 @@
   <main id="main" tabindex="-1">
 
   <h1>Tell us what you need.</h1>
-  <p class="lede">Choose a free UAD 3.6 tryout or a live order. This first step collects no property address, borrower name or assignment documents. Matt reviews the request before emailing the Restricted upload folder.</p>
+  <p class="lede">Choose a free UAD 3.6 tryout or a live order. This first step collects no property address, borrower name or assignment documents. We email you a private link to send your files.</p>
 
   <fieldset class="modepick">
     <legend>Choose one</legend>
@@ -342,14 +342,14 @@
 
     <button class="btn" id="submit-intake" type="submit" disabled>Submit free tryout request</button>
     <div class="form-result" id="intake-result" role="status" aria-live="polite" hidden></div>
-    <p class="fineprint">This submits the request only, not the assignment documents. Uploading to the Restricted folder authorizes storage for intake; it does not start production. One free tryout per appraiser or firm, subject to scope &amp; capacity. Prefer email? <a id="email-fallback" href="mailto:mrr@appraisalpartners.net?subject=Free%20past-report%20trial">mrr@appraisalpartners.net</a>.</p>
+    <p class="fineprint">This submits the request only, not the assignment documents. Uploading through your private link authorizes storage for intake; it does not start production. One free tryout per appraiser or firm, subject to scope &amp; capacity. Prefer email? <a id="email-fallback" href="mailto:mrr@appraisalpartners.net?subject=Free%20past-report%20trial">mrr@appraisalpartners.net</a>.</p>
   </form>
 
   <section id="next">
     <h2>After you submit</h2>
     <ol class="steps">
-      <li><span class="n">1.</span><span><strong>Matt reviews your request.</strong> If it may fit, he emails your AP order number, Restricted upload folder, private tracker &amp; the right checklist. The website does not send an automatic confirmation email.</span></li>
-      <li><span class="n">2.</span><span><strong>You upload the checklist items and reply UPLOAD COMPLETE when finished.</strong> Matt reviews fit, scope, software &amp; capacity; there is no separate packet-receipt email.</span></li>
+      <li><span class="n">1.</span><span><strong>We email you a private upload link.</strong></span></li>
+      <li><span class="n">2.</span><span><strong>Send your files there.</strong> We check them and send your order number and Start button.</span></li>
       <li><span class="n">3.</span><span><strong>If we can take it, we send the fee &amp; return time.</strong> Nothing enters production until you accept in writing. The tryout is $0.</span></li>
     </ol>
   </section>
@@ -512,7 +512,7 @@
       showTextUpdateFields();
       submitButton.textContent = 'Request received';
       submitButton.disabled = true;
-      showResult('success', '<p><strong>Your request was received.</strong></p><p>Matt will review it and email the next step from mrr@appraisalpartners.net. The website does not send an automatic confirmation. Keep the property address, names, and files out of email until Matt sends the Restricted upload folder.</p>');
+      showResult('success', '<p><strong>Your request was received.</strong></p><p>We'll email you a private link to send your files. No attachments needed.</p>');
     } else {
       useEmailFallback('The secure form could not confirm your request.');
     }
