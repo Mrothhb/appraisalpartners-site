@@ -929,6 +929,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") load().then(flush); });
   if (!T) {   // appraisalpartners.net/orders with no link: this device's own page, or a way to get the link
+    if (Q.has("signout")) try { localStorage.removeItem(SAVED); } catch (e) {}   // /orders/?signout: this device forgets the page
     var saved = store(SAVED);
     if (/^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (location.hash || "#home")); return; }
     $("gate").hidden = true; $("main").hidden = false;
