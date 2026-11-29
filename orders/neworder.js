@@ -121,7 +121,7 @@
     const back = node('a', 'link aap-new-back', '← Orders');
     back.href = '#orders';
     const title = node('h1', 'title', 'New order');
-    const intro = node('p', 'intro', 'Drop your files and tap Start order. You see the charges and ready date first. Prefer email? Send the files to ');
+    const intro = node('p', 'intro', 'Drop your files and tap Start order. You see the charges and ready date first, and we start as soon as your files check out. Prefer email? Send the files to ');
     const mail = node('a'); mail.href = 'mailto:desk@aandap.com?subject=' + encodeURIComponent('New order'); mail.textContent = 'desk@aandap.com';
     intro.append(mail, '.');
     const form = node('form', 'sheet');
