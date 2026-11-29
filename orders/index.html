@@ -762,6 +762,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     return pieces(it).then(function () { it.progress(); return { ok: true }; }, function (e) { return { ok: false, error: (e && e.note) || "Sending stopped." }; });
   }
 
+  var SAVED = "aap-orders-token";
+  function forget() { if (store(SAVED) === T) try { localStorage.removeItem(SAVED); } catch (e) {} }
   function store(key, value) {
     try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); return true; }
     catch (e) { return value === undefined ? null : false; }
@@ -890,8 +892,9 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       var f = r.form || {}, b = (f.house_prompts || {}).board || f.board;
       if (!b || typeof b !== "object") { gate(f.kind === "customer-board" ? "Your page is being set up. Check back in a few minutes." : "This link isn't an orders page."); return; }
       var first = !B; last = r; B = b; paint(); if (first) toUpload();
+      if (!DESK) store(SAVED, T);   // this device opens /orders straight to this page next time
     }, function (e) {
-      if (e && e.code === "unknown") gate("This link has closed. Email desk@aandap.com for a new one.");
+      if (e && e.code === "unknown") { forget(); gate("This link has closed. Email desk@aandap.com for a new one."); }
       else if (!B) gate("Couldn't load your orders. Check your connection and try again.");
     });
   }
@@ -925,7 +928,16 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (e.metaKey || e.ctrlKey || e.shiftKey) window.open(row.getAttribute("data-go"), "_blank", "noopener"); else location.href = row.getAttribute("data-go");
   });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") load().then(flush); });
-  if (!T) { gate("Open this page from your link."); return; }
+  if (!T) {   // appraisalpartners.net/orders with no link: this device's own page, or a way to get the link
+    var saved = store(SAVED);
+    if (/^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (location.hash || "#home")); return; }
+    $("gate").hidden = true; $("main").hidden = false;
+    $("main").appendChild(h("section.top", h("h1", "Your orders page"),
+      h("p", "Open it from the link in any email from the desk, or tap New order on your form."),
+      h("div.acts", { style: "margin-top:16px" }, h("a.btn", { href: "mailto:desk@aandap.com?subject=" + encodeURIComponent("Send my orders link") + "&body=" + encodeURIComponent("Please send me the link to my orders page.") }, "Email me my link")),
+      h("p.meta", { style: "margin-top:16px" }, "New to Appraisal Partners? ", h("a", { href: "../start.html" }, "Start here"), ".")));
+    return;
+  }
   load().then(function () { opened(); if (B && messaging()) flush(); }).then(soon);
 })();
 </script>
