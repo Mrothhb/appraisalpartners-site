@@ -154,16 +154,6 @@
 <script>
   window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
   plausible.init()
-  // Phone and email contacts were invisible in analytics: nothing fired on tel:, sms: or mailto:.
-  document.addEventListener("click", function (event) {
-    var link = event.target.closest && event.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
-    if (!link) return;
-    var href = link.getAttribute("href") || "";
-    var name = href.indexOf("tel:") === 0 ? "Call Click"
-             : href.indexOf("sms:") === 0 ? "Text Click"
-             : "Email Click";
-    plausible(name, { props: { page: location.pathname } });
-  }, true);
 </script>
 </head>
 <body>
@@ -178,12 +168,11 @@
       <a href="convert.html">Convert</a>
       <a href="how-it-works.html">How it works</a>
       <a href="how-it-works.html#pricing">Pricing</a>
-      <a href="technology.html">Behind the desk</a>
+      <a href="technology.html">Technology</a>
       <a href="portrait.html">The portrait</a>
       <a href="story.html">Four appraisers</a>
       <a href="about.html" aria-current="page">About us</a>
       <a href="faq.html">FAQ</a>
-      <a href="contact.html">Contact</a>
       <a href="start.html">Start with one report</a>
     </nav>
   </header>
@@ -192,7 +181,7 @@
 
   <h1>Two appraisers, <span class="line">one desk.</span></h1>
   <p class="lede">The appraisal comes before the form. We&rsquo;re Matt &amp; Tim Roth, the two appraisers behind Appraisal Partners.</p>
-  <p>Tim built a Southern California appraisal practice and set its standard. Matt trained there from trainee through licensure beginning in 2006, later ran M R Pacific Appraisals in Los Angeles, and established Appraisal Partners in North Texas. That is the experience behind this desk.</p>
+  <p>Tim built a Southern California appraisal practice and set its standard. Matt trained there from trainee through licensure beginning in 2006, later ran M R Pacific Appraisals in Los Angeles, and established Appraisal Partners in North Texas. That is the experience behind this desk, not a second public ordering path.</p>
 
   <div class="actions">
     <a class="btn" href="start.html">Let&rsquo;s try one</a>
@@ -225,7 +214,6 @@
       <div class="fact"><strong>Current desk focus</strong><span>UAD 3.6 report production for signing appraisers</span></div>
     </div>
     <p style="margin-top:22px">The standard is straightforward: material facts are source-identified or retained in the workfile, the analysis can be followed, and the report is checked against its source material before delivery.</p>
-    <p class="docs"><a href="technology.html"><strong>See how the system supports that standard &rarr;</strong></a></p>
   </section>
 
   <section>
@@ -238,14 +226,11 @@
   <section>
     <h2>Why the desk stays small</h2>
     <p>We only take the reports we can personally complete and review. We want a few durable relationships with appraisers whose work and handoff we know. When the day is full, we say so before you upload anything.</p>
-    <h3>Your report is never treated like the fourth one of a long day.</h3>
-    <p>You know how this goes in a busy shop. The fourth report of the day is not the first one: attention thins, the shortcuts start, and the mistake made at nine at night comes back as a condition three weeks later. That is the real risk in handing your work to anyone who is already busy.</p>
-    <p>Production here runs side by side rather than one file after another, and Matt reads every finished report against its sources to the same standard, whether it is the first that week or the last. <a href="technology.html">How the work is produced &rarr;</a></p>
   </section>
 
   <div class="cta">
     <p><strong>See if the desk fits the week you're having.</strong></p>
-    <p><a href="story.html">Read the four appraisers</a>, look over <a href="how-it-works.html">how a report moves</a>, or send us a past report and judge the work directly.</p>
+    <p><a href="story.html">Read the three appraisers</a>, look over <a href="how-it-works.html">how a report moves</a>, or send us a past report and judge the work directly.</p>
     <p><a class="btn" href="start.html">Let&rsquo;s try one</a></p>
   </div>
   </main>

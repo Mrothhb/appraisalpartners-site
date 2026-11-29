@@ -53,16 +53,6 @@
 <script>
   window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
   plausible.init()
-  // Phone and email contacts were invisible in analytics: nothing fired on tel:, sms: or mailto:.
-  document.addEventListener("click", function (event) {
-    var link = event.target.closest && event.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
-    if (!link) return;
-    var href = link.getAttribute("href") || "";
-    var name = href.indexOf("tel:") === 0 ? "Call Click"
-             : href.indexOf("sms:") === 0 ? "Text Click"
-             : "Email Click";
-    plausible(name, { props: { page: location.pathname } });
-  }, true);
 </script>
 </head>
 <body>
@@ -77,12 +67,11 @@
       <a href="convert.html">Convert</a>
       <a href="how-it-works.html">How it works</a>
       <a href="how-it-works.html#pricing">Pricing</a>
-      <a href="technology.html">Behind the desk</a>
+      <a href="technology.html">Technology</a>
       <a href="portrait.html" aria-current="page">The portrait</a>
       <a href="story.html">Four appraisers</a>
       <a href="about.html">About us</a>
       <a href="faq.html">FAQ</a>
-      <a href="contact.html">Contact</a>
       <a href="start.html">Start with one report</a>
     </nav>
   </header>
@@ -126,7 +115,7 @@
 
     <div class="cta">
       <h2>See a finished portrait first.</h2>
-      <p>There's a completed sample UAD 3.6 on the site, and you can try the service at no charge on an eligible past assignment.</p>
+      <p>There's a completed sample UAD 3.6 on the site, and the first report you send is no charge.</p>
       <p><a class="btn" href="start.html">Let&rsquo;s try one</a><a class="btn btn-alt" href="uad36-work-sample.pdf" target="_blank" rel="noopener">View Sample UAD 3.6 Report</a></p>
     </div>
   </main>
