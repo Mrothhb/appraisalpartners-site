@@ -51,7 +51,7 @@ export const STAGES = Object.freeze([
     note: "Subject & market research in progress.",
     workflow: workflow(
       "The order was accepted and research began.",
-      "We pull the comp set.",
+      "We check your comp set.",
       "Appraisal Partners",
     ),
   }),
