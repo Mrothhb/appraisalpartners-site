@@ -53,6 +53,7 @@
     const payment = ctx.payment || {};
     const plan = ctx.plan;
     let alive = true, busy = false, done = false, created = null, waiting = false, reading = 0;
+    let dueSet = false;   // false while the date is our standard ready date, filled in for them
     let selected = lanes[0] || null;
     const chosen = new Set();
     const files = [];
@@ -120,7 +121,9 @@
     const back = node('a', 'link aap-new-back', '← Orders');
     back.href = '#orders';
     const title = node('h1', 'title', 'New order');
-    const intro = node('p', 'intro', 'Charges, total, payment due and ready date show before you start.');
+    const intro = node('p', 'intro', 'Drop your files and tap Start order. You see the charges and ready date first. Prefer email? Send the files to ');
+    const mail = node('a'); mail.href = 'mailto:desk@aandap.com?subject=' + encodeURIComponent('New order'); mail.textContent = 'desk@aandap.com';
+    intro.append(mail, '.');
     const form = node('form', 'sheet');
     form.setAttribute('aria-label', 'New order');
     form.noValidate = true;
@@ -288,7 +291,7 @@
         if (item.note) copy.append(node('span', 'note', item.note));
         label.append(input, copy, node('b', 'price', (isLane ? '' : '+') + money(item.price_cents)));
         input.addEventListener('change', () => {
-          if (isLane) { selected = item; fitNeedBy(); }
+          if (isLane) { selected = item; if (!dueSet) due.value = isoDay(businessDate(item.ready_days)); fitNeedBy(); }
           else if (input.checked) chosen.add(item.id);
           else chosen.delete(item.id);
           waiting = false; update(); save();
@@ -305,7 +308,7 @@
       if (type) input.type = type;
       el.append(input); fields.append(el); return input;
     }
-    const due = field('When do you need it from us? (required)', 'input', 'date');
+    const due = field('When do you need it from us?', 'input', 'date');
     due.min = isoDay(businessDate(0)); due.setAttribute('aria-required', 'true');
     const dueNeed = node('p', 'error', 'Pick the date you need it from us.'); dueNeed.id = id + 'due-need'; dueNeed.hidden = true;
     const dueHint = node('p', 'note'); dueHint.hidden = true; due.parentNode.append(dueNeed, dueHint);
@@ -330,7 +333,7 @@
       if (earliest > want) { dueHint.textContent = 'Our earliest is ' + dateText(earliest) + '. Add a note and the desk will reach out.'; dueHint.hidden = false; }
       else if (box && box.checked) { dueHint.textContent = 'Next day added to meet your date.'; dueHint.hidden = false; }
     }
-    due.addEventListener('change', () => { if (dueOk()) needDate(false); fitNeedBy(); waiting = false; update(); save(); });
+    due.addEventListener('change', () => { dueSet = true; if (dueOk()) needDate(false); fitNeedBy(); waiting = false; update(); save(); });
     const notes = field('Notes', 'textarea'); notes.rows = 3;
     notes.placeholder = 'Anything the desk should know';
     notes.addEventListener('input', save);
@@ -490,7 +493,7 @@
       if (done || !alive || typeof ctx.saveDraft !== 'function') return;
       const names = files.map(({file}) => ({name: file.name, size: file.size})).concat(again.map(({name, size}) => ({name, size})));
       try {
-        ctx.saveDraft({lane: selected ? selected.id : '', addons: Array.from(chosen), due: due.value, notes: notes.value, files: names});
+        ctx.saveDraft({lane: selected ? selected.id : '', addons: Array.from(chosen), due: dueSet ? due.value : '', notes: notes.value, files: names});
       } catch (_) {   }
     }
     if (draft) {
@@ -508,6 +511,8 @@
       }
       againNote.hidden = !again.length;
     }
+    if (due.value) dueSet = true;
+    else if (selected) { due.value = isoDay(businessDate(selected.ready_days)); fitNeedBy(); }
     update();
     const instance = {unmount() { alive = false; wrapper.remove(); }};
     current = instance;

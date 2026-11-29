@@ -206,6 +206,7 @@ html.aap-agent-unread .talk::after { content: ""; position: absolute; top: 4px; 
   .inv .r .btn { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.solo .meter-row, body.solo .aap-agent-root, body.solo .aap-agent-launch { display: none !important; }
 </style>
 </head>
 <body>
@@ -239,6 +240,7 @@ html.aap-agent-unread .talk::after { content: ""; position: absolute; top: 4px; 
   "use strict";
   var API = "https://script.google.com/macros/s/AKfycbxyxyutBsWhDBuoghbN-ybCXooZPwO_MB0iqsrAarETBMjLEdV5GfyFd_tgh_PiEA4z_w/exec";
   var Q = new URLSearchParams(location.search), T = Q.get("t") || "", DESK = Q.has("desk") || (function () { try { return localStorage.getItem("aap-desk-device") === "1"; } catch (e) { return false; } })(), viaScript = false, timer = null;
+  var SOLO = (location.hash || "").split("/")[0] === "#new";   // opened straight to New order: just the order page, no portal around it
   var FORM = /^https:\/\/appraisalpartners\.net\/form\/\?t=([A-Za-z0-9_-]{32,64})(?:&r=([a-f0-9]{64}))?$/, ID = /^[A-Za-z0-9_-]{10,}$/;
   var B = null, last = null, sentAt = 0, find = {}, status = {}, open = {}, drafts = {}, boxKey = "aap-board-outbox-" + T, agentInit = false, agentReady = false;
   function $(id) { return document.getElementById(id); }
@@ -648,6 +650,8 @@ html.aap-agent-unread .talk::after { content: ""; position: absolute; top: 4px; 
   }
   function paintPage() {
     var page = route(), main = $("main"), y = window.scrollY, active = document.activeElement;
+    if (page !== "new") SOLO = false;
+    document.body.classList.toggle("solo", SOLO);
     if (active && active.closest && active.closest("#main .find")) return paintList(page);
     if (active && active.closest && active.closest("#main .rev")) return;
     if (page === "new" && newMounted && main.querySelector(".aap-new-root")) return;
@@ -679,7 +683,7 @@ html.aap-agent-unread .talk::after { content: ""; position: absolute; top: 4px; 
     if (window.AAPNewOrder) return done(true);
     if (newState === "failed") return done(false);
     if (!newScript) {
-      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261116modal3"; newScript.defer = true; newState = "loading";
+      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261129solo1"; newScript.defer = true; newState = "loading";
       newScript.addEventListener("load", function () { newState = "loaded"; });
       newScript.addEventListener("error", function () { newState = "failed"; });
       document.head.appendChild(newScript);
