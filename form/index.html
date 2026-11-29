@@ -41,7 +41,7 @@
 
 
 
-<html lang="en" data-build="v2026-11-26.1">
+<html lang="en" data-build="v2026-11-29.1">
 <head>
 <script>
 var INSTANT_START = false;
@@ -1228,6 +1228,7 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
       <ul id="feedback-list"></ul>
     </div>
   </details>
+  <div class="card" id="new-order" hidden><p>Send the files for your next order here. No email needed.</p><a class="st" id="new-order-link" target="_blank" rel="noopener noreferrer">New order</a></div>
 
   <p class="foot"><span>The value is yours alone; we enter it exactly as you give it.</span><span class="dot" aria-hidden="true">·</span><span>A&amp;AP</span></p>
 </div>
@@ -1656,7 +1657,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (D.delivery_status && D.review && D.delivery_status.review_id === D.review.id && !(D.deliveries || []).some(function (d) { return d.review_id === D.review.id; }) && D.delivery_status.message)
       return D.delivery_status.message;
     var h = state.history.filter(function (e) { return e.status === "DONE"; });
-    return (pendingApprove ? "Approved ✓ " : "Approved ") + when(pendingApprove ? new Date().toISOString() : h.length ? h[h.length - 1].at : savedAt) + (approveShips() ? ". It goes to your TOTAL folder next." : ". Your report is in your TOTAL folder.");
+    return (pendingApprove ? "Approved ✓ " : "Approved ") + when(pendingApprove ? new Date().toISOString() : h.length ? h[h.length - 1].at : savedAt) + (approveShips() ? (D.house_prompts || {}).delivery === "link" ? ". It comes to you by direct link next." : ". It goes to your TOTAL folder next." : ". Your report is in your TOTAL folder.");
   }
 
   // ---------- small DOM helpers ----------
@@ -4525,7 +4526,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("returned-intro").hidden = !customerReturned();
     var request = changeState(), yours = request && request.kind === "done" && request.made ? "Your updated report" : "Your report";
     var pending = request && (request.kind === "open" || request.kind === "answered");   // his latest request, not yet answered by a new report
-    $("returned-headline").textContent = signoff() ? signedOff() ? approvalNote() : !reviewReady() ? request && request.kind === "answered" ? changeWords(request).join(" ") : (state.post_changes || []).length ? "Your changes are with us. We'll post your review PDF below." : "Your review PDF will appear below." : (approveShips() ? yours + " is ready for your review. Tap Approve and deliver to send it to your TOTAL folder, or request a change below." : yours + " is in your TOTAL folder. Review it below, then approve or request a change.") : paymentDue ? "Your report is ready. It goes to your folder once payment is received." : "Your report is in your TOTAL folder. Review and edit it there.";
+    $("returned-headline").textContent = signoff() ? signedOff() ? approvalNote() : !reviewReady() ? request && request.kind === "answered" ? changeWords(request).join(" ") : (state.post_changes || []).length ? "Your changes are with us. We'll post your review PDF below." : "Your review PDF will appear below." : (approveShips() ? yours + " is ready for your review. " + ((D.house_prompts || {}).delivery === "link" ? "Tap Approve and deliver and we'll send you your report file by direct link." : "Tap Approve and deliver to send it to your TOTAL folder, or request a change below.") : yours + " is in your TOTAL folder. Review it below, then approve or request a change.") : paymentDue ? "Your report is ready. It goes to your folder once payment is received." : "Your report is in your TOTAL folder. Review and edit it there.";
     if (request && request.request.pending) $("returned-headline").textContent = changeWords(request).join(" ");
     if(proposalReview() && !factsOnlyReview() && !signedOff() && !delivered() && !pending) $("returned-headline").textContent=yours + " is ready for your review.";
     if(changesClosed() && !signedOff()) $("returned-headline").textContent="Your review is done. Tap " + (proposalReview() && !factsOnlyReview() ? approveLabel().replace("Approve", "Approve all") : approveLabel()) + " to get your report.";
@@ -4673,7 +4674,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function allAsk(open) {
     if (!open) { if ($("all-pop").hidden) return; $("all-pop").hidden = true; document.querySelector(".wrap").inert = false; return; }
     $("all-title").textContent = approveLabel().replace("Approve", "Approve all") + "?";
-    $("all-why").textContent = "This confirms " + (open.length === 1 ? "this section" : "these " + open.length + " sections") + " as shown: " + names(open) + ". Then " + (approveShips() ? "your report goes to your TOTAL folder." : "it is approved.");
+    $("all-why").textContent = "This confirms " + (open.length === 1 ? "this section" : "these " + open.length + " sections") + " as shown: " + names(open) + ". Then " + (approveShips() ? (D.house_prompts || {}).delivery === "link" ? "your report comes to you by direct link." : "your report goes to your TOTAL folder." : "it is approved.");
     $("all-yes").textContent = approveLabel().replace("Approve", "Approve all");
     $("all-pop").hidden = false; document.querySelector(".wrap").inert = true; $("all-no").focus();
   }
@@ -4735,7 +4736,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var allBtn = $("approve-all-btn"), done = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "DONE"; })[0];
     $("approve-all").hidden = factsOnlyReview() || !proposalReview() || !done || done.hidden || !proposalOpen().length && !changesClosed();   // closed: the one button left
     allBtn.textContent = approveLabel().replace("Approve", "Approve all");
-    $("approve-all-note").textContent = "One tap: confirms every section as shown, then " + (approveShips() ? "sends your report to your TOTAL folder." : "approves it.");
+    $("approve-all-note").textContent = "One tap: confirms every section as shown, then " + (approveShips() ? (D.house_prompts || {}).delivery === "link" ? "sends your report to you by direct link." : "sends your report to your TOTAL folder." : "approves it.");
     allBtn.disabled = readOnly || !online || pendingTaps > 0 || postBusy || !reviewReady();
     if (startPage()) { lead = ""; if (s === "DRAFT") $("now").hidden = true; }
     paintLeft(lead && shown && !left.some(function (m) { return m.key === "proposal_catalog"; }) ? left : [], lead);   // never while his calls are still being prepared
@@ -5012,6 +5013,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function paintFeedback() {
     if (!state) return;
     $("feedback").hidden = !online;
+    var next = (D.house_prompts || {}).new_order_link, nextOk = typeof next === "string" && /^https:\/\/appraisalpartners\.net\/orders\/\?t=[A-Za-z0-9_-]{16,80}#new$/.test(next);
+    $("new-order").hidden = !nextOk; if (nextOk) $("new-order-link").href = next; else $("new-order-link").removeAttribute("href");
     $("feedback-send").disabled = $("feedback-text").disabled = feedbackBusy || readOnly || !online;
     $("feedback-send").textContent = feedbackBusy ? "Sending…" : "Send";
     $("feedback-list").textContent = "";
