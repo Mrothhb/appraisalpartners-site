@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-build="v2026-11-13.1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Where your TOTAL file goes · A&amp;AP</title>
+<link rel="icon" href="assets/aap-favicon.png">
+<style>
+/* the orders page's look: appraisalpartners.net/assets/site.css tokens, the site's own font files */
+@font-face { font-family: "Open Sans"; font-style: normal; font-weight: 300 800; font-display: swap; src: url("assets/open-sans.woff2") format("woff2"); }
+@font-face { font-family: "Schibsted Grotesk"; font-style: normal; font-weight: 700; font-display: swap; src: url("assets/schibsted-grotesk-700.ttf") format("truetype"); }
+:root {
+  --font: "Open Sans", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --display: "Schibsted Grotesk", var(--font);
+  --ink: #1c1c1c; --ink-2: #5f5f5f; --canvas: #f4f5f5; --card: #ffffff; --line: #e3e3e3; --line-2: #cccccc;
+  --primary: #0b6fc1; --primary-hover: #00669b; --tint: #eaf3fb; --tint-line: #d5e6f5; --bar: #0d2a46; --bar-h: 64px;
+  --r-1: 2px; --r-2: 4px; --shadow-1: 0 0 10px -6px rgba(0,0,0,.10);
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-12: 48px;
+  --gutter: 24px; --card-px: 20px; --card-py: 20px; --dur: 150ms; --ease: cubic-bezier(.2,0,.2,1);
+}
+@media (max-width: 600px) { :root { --gutter: 16px; --card-px: 16px; --card-py: 16px; } }
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+body { background: var(--canvas) linear-gradient(var(--bar), var(--bar)) top / 100% var(--bar-h) no-repeat; }
+p, h1, h2 { margin: 0; }
+a { color: var(--primary); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-1); }
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 var(--gutter) var(--s-12); }
+header { display: flex; align-items: center; gap: var(--s-3); height: var(--bar-h); margin: 0 0 var(--s-6); color: #fff; }
+header img { width: 52px; height: auto; flex: none; }
+header > div { display: flex; align-items: baseline; gap: var(--s-4); }
+.brand { font: 700 20px/1.2 var(--font); color: #fff; }
+.sub { color: rgba(255,255,255,.86); font-size: 15px; font-weight: 600; }
+h1 { font: 700 clamp(24px, 1vw + 18px, 28px)/1.2 var(--display); letter-spacing: -.015em; color: var(--bar); }
+.lead { margin: var(--s-2) 0 var(--s-6); color: var(--ink-2); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-2); box-shadow: var(--shadow-1); padding: var(--card-py) var(--card-px); margin: 0 0 var(--s-4); }
+.step { display: grid; grid-template-columns: 40px 1fr; gap: var(--s-2) var(--s-4); align-items: start; }
+.num { width: 40px; height: 40px; border-radius: 999px; background: var(--tint); color: var(--primary); font: 700 19px/40px var(--display); text-align: center; }
+.step p { font-size: 17px; font-weight: 600; padding-top: 7px; }
+.step figure { grid-column: 2; margin: var(--s-2) 0 0; }
+.step svg { display: block; width: 100%; max-width: 420px; height: auto; border: 1px solid var(--line); border-radius: var(--r-2); background: #fbfbfb; }
+.note { background: var(--canvas); border: 1px solid var(--line-2); box-shadow: none; }
+.note h2 { font: 700 16px/1.4 var(--font); margin: 0 0 var(--s-1); }
+.note p + h2 { margin-top: var(--s-4); }
+.help { margin: var(--s-6) 0 0; text-align: center; }
+.help p { color: var(--ink-2); margin: 0 0 var(--s-3); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--s-6); border: 1px solid var(--primary); border-radius: var(--r-2); background: #fff; color: var(--primary); font: 600 16px/1.2 var(--font); text-decoration: none; transition: background var(--dur) var(--ease); }
+.btn:hover { background: var(--tint); color: var(--primary-hover); }
+@media (max-width: 600px) { .btn { width: 100%; } .step { grid-template-columns: 32px 1fr; } .num { width: 32px; height: 32px; font-size: 16px; line-height: 32px; } .step p { padding-top: 3px; } }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="assets/aap-mark-light.svg" alt=""><div><div class="brand">A&amp;AP</div><div class="sub">Help</div></div></header>
+  <main>
+    <h1>Where your TOTAL file goes</h1>
+    <p class="lead">Your report comes as one TOTAL file (it ends in .zap). Three steps put it in TOTAL.</p>
+
+    <section class="card step" aria-label="Step 1">
+      <div class="num" aria-hidden="true">1</div>
+      <p>Tap Download TOTAL file on your order page.</p>
+      <figure><svg viewBox="0 0 420 140" role="img" aria-label="The Download TOTAL file button">
+        <rect x="24" y="22" width="372" height="96" rx="4" fill="#fff" stroke="#e3e3e3"/>
+        <text x="44" y="52" font-family="Open Sans, Arial, sans-serif" font-size="14" font-weight="700" fill="#1c1c1c">Your TOTAL file</text>
+        <rect x="44" y="66" width="230" height="38" rx="4" fill="#fff" stroke="#0b6fc1"/>
+        <path d="M66 74v14M60 83l6 6 6-6M58 95h16" stroke="#0b6fc1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="84" y="90" font-family="Open Sans, Arial, sans-serif" font-size="14" font-weight="600" fill="#0b6fc1">Download TOTAL file</text>
+      </svg></figure>
+    </section>
+
+    <section class="card step" aria-label="Step 2">
+      <div class="num" aria-hidden="true">2</div>
+      <p>Open your Downloads folder and double-click the file.</p>
+      <figure><svg viewBox="0 0 420 140" role="img" aria-label="The file in the Downloads folder">
+        <rect x="24" y="22" width="372" height="96" rx="4" fill="#fff" stroke="#e3e3e3"/>
+        <rect x="24" y="22" width="372" height="26" rx="4" fill="#f4f5f5"/>
+        <text x="40" y="40" font-family="Open Sans, Arial, sans-serif" font-size="13" font-weight="600" fill="#5f5f5f">Downloads</text>
+        <rect x="40" y="62" width="340" height="34" rx="2" fill="#eaf3fb" stroke="#d5e6f5"/>
+        <rect x="52" y="69" width="16" height="20" rx="2" fill="#fff" stroke="#0b6fc1" stroke-width="1.5"/>
+        <text x="80" y="84" font-family="Open Sans, Arial, sans-serif" font-size="14" fill="#1c1c1c">AP-#### Your street.zap</text>
+      </svg></figure>
+    </section>
+
+    <section class="card step" aria-label="Step 3">
+      <div class="num" aria-hidden="true">3</div>
+      <p>TOTAL asks where to save it. Pick your TOTAL folder and click OK.</p>
+      <figure><svg viewBox="0 0 420 140" role="img" aria-label="Pick your TOTAL folder, then OK">
+        <rect x="24" y="16" width="372" height="108" rx="4" fill="#fff" stroke="#cccccc"/>
+        <text x="40" y="40" font-family="Open Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#1c1c1c">Save to which folder?</text>
+        <rect x="40" y="50" width="240" height="26" rx="2" fill="#eaf3fb" stroke="#d5e6f5"/>
+        <path d="M50 57h8l3 3h11v10H50z" fill="#e5a53a"/>
+        <text x="82" y="68" font-family="Open Sans, Arial, sans-serif" font-size="13" fill="#1c1c1c">My Reports</text>
+        <rect x="300" y="88" width="80" height="26" rx="4" fill="#0b6fc1"/>
+        <text x="330" y="106" font-family="Open Sans, Arial, sans-serif" font-size="13" font-weight="600" fill="#fff">OK</text>
+      </svg></figure>
+    </section>
+
+    <section class="card note">
+      <h2>If the file opens as text instead of in TOTAL</h2>
+      <p>In TOTAL, click Help, then Tech Support Assistant, then Additional Tools. Pick #14, Set ZAP file association, and click OK. Then double-click the file again.</p>
+      <h2>If Google Drive says it can't scan the file</h2>
+      <p>Big files show that page. Click Download anyway.</p>
+      <h2>Sending us a TOTAL file?</h2>
+      <p>Use Add files on your orders page, or your shared TOTAL folder if you have one.</p>
+    </section>
+
+    <div class="help">
+      <p>Still stuck? Email us and we'll walk you through it.</p>
+      <a class="btn" href="mailto:desk@aandap.com?subject=TOTAL%20file%20help">Need help? desk@aandap.com</a>
+    </div>
+  </main>
+</div>
+</body>
+</html>
