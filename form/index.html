@@ -41,7 +41,7 @@
 
 
 
-<html lang="en" data-build="v2026-11-29.1">
+<html lang="en" data-build="v2026-11-30.1">
 <head>
 <script>
 var INSTANT_START = false;
@@ -385,9 +385,15 @@ body.rounds-locked #your-calls, body.rounds-locked .card:has(> #your-calls), bod
 .pay-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* Pay buttons: big and red (2026-11-30) */
 #payment { background: #fdf3f3; color: #8f1f1f; border-color: #c62828; border-left-color: #c62828; }
-#payment .pay-btn { align-self: stretch; min-height: 60px; padding: var(--s-2) var(--s-6); background: #c62828; color: #fff; border: 1px solid #c62828; font: 700 19px/1.2 var(--font); white-space: normal; text-align: center; }
-#payment .pay-btn:hover, #payment .pay-btn:active:not(:hover) { background: #a51f1f; color: #fff; border-color: #a51f1f; }
-#payment .pay-btn:focus-visible { outline: 3px solid #8f1f1f; outline-offset: 2px; }
+#payment .pay-btn, #past-due .pay-btn { align-self: stretch; min-height: 60px; padding: var(--s-2) var(--s-6); background: #c62828; color: #fff; border: 1px solid #c62828; font: 700 19px/1.2 var(--font); white-space: normal; text-align: center; }
+#payment .pay-btn:hover, #payment .pay-btn:active:not(:hover), #past-due .pay-btn:hover, #past-due .pay-btn:active:not(:hover) { background: #a51f1f; color: #fff; border-color: #a51f1f; }
+#payment .pay-btn:focus-visible, #past-due .pay-btn:focus-visible { outline: 3px solid #8f1f1f; outline-offset: 2px; }
+#past-due { display: flex; flex-direction: column; gap: var(--s-3); width: 100%; padding: var(--s-6) var(--gutter); border: 4px solid #c62828; background: #fdf3f3; color: #8f1f1f; overflow-wrap: anywhere; }
+#past-due h2 { display: block; margin: 0; color: #c62828; font: 800 32px/1.2 var(--font); }
+#past-due p { color: #8f1f1f; font: 600 18px/1.5 var(--font); }
+#past-due .pay-btn { width: 100%; margin: 0; }
+body:has(> #past-due) { background: var(--canvas); }
+body:has(> #past-due) > .wrap { background: var(--bar-bg) top / 100% var(--bar-h) no-repeat; }
 #notready { position: sticky; top: 0; z-index: 5; max-height: 45vh; overflow: auto; margin: 0 0 var(--gap); box-shadow: var(--shadow-2); }
 #notready::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%23fff' opacity='.18'/%3E%3Cpath d='M10 5.5v5' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='14' r='1.2' fill='%23fff'/%3E%3C/svg%3E"); }
 #notready > div > b { display: block; font-weight: 700; }
@@ -3876,7 +3882,33 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("dc-list").textContent = ""; $("dc-card").hidden = !checks.length;
     checks.forEach(function (l) { $("dc-list").appendChild(el("li", { text: l })); });
   }
+  function paintPastDue() {
+    var past = (D.house_prompts || {}).past_due, box = $("past-due");
+    if (!past || typeof past.amount !== "number" || !isFinite(past.amount) || past.amount <= 0) {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      box = el("section", { id: "past-due", role: "alert" });
+      document.body.prepend(box);
+    }
+    var amount = past.amount.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: past.amount % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+    var date = typeof past.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(past.due) ? new Date(past.due + "T00:00:00Z") : null;
+    var due = date && isFinite(date.getTime()) && date.toISOString().slice(0, 10) === past.due ? date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+    box.textContent = "";
+    box.appendChild(el("h2", { text: "PAST DUE: " + amount }));
+    box.appendChild(el("p", { text: (due ? "Your invoice due " + due + " is unpaid." : "Your past invoices are unpaid.") + " We're still working on your orders, but finished reports are released only after past invoices are paid." }));
+    (Array.isArray(past.pay) ? past.pay : []).forEach(function (p) {
+      if (!p || typeof p.url !== "string") return;
+      try {
+        var url = new URL(p.url);
+        if (url.protocol !== "https:" || ["stripe.com", "buy.stripe.com"].indexOf(url.hostname) < 0 || url.username || url.password) return;
+        box.appendChild(el("a", { cls: "pay-btn", href: url.href, target: "_blank", rel: "noopener", text: String(p.label || "") }));
+      } catch (e) {}
+    });
+  }
   function renderOrder() {
+    paintPastDue();
     document.body.classList.toggle("minimal-calls", minimalCalls());
     document.body.classList.toggle("questions-only", D.questions_only === true && (D.stage || "open") === "open" && asked());
     var due = String(O.payment_due || "").trim();
