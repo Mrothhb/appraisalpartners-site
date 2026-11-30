@@ -1642,6 +1642,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var approved = false;        // only the internal reviewer lane keeps its historical DONE lock
   var postBusy = false;
   function customerReturned() { return stage === "returned" && (D.house_prompts || {}).lane !== "review"; }
+  function payLater() { return (D.house_prompts || {}).pay_first === false; }
   function approveShips() { return (D.house_prompts || {}).approve_ships !== false && (!D.delivered_at || (D.house_prompts || {}).approve_ships === true); }
   function approveLabel() { return approveShips() ? "Approve and deliver" : "Approve"; }
   function signoff() { return customerReturned() && D.signoff === true && (!D.delivered_at || (D.house_prompts || {}).approve_ships === false && D.review || D.review &&
@@ -3891,7 +3892,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (part) tb.appendChild(i % 2 ? el("a", { href: "mailto:" + part, text: part }) : document.createTextNode(part.replace(/\b(?:self[ -]service|TOTAL auto-pilot)\b/gi, AUTOPILOT_NAME)));
     });
     $("payment").textContent = "";
-    if (due) $("payment").textContent = "Payment due. Your file follows payment.";
+    if (due) $("payment").textContent = payLater() ? "Payment due." : "Payment due. Your file follows payment.";
     (due && Array.isArray(O.pay_links) ? O.pay_links : []).forEach(function (p) {
       if (p && /^https:\/\/buy\.stripe\.com\/[^\s"'<>]+$/.test(String(p.url || "")))
         $("payment").appendChild(el("a", { cls: "pay-btn", href: p.url, target: !!INLINE && location.protocol === "file:" ? "_self" : "_blank", rel: "noopener", text: String(p.label || "") + " " + String(p.amount || "") }));
@@ -4463,7 +4464,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     }
     // The button once the delivered report is the current one and nothing is due.
     function paint() {
-      var tf = delivered() && !String(O.payment_due || "").trim() ? totalFile(D) : null, box = $("total-dl"), key = tf ? tf.id : "";
+      var tf = delivered() && (payLater() || !String(O.payment_due || "").trim()) ? totalFile(D) : null, box = $("total-dl"), key = tf ? tf.id : "";
       if (box.getAttribute("data-shown") !== key) { box.textContent = ""; box.setAttribute("data-shown", key); if (tf) box.appendChild(download("Download TOTAL file", tf.id)); }
       box.hidden = !tf;
     }
@@ -4536,7 +4537,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if(proposalReview() && !factsOnlyReview() && !signedOff() && !delivered() && !pending) $("returned-headline").textContent=yours + " is ready for your review.";
     if(changesClosed() && !signedOff()) $("returned-headline").textContent="Your review is done. Tap " + (proposalReview() && !factsOnlyReview() ? approveLabel().replace("Approve", "Approve all") : approveLabel()) + " to get your report.";
     if(roundsLocked() && !signedOff()) $("returned-headline").textContent="Two change rounds used. Your final report is being delivered to your TOTAL folder.";
-    $("delivered-at").hidden = paymentDue || !D.delivered_at;
+    $("delivered-at").hidden = paymentDue && !payLater() || !D.delivered_at;
     $("delivered-at").textContent = D.delivered_at ? "Delivered " + when(D.delivered_at) : "";
     var legacyApproval = state.history.filter(function (e) { return e.status === "DONE"; });
     $("legacy-approved").hidden = signoff() || state.status !== "DONE" || !customerReturned();
