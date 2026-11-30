@@ -633,7 +633,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     });
     return h("div", h("section.top", h("h1", "Help with reports and orders"),
         h("div.acts", { style: "margin-top:12px" }, out(h("a.btn", { href: "../total-file.html" }, "Where your TOTAL file goes"))),
-        h("p.meta", { style: "margin-top:12px" }, "Questions? Ask the Desk Agent, or email ", h("a", { href: "mailto:desk@aandap.com" }, "desk@aandap.com"), ".")),
+        h("p.meta", { style: "margin-top:12px" }, messaging() ? "Questions? Ask the Desk Agent, or email " : "Questions? Email ", h("a", { href: "mailto:desk@aandap.com" }, "desk@aandap.com"), ".")),
       h("section.sec", list));
   }
   function notice() {
