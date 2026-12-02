@@ -41,7 +41,7 @@
 
 
 
-<html lang="en" data-build="v2026-11-30.1">
+<html lang="en" data-build="v2026-12-02.1">
 <head>
 <script>
 var INSTANT_START = false;
@@ -909,6 +909,14 @@ details.pc-fold > .card:last-child {margin-bottom:var(--s-3);}
 .dc-list { margin: 0; padding: 0 0 0 var(--s-5); font-size: 16px; font-weight: 600; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .dc-list li + li { margin-top: var(--s-2); }
 @media (forced-colors: active) { .dc-card { border-color: CanvasText; } }
+/* The review email's lender line and numbered items, word for word, with the same buttons (2026-12-02) */
+.rv-card { padding: var(--s-5) var(--card-px); }
+.rv-lender { margin: 0 0 var(--s-3); font-size: 17px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.rv-list { margin: 0 0 var(--s-4); padding: 0 0 0 var(--s-5); font-size: 16px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.rv-list li + li { margin-top: var(--s-2); }
+.rv-actions { display: flex; flex-direction: column; gap: var(--s-2); }
+.rv-actions .st, .rv-actions .pdf-btn { width: 100%; }
+#rv-approve { background: var(--success); color: #fff; border-color: var(--success); }
 /* Chat UX 2026-11-14: the Report Agent floats (agent.js); two one-line hints reach it where the question comes up */
 #agent-open { display: block; margin-top: var(--s-3); min-height: 44px; text-align: left; }
 .agent-hint { margin: 0 0 var(--s-2); font-size: 15px; color: var(--ink-2, #5f5f5f); }
@@ -1077,6 +1085,15 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
 
 
 
+  <section class="card rv-card" id="rv-card" aria-labelledby="rv-lender-title" hidden>
+    <p class="rv-lender"><b id="rv-lender-title">A lender will ask about this first:</b> <span id="rv-lender"></span></p>
+    <ol class="rv-list" id="rv-list"></ol>
+    <div class="rv-actions">
+      <a class="pdf-btn" id="rv-pdf" target="_blank" rel="noopener" hidden>View the PDF</a>
+      <button type="button" class="st" id="rv-approve" hidden>These adjustments and value are mine. Approve.</button>
+      <button type="button" class="st" id="rv-change" hidden>I want to change some.</button>
+    </div>
+  </section>
   <section class="card dc-card" id="dc-card" role="note" aria-labelledby="dc-title" hidden>
     <p class="dc-title" id="dc-title" role="heading" aria-level="2">Double check these</p>
     <ul class="dc-list" id="dc-list"></ul>
@@ -3879,6 +3896,38 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var checks = D.stage === "returned" && Array.isArray(D.double_check) ? D.double_check.map(function (l) { return String(l || "").trim(); }).filter(Boolean) : [];
     $("dc-list").textContent = ""; $("dc-card").hidden = !checks.length;
     checks.forEach(function (l) { $("dc-list").appendChild(el("li", { text: l })); });
+    paintReviewItems();
+  }
+  // The review email's lender line and numbered items, word for word, with its buttons: View the PDF, Approve (the
+  // page's own Approve), I want to change some (the page's own change request). Pay stays in the payment box.
+  function reviewItems() {
+    var r = D.review || {};
+    if (D.stage !== "returned" || typeof r.lender_line !== "string" || !Array.isArray(r.items)) return [];
+    return r.items.filter(function (it) { return it && typeof it.label === "string" && typeof it.text === "string"; }).slice(0, 10);
+  }
+  function usable(b) { return !!b && !b.disabled && !b.hidden && b.getClientRects().length > 0; }   // shown and enabled as he sees it
+  function reviewApproveTarget() {
+    var all = $("approve-all-btn"), done = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "DONE"; })[0];
+    return usable(all) ? all : done;
+  }
+  function paintReviewItems() {
+    var items = reviewItems(), card = $("rv-card");
+    card.hidden = !items.length;
+    $("rv-list").textContent = "";
+    if (card.hidden) return;
+    $("rv-lender").textContent = D.review.lender_line;
+    items.forEach(function (it) { $("rv-list").appendChild(el("li", null, [el("b", { text: it.label + ": " }), it.text])); });
+    var url = String(D.report_pdf || D.review.pdf || ""), pdf = $("rv-pdf");
+    pdf.hidden = !/^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(url);
+    if (!pdf.hidden) pdf.href = url;
+    paintReviewActions();
+  }
+  function paintReviewActions() {
+    if ($("rv-card").hidden) return;
+    var target = reviewApproveTarget(), approve = $("rv-approve"), open = $("post-open");
+    approve.hidden = !target || target.hidden || !target.getClientRects().length;
+    approve.disabled = !usable(target);
+    $("rv-change").hidden = !usable(open);
   }
   function paintPastDue() {
     var past = (D.house_prompts || {}).past_due, box = $("past-due");
@@ -4742,6 +4791,16 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     setStatus("DONE");
   });
   $("pick").addEventListener("click", function (e) { if (e.target === this) closePick(); });
+  $("rv-approve").addEventListener("click", function () {
+    var target = reviewApproveTarget();
+    if (usable(target)) target.click();
+  });
+  $("rv-change").addEventListener("click", function () {
+    var open = $("post-open");
+    if (!usable(open)) return;
+    open.click();
+    $("post-request").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { pop(false); closePick(); allAsk(false); } });
 
 
@@ -4776,6 +4835,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     allBtn.disabled = readOnly || !online || pendingTaps > 0 || postBusy || !reviewReady();
     if (startPage()) { lead = ""; if (s === "DRAFT") $("now").hidden = true; }
     paintLeft(lead && shown && !left.some(function (m) { return m.key === "proposal_catalog"; }) ? left : [], lead);   // never while his calls are still being prepared
+    paintReviewActions();
   }
 
   function leftName(m) {
