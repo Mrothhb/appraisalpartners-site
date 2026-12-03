@@ -1151,7 +1151,7 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
   <section class="card" id="chosen" aria-label="Your chosen service" hidden>
     <strong id="chosen-lane"></strong>
     <p id="chosen-quote"></p>
-    <p class="note" id="chosen-note">To change your lane or turn time, reply to desk@aandap.com.</p>
+    <p class="note" id="chosen-note">To change your lane, reply to desk@aandap.com.</p>
   </section>
   <div class="test-banner" id="testbanner" role="note" hidden></div>
   <section class="card order" id="order" aria-label="The order">
@@ -1187,7 +1187,7 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
 
 
         <li class="final"><span><b>Please note: Your report doesn’t begin until your work file is complete and ready.</b> Inspection, sketch and photos all in. Changes after that are revisions.</span></li>
-        <li class="time"><span><b>About 2–3 hours to build,</b> plus your review and any fixes.</span></li>
+        <li class="time"><span>Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.</span></li>
 
         <li class="rounds"><span><b>Two change rounds.</b> Send every change in the first; the second is a grace round.<span id="rounds-price"> A third is $15.</span></span></li>
         <li class="tip"><span><b>Best way:</b> line up several orders, tap Start on each, and step away.</span></li>
@@ -1195,7 +1195,7 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
     </div>
     <p class="status-help" id="help"></p>
     <p class="note" id="final-file" hidden><b>Your report doesn’t begin until your work file is complete and ready.</b> Inspection, sketch and photos all in. Changes after that are revisions.</p>
-    <p class="note" id="selfservice-timing" hidden>A report takes about 2–3 hours to build, plus your review and any fixes. Best way: line up several orders, tap Start on each, and step away.</p>
+    <p class="note" id="selfservice-timing" hidden>Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours. Best way: line up several orders, tap Start on each, and step away.</p>
     <p id="usage-lock" role="status" hidden></p>
     <p class="start-lock" id="start-missing" role="status" hidden></p>
     <p class="optional-line" id="optional-line" hidden>Everything else is optional.</p>
@@ -1236,7 +1236,7 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
     </details>
 
 
-    <p class="terms-line reply-time" data-reply-time hidden>The desk replies within 2 hours, 7 AM–9 PM Central, every day; overnight messages by 9 AM. This is an expected response time, not a guarantee.</p>
+    <p class="terms-line reply-time" data-reply-time hidden>The desk replies within minutes, and most questions and issues are handled within a few minutes to an hour or two.</p>
     <button type="button" class="link-btn" id="save-calls" hidden>Save and finish later</button>
     <p class="sync-note" id="sync-note" role="status" hidden></p>
     <div id="banner" aria-live="polite"></div>
@@ -1568,7 +1568,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   var MOVED = "The price or day changed. Review it, then tap Start again.";
   function quoteMoved() { return !!state && stage === "open" && !!state.go && state.go.by !== "desk" && !pendingStart && !sameQuote(state.go, currentQuote()); }
-  function movedQuote() { var lane = currentQuote().lane; return "Now: " + [laneNames[lane] ? laneTitle(lane) : "", O.price, O.ready_by && !selfLane() ? "ready " + day(O.ready_by) : ""].filter(Boolean).join(" · "); }
+  function movedQuote() { var lane = currentQuote().lane; return "Now: " + [laneNames[lane] ? laneTitle(lane) : "", O.price].filter(Boolean).join(" · "); }
   function customerReady() {
     var submission = state.customer_submission;
     return !permissionPending() && stage === "open" && state.status === "READY" && savedStatus === "READY" &&
@@ -2057,18 +2057,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
 
     var lane = start.quote.lane, self = lane.indexOf("self-service") === 0;
-    var quoted = /^\d{4}-\d{2}-\d{2}$/.test(O.rush_due_date || "") ? new Date(O.rush_due_date + "T12:00:00") : null;   // a local calendar day
-    if (quoted && isNaN(quoted.getTime())) quoted = null;
-    var rush = !self && ((start.answers || {}).q_rush === true || !!quoted);
-    var option = (F.lane_options || []).filter(function (o) { return o.id === lane; })[0];
-    var priced = !!quoted || F.turn === "next-day" || !!(option && option.next_day);
-    var due = quoted && rush ? quoted : workdays(new Date((state.go || {}).at || start.at), self || rush ? 1 : STANDARD_DAYS);
-    var date = function (d) { return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); };
-    $("chosen-quote").hidden = self;
-    $("chosen-note").textContent = self ? "To change your option, reply to desk@aandap.com." : "To change your lane or turn time, reply to desk@aandap.com.";
+    $("chosen-quote").hidden = self;   // no due date, ready date or rush: the turnaround line only
+    $("chosen-note").textContent = self ? "To change your option, reply to desk@aandap.com." : "To change your lane, reply to desk@aandap.com.";
     if (self) { $("chosen-lane").textContent = "Chosen: " + [laneTitle(lane), start.quote.price].filter(Boolean).join(" · "); return; }
-    $("chosen-lane").textContent = "Chosen: " + laneNames[lane] + " · " + (rush ? (priced ? "Next day" : "Rush") : STANDARD_DAYS + " working days");
-    $("chosen-quote").textContent = rush && !priced ? "Rush: due date from desk@aandap.com" : isNaN(due.getTime()) ? "Due date from desk@aandap.com" : "Due " + date(due);
+    $("chosen-lane").textContent = "Chosen: " + laneNames[lane];
+    $("chosen-quote").textContent = "Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.";
   }
   var STANDARD_DAYS = 2;
   function workdays(from, n) {   // n working days after this day (Mon-Fri)
@@ -2988,7 +2981,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (accepted && !quote.price) label = quote.label || (offer && offer.label);
     // With no recorded amount or matching label, keep the base History line, including its day prefix.
     var base = !startPage() || !label;
-    var ready = /^self-service/.test(quote.lane || "") || !base && (!quote.ready_by || reportPathQuestion()) ? "" : "ready " + day(quote.ready_by) + " · ";
+    var ready = "";   // no ready date is shown
     label = label || laneNames[quote.lane] || quote.lane;
     return accepted ? ready + label : label + " · " + ready;
   }
@@ -3040,7 +3033,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var start = displayStart();
     var summary = $("choice-summary");
     summary.hidden = !starting || !offer || !O.ready_by || !!reportPathQuestion();
-    if (!summary.hidden) summary.textContent = "You chose: " + offerLabel(offer,O.price) + " · ready " + day(O.ready_by);
+    if (!summary.hidden) summary.textContent = "You chose: " + offerLabel(offer,O.price);
     var totalIntake = !O.files_by || O.files_by === "total";
     $("total-first").hidden = !starting || !totalIntake;
     $("start-email").hidden = !active;
@@ -3088,7 +3081,6 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       $("chosen-lane").textContent = offerLabel(offer, start.quote.price);
       $("chosen-note").hidden = true;
       if (reportPathQuestion()) $("chosen-quote").hidden = true;
-      if (!$("chosen-quote").hidden && start.quote.ready_by) $("chosen-quote").textContent = "Ready " + day(start.quote.ready_by);
     }
   }
 
@@ -3133,36 +3125,19 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
 
     var picked = options.length === 1 ? options[0] : options.filter(function (o) { return o.id === state.answers.q_service_option; })[0];
-    if (picked && picked.next_day && !/^self-service/.test(picked.id)) {
-      box.appendChild(el("h2", { text: "Pick your turn time" }));
-      var turns = el("div", { cls: "taps turn" });
-      [[false, "Standard · " + STANDARD_DAYS + " working days", picked.price], [true, "Next day", picked.next_day.price + (picked.next_day.fee ? " (" + picked.next_day.fee + ")" : "")]].forEach(function (t) {
-        var b = el("button", { type: "button", cls: "tap", "aria-pressed": String((state.answers.q_rush === true) === t[0]) }, [el("strong", { text: t[1] }), el("span", { text: t[2] })]);
-        b.disabled = readOnly || pendingTaps > 0 || optionSent();
-        b.addEventListener("click", function () {
-          if (startRecord() || (state.answers.q_rush === true) === t[0]) return;
-          put("q_rush", t[0]);
-          D = laneForm(F, state.answers); refresh(F); changed();
-        });
-        turns.appendChild(b);
-      });
-      box.appendChild(turns);
-    }
+    // No turn-time pick: a rush or next-day option is never offered.
     if (minimalStart() && (!cards.isConnected || options.some(function (o) { return o.next_day && o.id !== D.selected_lane; }) || !selfOnly() && (F.standard_fees || []).some(function (r) { return !/^(?:Self[ -]service|TOTAL auto-pilot|A&AP Auto-pilot)/i.test(r.label); }))) {
       var table = el("table", { cls: "standard-fees" }, [el("caption", { text: options.some(function (o) { return o.next_day; }) ? "Fees" : "Standard fees" })]);
       var today = new Date(), rows = [];
       options.forEach(function (o) {
         var self = /^self-service/.test(o.id), name = (o.fee_label || o.label || laneTitle(o.id)).replace(/\s*·?\s*\$[\d,]+(?:\.\d+)?/g, "").trim();
-        if (!o.next_day || self) { rows.push({ label: name, price: o.price, ready_by: self ? "" : o.ready_by }); return; }
-        rows.push({ label: name + " · " + STANDARD_DAYS + " working days", price: o.price, ready_by: o.ready_by, ready: o.ready_by ? null : workdays(today, STANDARD_DAYS) });
-        rows.push({ label: name + " · Next day", price: o.next_day.price + (o.next_day.fee ? " (" + o.next_day.fee + ")" : ""), ready_by: o.next_day.ready_by, ready: o.next_day.ready_by ? null : workdays(today, 1) });
+        rows.push({ label: name, price: o.price });   // no next-day row and no ready date
       });
       if (!selfOnly()) rows = rows.concat((F.standard_fees || []).filter(function (r) {   // a self-service form shows its own two prices only
-        return !/^(?:Self[ -]service|TOTAL auto-pilot|A&AP Auto-pilot)/i.test(r.label);
+        return !/^(?:Self[ -]service|TOTAL auto-pilot|A&AP Auto-pilot)/i.test(r.label) && !/\b(?:rush|next[ -]?day|same[ -]?day|expedit)/i.test(r.label);
       }));
       rows.forEach(function (r) {
-        var ready = r.ready ? r.ready.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : day(r.ready_by);   // a turn's day counts from today
-        if (r.price) table.appendChild(el("tr", null, [el("th", { scope: "row", text: r.label }), el("td", { text: r.price }), (D.house_prompts || {}).lane !== "self-service" && ready ? el("td", { text: "Ready " + ready }) : null]));
+        if (r.price) table.appendChild(el("tr", null, [el("th", { scope: "row", text: r.label }), el("td", { text: r.price })]));
       });
       box.appendChild(table);
     }
@@ -3965,7 +3940,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("final-file").hidden = ["review", "regression"].indexOf((D.house_prompts || {}).lane) >= 0 || (D.stage || "open") !== "open";
     $("selfservice-timing").hidden = !selfLane() || (D.stage || "open") !== "open";
     var tb = $("testbanner"), bt = String(D.banner || "").trim().replace(/\s*·\s*\$[\d,.]+(?=\s*(?:·|$))/g, "");
-    if (selfLane()) bt = bt.replace(/\s*·\s*(?:ready|due|within|rush)\b[^·]*/gi, "");
+    bt = bt.replace(/\s*·\s*(?:ready|due|within|rush|next[ -]?day)\b[^·]*/gi, "");   // no due, ready or rush text on any lane
     tb.hidden = !bt; tb.textContent = "";
     bt.split(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/).forEach(function (part, i) {
       if (part) tb.appendChild(i % 2 ? el("a", { href: "mailto:" + part, text: part }) : document.createTextNode(part.replace(/\b(?:self[ -]service|TOTAL auto-pilot)\b/gi, AUTOPILOT_NAME)));
@@ -4000,7 +3975,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (startPage()) {
       head.appendChild(el("h1", {text:reportPathQuestion() ? String(O.property || "").split(",")[0] : O.property}));
       if (!reportPathQuestion()) {
-        head.appendChild(el("p",{cls:"order-meta",text:[O.code, O.due_date && "Client due " + day(O.due_date)].filter(Boolean).join(" · ")}));
+        head.appendChild(el("p",{cls:"order-meta",text:[O.code].filter(Boolean).join(" · ")}));
         if (O.client) head.appendChild(el("details",null,[el("summary",{text:"Order details"}),el("p",{text:O.client})]));
       }
       head.appendChild(nowRow);
@@ -4009,9 +3984,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     head.appendChild(nowRow);
     fact("Property", O.property);
     fact("Client", O.client);
-    fact("Client due", day(O.due_date));
     }
-    box.appendChild(el("p", { id: "quote", cls: "note", text: O.ready_by && !selfLane() ? "Ready " + day(O.ready_by) : "" }));
+    box.appendChild(el("p", { id: "quote", cls: "note", text: "" }));
     box.appendChild(el("p", { id: "acceptance", cls: "note", hidden: true }));
     if (!returned && !minimalCalls() && D.public_note && D.note_kind !== "not_ready" && !(startPage() && (stillMissing().includes(D.public_note.trim()) || laneOptions(F).some(function (o) { return o.label === D.public_note; })))) box.appendChild(rich(D.public_note, "note"));
   }
@@ -4480,7 +4454,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (stage === "open") {
       if (startReceived() && !state.go) return ["Start received", [], ""];
       if (inProduction()) {
-        if (D.progress && (D.progress.started_at || D.progress.step)) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review. Most reports take 2–3 hours."], ""];
+        if (D.progress && (D.progress.started_at || D.progress.step)) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review. Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours."], ""];
         return stillMissing().length ? ["What to do now", ["Add what’s missing to your order folder (listed below).", "Save your report in TOTAL.", "That’s it. We begin as soon as your saved file checks out. Later changes are revisions."], ""]
                        : ["Nothing to do right now", ["Your Start is in. We begin as soon as your saved file checks out. Later changes are revisions.", "We’ll email you when your report is ready to review."], ""];
       }
@@ -4596,9 +4570,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     document.querySelectorAll("[data-reply-time]").forEach(function (p) { p.hidden = (D.house_prompts || {}).lane === "review"; });
     var accepted = acceptance();
     $("acceptance").hidden = !!startRecord() || !accepted;
-    $("acceptance").textContent = accepted ? "Accepted " + new Date(accepted.at).toLocaleDateString([], { month: "short", day: "numeric" }) + (accepted.accepted.ready_by && !/^self-service/.test(accepted.accepted.lane || "") ? " · ready " + day(accepted.accepted.ready_by) : "") : "";
+    $("acceptance").textContent = accepted ? "Accepted " + new Date(accepted.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
     $("quote").hidden = !quoteMoved() && (!!startRecord() || simpleStart() || laneOptions(F).length && !D.selected_lane || stage !== "open" && !!accepted && !quoteChanged());
-    $("quote").textContent = quoteMoved() ? movedQuote() : O.ready_by && !selfLane() ? "Ready " + day(O.ready_by) : "";
+    $("quote").textContent = quoteMoved() ? movedQuote() : "";
     $("start-production").hidden = D.questions_only || asked() && !isStartForm(F, D) || customerStart() || !filesChecked() || inProduction() || (D.house_prompts || {}).lane === "review";
     $("start-production").textContent = simpleStart() ? "Start" : "Start production";
     $("start-production").disabled = readOnly || !online || pendingTaps > 0 || goBusy;
@@ -5768,7 +5742,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
 
 
-  var AGENT_JS = "/orders/agent.js?v=20261116modal2";
+  var AGENT_JS = "/orders/agent.js?v=20261203nodue";
   var START_LANE = /^(partial(?:-conversion|-we-set)?|full(?:-conversion)?|self-service(?:-conversion)?)$/;
   var walk = { load: "", mounted: false, open: false, rev: null, cur: null, acked: {}, skipped: {}, pending: {}, saved: {},
     server: {}, lines: [], n: 0, replies: {}, asks: {}, line: null, reader: null, curVersion: null, dcAt: {}, dcSkip: {} };
@@ -6366,13 +6340,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var q = currentQuote(), old = ticket.ready.quote;
     var words = reason === "comps" ? "One more thing to look at before we start: " + ((D.comp_check || {}).gaps || []).join(" · ") :
       old.price !== q.price ? "The price for this one is now " + q.price + ". Start at " + q.price + "?" :
-      "The day or terms changed. Review the terms and start at " + q.price + (q.ready_by ? " for " + day(q.ready_by) : "") + "?";
+      "The quote changed. Review the terms and start at " + q.price + "?";   // no date is shown
     $("start-review").textContent = words; $("start-review").hidden = false;
     if (reason === "quote_changed") {
       // He is reviewing the new quote for the choice already in his saved Start.
       // Old labels can themselves contain the old price. Keep them out of this acceptance.
       $("lane-picker").hidden = true;
-      $("start-review").appendChild(el("p",{text:[q.ready_by && !reportPathQuestion() ? day(q.ready_by) : "", q.terms].filter(Boolean).join(" · ")}));
+      $("start-review").appendChild(el("p",{text:[q.terms].filter(Boolean).join(" · ")}));
     } else $("comp-card").scrollIntoView({block:"center"});
     $("start-review").tabIndex = -1;
     $("start-review").focus({preventScroll:reason === "comps"});

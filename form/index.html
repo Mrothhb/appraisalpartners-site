@@ -6340,13 +6340,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var q = currentQuote(), old = ticket.ready.quote;
     var words = reason === "comps" ? "One more thing to look at before we start: " + ((D.comp_check || {}).gaps || []).join(" · ") :
       old.price !== q.price ? "The price for this one is now " + q.price + ". Start at " + q.price + "?" :
-      "The day or terms changed. Review the terms and start at " + q.price + (q.ready_by ? " for " + day(q.ready_by) : "") + "?";
+      "The quote changed. Review the terms and start at " + q.price + "?";   // no date is shown
     $("start-review").textContent = words; $("start-review").hidden = false;
     if (reason === "quote_changed") {
       // He is reviewing the new quote for the choice already in his saved Start.
       // Old labels can themselves contain the old price. Keep them out of this acceptance.
       $("lane-picker").hidden = true;
-      $("start-review").appendChild(el("p",{text:[q.ready_by && !reportPathQuestion() ? day(q.ready_by) : "", q.terms].filter(Boolean).join(" · ")}));
+      $("start-review").appendChild(el("p",{text:[q.terms].filter(Boolean).join(" · ")}));
     } else $("comp-card").scrollIntoView({block:"center"});
     $("start-review").tabIndex = -1;
     $("start-review").focus({preventScroll:reason === "comps"});
