@@ -416,7 +416,7 @@
 
   if (byId("lt-rail")) {
     const now = new Date();
-    // A committed return has to look like a real deadline: next business day, 3:30 PM CT.
+    // Demo payload time only: the page shows the turnaround line, never a date.
     const dayFmt = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short",
     });
@@ -496,7 +496,7 @@
     }
     reserve();
 
-    // Open mid-production: a live-looking order with a return time already set and
+    // Open mid-production: a live-looking order with its stage already set and
     // an alert already sent reads as real; "Submitted" reads as empty.
     let i = STAGES.findIndex((stage) => stage.code === "drafting");
     paint(i);

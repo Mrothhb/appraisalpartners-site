@@ -244,10 +244,10 @@ export function validatePayload(payload) {
   const accepted = STAGE_BY_CODE.get(payload.stage).index >= STAGE_BY_CODE.get("accepted").index;
   const acceptedFields = [payload.scope, payload.price_cents, payload.committed_return];
   if (accepted && acceptedFields.some((value) => value === null)) {
-    throw new Error("Accepted scope, price, and return time are required after acceptance.");
+    throw new Error("Accepted scope, price, and committed_return are required after acceptance.");
   }
   if (!accepted && acceptedFields.some((value) => value !== null)) {
-    throw new Error("Scope, price, and return time cannot appear before acceptance.");
+    throw new Error("Scope, price, and committed_return cannot appear before acceptance.");
   }
   if (payload.scope === "prior-assignment-trial" && payload.price_cents !== 0) {
     throw new Error("The prior-assignment trial price must be zero.");

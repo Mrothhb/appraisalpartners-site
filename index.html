@@ -419,15 +419,14 @@
           <h3>$85 &middot; Hands-on: we do it all</h3>
           <p class="price">You send the order, inspection work &amp; comps</p>
           <p>You get a final draft Matt and Tim would put their signatures on.</p>
-          <p class="turn"><strong>Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.</strong></p>
         </article>
         <article>
           <h3>$55 &middot; Autopilot: you send the comps</h3>
           <p class="price">Your data, comp set &amp; market direction</p>
           <p>Your packet, your comps, your direction.</p>
-          <p class="turn"><strong>Most orders: back in a few hours.</strong></p>
         </article>
       </div>
+      <p class="turn"><strong>Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.</strong></p>
       <p class="fineprint"><strong>These are desk fees paid by the appraiser</strong>, separate from the appraisal fee you bill your own client.</p>
 
       <div class="convert-band">
@@ -588,7 +587,7 @@
 
   if (byId("lt-rail")) {
     const now = new Date();
-    // A committed return has to look like a real deadline: next business day, 3:30 PM CT.
+    // Demo payload time only: the page shows the turnaround line, never a date.
     const dayFmt = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short",
     });
@@ -656,7 +655,7 @@
       });
     }
 
-    // Open mid-production: a live-looking order with a return time already set and
+    // Open mid-production: a live-looking order with its stage already set and
     // an alert already sent reads as real; "Submitted" reads as empty.
     let i = STAGES.findIndex((stage) => stage.code === "drafting");
     paint(i);
