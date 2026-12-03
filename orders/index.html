@@ -228,7 +228,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
 <main class="col" id="main" hidden></main>
 <footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
 
-<script src="agent.js?v=20261116modal3" defer></script>
+<script src="agent.js?v=20261203nodue" defer></script>
 <script>
 (function () {
   "use strict";
@@ -505,7 +505,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (!items.length && !B.next_start) needs.appendChild(h("p.empty", "Nothing needs you right now."));
     if (newSent.length) needs.appendChild(h("div.todo", h("p", h("b", newSent.length === 1 ? "Your new order is with the desk." : newSent.length + " new orders are with the desk."),
       " It shows under Open orders when the desk opens it, within a few minutes.")));
-    if (messaging()) needs.appendChild(h("p.talkline", { hidden: !agentReady }, "Orders, ready dates, pricing: ", talk("link")));
+    if (messaging()) needs.appendChild(h("p.talkline", { hidden: !agentReady }, "Orders, pricing: ", talk("link")));
     var list = h("div.rows");
     sorted().forEach(function (o) { list.appendChild(orderRow(o, true)); });
     return h("div", needs, h("section.sec", h("h2", "Open orders (" + rows().length + ")", h("a", { href: "#orders" }, "All orders")), rows().length ? list : h("p.empty", "No open orders.")));

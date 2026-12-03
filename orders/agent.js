@@ -119,7 +119,7 @@
   const HOST_LABEL = "Report Agent";
   const GREETING = "Desk Agent, an AI: orders, dates, pricing.";
   const ASK = "Ask about this report…";
-  const SUB = "AI agent · orders, ready dates, pricing · replies in seconds";
+  const SUB = "AI agent · orders, pricing · replies in seconds";
   const HOST_SUB = "AI agent · did your report · replies in seconds";
   const HAND_EMAIL = "Email me the answer too";
   const HAND_EMAIL_TEXT = "Please email me the answer too.";
