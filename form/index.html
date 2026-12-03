@@ -1566,7 +1566,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function currentQuote() { return { price: O.price || "", ready_by: O.ready_by || "", lane: D.selected_lane || (D.house_prompts || {}).lane || "desk", terms: D.terms }; }
 
 
-  var MOVED = "The price or day changed. Review it, then tap Start again.";
+  var MOVED = "The price or terms changed. Review it, then tap Start again.";
   function quoteMoved() { return !!state && stage === "open" && !!state.go && state.go.by !== "desk" && !pendingStart && !sameQuote(state.go, currentQuote()); }
   function movedQuote() { var lane = currentQuote().lane; return "Now: " + [laneNames[lane] ? laneTitle(lane) : "", O.price].filter(Boolean).join(" · "); }
   function customerReady() {
@@ -4104,7 +4104,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var regression = (D.house_prompts || {}).lane === "regression";
     var desk = (D.house_prompts || {}).lane === "desk" || regression;
     document.body.classList.toggle("start-options", startOptions() && !laneOptions(F).length);
-    $("help").innerHTML = selfOnly() && !D.selected_lane ? "" : laneOptions(F).length ? D.selected_lane ? "Answer each, then tap <b>Ready</b>." : "Pick your lane to see the ready day and price." : startOptions() ? "Pick one, then tap Ready." : review ? "Review it in TOTAL; please don't sign. Changes? Tap <b>Request Changes</b>. Good to go? Tap <b>Done</b>." :
+    $("help").innerHTML = selfOnly() && !D.selected_lane ? "" : laneOptions(F).length ? D.selected_lane ? "Answer each, then tap <b>Ready</b>." : "Pick your lane to see the price." : startOptions() ? "Pick one, then tap Ready." : review ? "Review it in TOTAL; please don't sign. Changes? Tap <b>Request Changes</b>. Good to go? Tap <b>Done</b>." :
       regression ? "Save the report, pick the factors, tap <b>Ready</b>. Results show at the top; you decide what to use." :
       built0 ? (O.files_by && O.files_by !== "total" ? "Answer each, then tap <b>Send answers</b>." : "Save the report in TOTAL so your files come through, then tap <b>Send answers</b>.") :
       stage === "open" && O.files_by && O.files_by !== "total" ? "Tap <b>Ready</b> to have us check your files. Nothing starts yet." : STAGES[stage].help;   // files by email, no Workfile
@@ -5228,7 +5228,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       state.post_changes = (state.post_changes || []).filter(function (p) { return p.id !== request.id; });
       $("post-text").value = request.text; grow($("post-text")); $("post-box").hidden = false; $("post-open").hidden = true; paintStatus();
       if (e && e.code === "unknown") { closed(); return; }
-      $("post-error").textContent = e && e.code === "quote_changed" ? "The price, day or terms changed. " + movedQuote() + ". Review it and the terms above, then send again." : e && e.code === "stage" ? STAGES[stage].refused : "Not sent. Try again in a minute."; $("post-error").hidden = false;
+      $("post-error").textContent = e && e.code === "quote_changed" ? "The price or terms changed. " + movedQuote() + ". Review it and the terms above, then send again." : e && e.code === "stage" ? STAGES[stage].refused : "Not sent. Try again in a minute."; $("post-error").hidden = false;
     });
   });
   var goBusy = false;
