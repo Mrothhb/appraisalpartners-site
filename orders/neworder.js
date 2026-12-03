@@ -5,20 +5,12 @@
   const money = cents => new Intl.NumberFormat('en-US', {
     style: 'currency', currency: 'USD', minimumFractionDigits: cents % 100 ? 2 : 0
   }).format(cents / 100);
-  const dateText = date => date.toLocaleDateString('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
-  });
-  function businessDate(days) {
-    const date = new Date();
-    date.setHours(12, 0, 0, 0);
-    let left = Math.max(0, Math.ceil(Number(days) || 0));
-    while (left > 0) {
-      date.setDate(date.getDate() + 1);
-      if (date.getDay() !== 0 && date.getDay() !== 6) left--;
-    }
-    return date;
-  }
-  const isoDay = date => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  // No due date, ready date or rush option anywhere; this turnaround line is the only time given.
+  const TURNAROUND = 'Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.';
+  const PROMISE = /\b(due|ready (by|on|date)|eta|rush|next[ -]?day|same[ -]?day|expedit\w*|business days?|working days?)\b/i;   // a date promise or rush offer in board data
+  const RUSH = /\b(rush|next[ -]?day|same[ -]?day|expedit\w*)\b/i;   // a rush or next-day option is never offered
+  const plain = item => !!item && !RUSH.test(String(item.id || '') + ' ' + String(item.label || ''));
+  const clean = item => item && item.note && PROMISE.test(String(item.note)) ? Object.assign({}, item, {note: ''}) : item;
   // The desk's file rule, as the server applies it: the last part of the name with control characters out and spaces
   // tidied, a base name and one of these extensions, 1 byte to 500 MB.
   const KINDS = /^(zap|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/;
@@ -48,12 +40,11 @@
     if (!root || root.nodeType !== 1) throw new TypeError('A new order root is required.');
     unmount();
     const id = 'aap-new-' + (++sequence) + '-';
-    const lanes = Array.isArray(ctx.lanes) ? ctx.lanes : [];
-    const addons = Array.isArray(ctx.addons) ? ctx.addons : [];
+    const lanes = (Array.isArray(ctx.lanes) ? ctx.lanes : []).filter(plain).map(clean);
+    const addons = (Array.isArray(ctx.addons) ? ctx.addons : []).filter(plain).map(clean);
     const payment = ctx.payment || {};
     const plan = ctx.plan;
     let alive = true, busy = false, done = false, created = null, waiting = false, reading = 0;
-    let dueSet = false;   // false while the date is our standard ready date, filled in for them
     let selected = lanes[0] || null;
     const chosen = new Set();
     const files = [];
@@ -93,7 +84,6 @@
 .aap-new-price { flex:none; font-variant-numeric:tabular-nums; }
 .aap-new-field { display:grid; gap:4px; font-weight:600; }
 .aap-new-input { font-family:inherit; font-size:18px; font-weight:400; line-height:1.5; min-height:48px; width:100%; min-width:0; padding:12px 16px; border:1px solid #aaa; border-radius:4px; color:#1c1c1c; background:#fff; }
-.aap-new-input[type=date] { max-width:100%; }
 .aap-new-input:is(textarea) { resize:vertical; }
 .aap-new-summary { margin:0; }
 .aap-new-kv { display:flex; justify-content:space-between; align-items:baseline; gap:16px; padding:8px 0; border-bottom:1px solid #e3e3e3; }
@@ -127,7 +117,7 @@
     const back = node('a', 'link aap-new-back', '← Orders');
     back.href = '#orders';
     const title = node('h1', 'title', 'New order');
-    const intro = node('p', 'intro', 'Drop your files and tap Start order. You see the charges and ready date first, and we start as soon as your files check out. Prefer email? Send the files to ');
+    const intro = node('p', 'intro', 'Drop your files and tap Start order. You see the charges first, and we start as soon as your files check out. Prefer email? Send the files to ');
     const mail = node('a'); mail.href = 'mailto:desk@aandap.com?subject=' + encodeURIComponent('New order'); mail.textContent = 'desk@aandap.com';
     intro.append(mail, '.');
     const form = node('form', 'sheet');
@@ -297,7 +287,7 @@
         if (item.note) copy.append(node('span', 'note', item.note));
         label.append(input, copy, node('b', 'price', (isLane ? '' : '+') + money(item.price_cents)));
         input.addEventListener('change', () => {
-          if (isLane) { selected = item; if (!dueSet) due.value = isoDay(businessDate(item.ready_days)); fitNeedBy(); }
+          if (isLane) selected = item;
           else if (input.checked) chosen.add(item.id);
           else chosen.delete(item.id);
           waiting = false; update(); save();
@@ -314,32 +304,6 @@
       if (type) input.type = type;
       el.append(input); fields.append(el); return input;
     }
-    const due = field('When do you need it from us?', 'input', 'date');
-    due.min = isoDay(businessDate(0)); due.setAttribute('aria-required', 'true');
-    const dueNeed = node('p', 'error', 'Pick the date you need it from us.'); dueNeed.id = id + 'due-need'; dueNeed.hidden = true;
-    const dueHint = node('p', 'note'); dueHint.hidden = true; due.parentNode.append(dueNeed, dueHint);
-    const dueOk = () => /^\d{4}-\d{2}-\d{2}$/.test(due.value) && due.value >= isoDay(businessDate(0));
-    function needDate(on) {
-      dueNeed.hidden = !on;
-      if (on) { due.setAttribute('aria-invalid', 'true'); due.setAttribute('aria-describedby', dueNeed.id); }
-      else { due.removeAttribute('aria-invalid'); due.removeAttribute('aria-describedby'); }
-    }
-    function fitNeedBy() {
-      dueHint.hidden = true;
-      if (!due.value || !selected) return;
-      const want = new Date(due.value + 'T12:00:00');
-      const standard = businessDate(selected.ready_days);
-      const box = addonInputs['next-day'];
-      if (box) {
-        const fast = businessDate(Math.min(1, Number(selected.ready_days) || 1));
-        const need = standard > want && fast < standard;
-        if (box.checked !== need) { box.checked = need; if (need) chosen.add('next-day'); else chosen.delete('next-day'); }
-      }
-      const earliest = businessDate(box && box.checked ? Math.min(1, Number(selected.ready_days) || 1) : selected.ready_days);
-      if (earliest > want) { dueHint.textContent = 'Our earliest is ' + dateText(earliest) + '. Add a note and the desk will reach out.'; dueHint.hidden = false; }
-      else if (box && box.checked) { dueHint.textContent = 'Next day added to meet your date.'; dueHint.hidden = false; }
-    }
-    due.addEventListener('change', () => { dueSet = true; if (dueOk()) needDate(false); fitNeedBy(); waiting = false; update(); save(); });
     const notes = field('Notes', 'textarea'); notes.rows = 3;
     notes.placeholder = 'Anything the desk should know';
     notes.addEventListener('input', save);
@@ -353,7 +317,7 @@
     const fees = fact('Payment fee');
     const total = fact('Total', true);
     const paymentDue = fact('Payment due');
-    const ready = fact('Ready for your review');
+    const ready = fact('Turnaround');
     const usage = node('p'); usage.hidden = !plan;
     const warning = node('div', 'warning'); warning.tabIndex = -1;
     warning.setAttribute('role', 'region'); warning.setAttribute('aria-label', 'Weekly usage warning');
@@ -388,18 +352,9 @@
         node('li', null, money(cents)));
       fees.textContent = 'ACH ' + money(achFee) + ' / card +' + cardPct + '% (' + money(cardFee) + ')';
       total.textContent = money(cents + achFee) + ' by ACH / ' + money(cents + cardFee) + ' by card';
-      const days = selected ? (chosen.has('next-day') ? Math.min(1, Number(selected.ready_days) || 1) : selected.ready_days) : 0;
-      const readyDate = businessDate(days);
-      ready.textContent = selected ? dateText(readyDate) : 'Choose a service';
-      const net = /^invoice Fridays, net (\d+)$/.exec(String(payment.due || ''));
-      if (net) {
-        const invoice = new Date(readyDate);
-        invoice.setDate(invoice.getDate() + (5 - invoice.getDay() + 7) % 7);
-        const payDate = new Date(invoice); payDate.setDate(payDate.getDate() + Number(net[1]));
-        paymentDue.textContent = 'Invoice ' + dateText(invoice) + ' · Due ' + dateText(payDate) + ' (net ' + Number(net[1]) + ')';
-      } else {
-        paymentDue.textContent = 'On delivery, ' + dateText(readyDate);
-      }
+      ready.textContent = TURNAROUND;
+      const net = /^invoice Fridays, net (\d+)$/.exec(String(payment.due || ''));   // payment terms stay; no dated promise
+      paymentDue.textContent = net ? 'Invoiced Fridays, net ' + Number(net[1]) : 'On delivery';
       if (plan) usage.textContent = 'This order will use about ' + plan.order_share_pct + '% of your week. ' +
         plan.pct + '% used. Resets ' + plan.resets + '.';
       warning.hidden = !selected || !runsOut() || waiting || !!created || done;
@@ -420,7 +375,6 @@
 
     async function submit(accepted) {
       if (busy || done || !selected || !alive || reading) return;
-      if (!created && !dueOk()) { needDate(true); due.focus(); return; }
       if (!form.reportValidity()) return;
       if (again.length) {
         error.textContent = 'Choose these files again, or remove them: ' + again.map(entry => entry.name).join(', ') + '.';
@@ -439,7 +393,7 @@
         if (!created) {
           const response = await ctx.createOrder({
             lane: selected.id, addons: Array.from(chosen), notes: notes.value,
-            client_due: due.value ? 'needed from us by ' + due.value : '', files: files.map(({file}) => ({name: file.name, size: file.size, type: file.type}))
+            client_due: '', files: files.map(({file}) => ({name: file.name, size: file.size, type: file.type}))
           });
           if (!response || response.ok !== true) throw new Error(response && response.error || 'The order could not be received. Try again.');
           created = response;
@@ -499,7 +453,7 @@
       if (done || !alive || typeof ctx.saveDraft !== 'function') return;
       const names = files.map(({file}) => ({name: file.name, size: file.size})).concat(again.map(({name, size}) => ({name, size})));
       try {
-        ctx.saveDraft({lane: selected ? selected.id : '', addons: Array.from(chosen), due: dueSet ? due.value : '', notes: notes.value, files: names});
+        ctx.saveDraft({lane: selected ? selected.id : '', addons: Array.from(chosen), notes: notes.value, files: names});
       } catch (_) {   }
     }
     if (draft) {
@@ -508,17 +462,13 @@
       for (const addon of Array.isArray(draft.addons) ? draft.addons : []) {
         if (addonInputs[addon]) { addonInputs[addon].checked = true; chosen.add(addon); }
       }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(draft.due || '')) due.value = draft.due;
       if (typeof draft.notes === 'string') notes.value = draft.notes;
-      fitNeedBy();
       for (const file of Array.isArray(draft.files) ? draft.files.slice(0, 30) : []) {   // a name that can't be sent again isn't asked for
         if (file && typeof file.name === 'string' && !skipped(file.name) && kindOk(file.name) && Number(file.size) !== 0 && !(Number(file.size) > MAX_BYTES))
           addAgain(file.name, Number(file.size) || 0);
       }
       againNote.hidden = !again.length;
     }
-    if (due.value) dueSet = true;
-    else if (selected) { due.value = isoDay(businessDate(selected.ready_days)); fitNeedBy(); }
     update();
     const instance = {unmount() { alive = false; wrapper.remove(); }};
     current = instance;

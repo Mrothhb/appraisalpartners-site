@@ -485,9 +485,11 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   function match(o, page) { var q = (find[page] || "").trim().toLowerCase(); return !q || [o.street, o.address, o.order, o.city].join(" ").toLowerCase().indexOf(q) >= 0; }
   function sorted() { return rows().sort(function (a, b) { return (needsOf(b.order).length ? 1 : 0) - (needsOf(a.order).length ? 1 : 0); }); }
+  var PROMISE = /\b(due|ready (by|on|date)|eta|rush|next[ -]?day|same[ -]?day|expedit\w*)\b|\b(mon|tue|wed|thu|fri|sat|sun)(day)?\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\d{1,2}\/\d{1,2}|\d{4}-\d{2}-\d{2}|\b(today|tomorrow|tonight)\b/i;
+  function undated(s) { s = String(s || ""); return PROMISE.test(s) ? "" : s; }
   function orderRow(o, withFiles) {
-    var you = needsOf(o.order).length > 0, meta = [o.city, o.order, o.lane, o.client_due ? "Client due " + o.client_due : ""].filter(Boolean).join(" · ");
-    var state = you ? "Needs your attention" : o.due && o.due !== "after you start" ? "Ready " + o.due : o.due === "after you start" ? "Ready date set at Start" : o.next || "";
+    var you = needsOf(o.order).length > 0, meta = [o.city, o.order, o.lane].filter(Boolean).join(" · ");
+    var state = you ? "Needs your attention" : undated(o.next);   // no due, ready or ETA date from board data
     var link = formOf(o), row = h(link ? "a.row" : "div.row", link ? { href: link, "data-tone": you ? "you" : "" } : { "data-tone": you ? "you" : "" },
       h("span.street", o.street || o.order), h("span.meta", meta), h("span.state", h("b", o.stage || ""), state));
     if (!messaging() && (!withFiles || !o.files)) return row;
@@ -539,25 +541,24 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     });
   }
   function revisionForm(o) {
-    var d = drafts[o.order] || (drafts[o.order] = { text: "", due: "" });
-    var text = h("textarea", { rows: "4", "aria-label": "What the lender or client asks for" }), due = h("input", { type: "text", maxlength: "100", placeholder: "Optional", "aria-label": "Client due date" });
-    text.value = d.text; due.value = d.due;
+    var d = drafts[o.order] || (drafts[o.order] = { text: "" });
+    var text = h("textarea", { rows: "4", "aria-label": "What the lender or client asks for" });
+    text.value = d.text;
     text.addEventListener("input", function () { d.text = text.value; });
-    due.addEventListener("input", function () { d.due = due.value; });
     var go = h("button.btn", { type: "button" }, "Send revision"), cancel = h("button.btn.ghost", { type: "button" }, "Cancel");
     go.addEventListener("click", function () {
-      d.text = text.value; d.due = due.value;
-      var words = d.text.trim(), when = d.due.trim(); if (!words) { text.focus(); return; }
-      var msg = "Revision request: " + words + (when ? "\nClient due date: " + when : "");
+      d.text = text.value;
+      var words = d.text.trim(); if (!words) { text.focus(); return; }
+      var msg = "Revision request: " + words;
       if (msg.length > 3000) { blurRev(); status["rev-" + o.order] = { text: "Please shorten this by " + (msg.length - 3000) + " characters. Your words are kept.", bad: true }; paintPage(); return; }
-      var sent = { text: d.text, due: d.due };
+      var sent = { text: d.text };
       sendFrom("rev-" + o.order, o.order, msg, function () {
         var now = drafts[o.order];
-        if (!now || now.text === sent.text && now.due === sent.due) { open[o.order] = false; delete drafts[o.order]; }
+        if (!now || now.text === sent.text) { open[o.order] = false; delete drafts[o.order]; }
       });
     });
     cancel.addEventListener("click", function () { open[o.order] = false; delete drafts[o.order]; status["rev-" + o.order] = null; paintPage(); });
-    return h("div.rev", h("label", "What the lender or client asks for", text), h("label", "Client due date", due),
+    return h("div.rev", h("label", "What the lender or client asks for", text),
       o.files ? h("div", h("p", { style: "font-weight:600;margin-bottom:8px" }, "Add the lender's letter"), uploader(o)) : null, h("div.acts", go, cancel));
   }
   function deliveredRow(o) {
@@ -677,7 +678,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (window.AAPNewOrder) return done(true);
     if (newState === "failed") return done(false);
     if (!newScript) {
-      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261203tablet"; newScript.defer = true; newState = "loading";
+      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261203nodue"; newScript.defer = true; newState = "loading";
       newScript.addEventListener("load", function () { newState = "loaded"; });
       newScript.addEventListener("error", function () { newState = "failed"; });
       document.head.appendChild(newScript);
@@ -863,11 +864,11 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
         route: route(), order: null,
         needs: (B.needs || []).map(function (n) { var o = byCode(n.order); return { ap: n.order, street: n.street || n.order, kind: n.kind === "start" ? "answer" : n.kind,
                                                    label: n.kind === "files" ? filesLabel(o) : LABEL[n.kind] || "Open order", href: needHref(n, o) }; }).filter(function (n) { return n.href; }),
-        orders: rows().map(function (o) { return { ap: o.order, street: o.street || o.order, status: o.stage || "", ready: o.due || "", due: o.client_due || "" }; }),
+        orders: rows().map(function (o) { return { ap: o.order, street: o.street || o.order, status: o.stage || "" }; }),
         thread: conversation().map(function (m) { return { at: m.at, who: m.who === "desk" ? "desk" : "you", order: m.order || null, text: m.text, id: m.key || "", re: m.re || "", pending: !!m.pending, handoff: !!m.handoff }; }),
         plan: B.usage || B.usage_bar ? {} : null,
         profile: typeof B.profile === "string" && !!B.profile.trim() && B.profile.length <= 2000,
-        starters: [{ label: "What's waiting on me?" }, { label: "When is my next report ready?" }, { label: "Price a new order" }].concat(newest() ? [{ label: "Where is " + newest() + "?" }] : [])
+        starters: [{ label: "What's waiting on me?" }, { label: "Price a new order" }].concat(newest() ? [{ label: "Where is " + newest() + "?" }] : [])
       });
     } catch (e) {}
   }
