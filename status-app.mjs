@@ -128,15 +128,8 @@ function render(payload) {
   const isTrial = payload.scope === "prior-assignment-trial";
   setText("scope", accepted ? SCOPES[payload.scope] : "Pending acceptance");
   setText("price", accepted ? formatPrice(payload.price_cents, payload.scope) : "Pending acceptance");
-  setText(
-    "return-time",
-    !accepted
-      ? "Pending acceptance"
-      : payload.demo
-        ? "Next business day, 3:30 PM CT"
-        : formatCentralTime(payload.committed_return),
-  );
-  setText("return-label", isTrial ? "Illustrative trial return" : accepted ? "Committed return" : "Return time");
+  setText("return-time", "Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.");   // no due or ready date is shown
+  setText("return-label", "Turnaround");
 
   byId("waiting-banner").hidden = !payload.waiting_on_you;
   if (payload.waiting_on_you) byId("waiting-banner").textContent = WAITING_NOTE;

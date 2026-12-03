@@ -25,17 +25,17 @@ export const STAGES = Object.freeze([
     note: "Scope review in progress.",
     workflow: workflow(
       "We started the scope review.",
-      "We confirm the scope, price, and return time, or ask for what is missing.",
+      "We confirm the scope and price, or ask for what is missing.",
       "Appraisal Partners",
     ),
   }),
   Object.freeze({
     code: "accepted",
-    label: "Accepted · turn time set",
-    note: "Accepted. Return committed for {TIME}.",
-    trialNote: "Accepted. Illustrative trial return: {TIME}.",
+    label: "Accepted",
+    note: "Accepted.",
+    trialNote: "Accepted.",
     workflow: workflow(
-      "Scope, desk fee, and the committed turn time were confirmed.",
+      "Scope and desk fee were confirmed.",
       "Subject & market research begins.",
       "Appraisal Partners",
     ),

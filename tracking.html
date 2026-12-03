@@ -324,7 +324,7 @@
             <p class="lt-time">Updated <span id="lt-updated"></span></p>
           </div>
           <div class="lt-delivery">
-            <span class="lt-label" id="lt-return-label">Return time</span>
+            <span class="lt-label" id="lt-return-label">Turnaround</span>
             <p class="lt-value" id="lt-return"></p>
           </div>
         </div>
@@ -363,7 +363,7 @@
     if (!list) return;
     // A real exchange, not a broadcast: the appraiser answers, and Matt answers back.
     var thread = [
-      { who: "Matt",  text: "AP-4827 accepted. Back to you Tuesday by 3:30 PM CT. Tracking link is in your email." },
+      { who: "Matt",  text: "AP-4827 accepted. Tracking link is in your email." },
       { them: true,   who: "You", text: "Perfect. I'll send my comps tonight, use mine." },
       { who: "Matt",  text: "Will do. I'll flag anything that doesn't verify rather than swap it." },
       { who: "Matt",  text: "Comps in hand. Write-up started." },
@@ -443,7 +443,7 @@
     };
     const acceptedAt = STAGES.findIndex((stage) => stage.code === "accepted");
     const smsForStage = (code) => {
-      if (code === "accepted") return "AP-4827 accepted. Your return time is set. Open your private tracking link for the full order status. Reply STOP to opt out.";
+      if (code === "accepted") return "AP-4827 accepted. Open your private tracking link for the full order status. Reply STOP to opt out.";
       if (["research", "comparables", "drafting", "validation", "review"].includes(code)) return "AP-4827 update: research is complete and report preparation is underway. Open your private tracking link for details. Reply STOP to opt out.";
       if (code === "ready" || code === "complete") return "AP-4827 is ready for your review. Open the private order folder and tracking link for delivery details. Reply STOP to opt out.";
       return "Text alerts begin after acceptance. Your private status page is already available.";
@@ -470,8 +470,8 @@
       put("lt-nexttext", flow.next);
       put("lt-actor", flow.actor);
       put("lt-updated", formatCentralTime(payload.updated_at));
-      put("lt-return-label", accepted ? "Illustrative trial return" : "Return time");
-      put("lt-return", accepted ? formatCentralTime(payload.committed_return) : "Pending acceptance");
+      put("lt-return-label", "Turnaround");
+      put("lt-return", "Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.");
       byId("lt-fill").style.width = Math.round(((i + 1) / STAGES.length) * 100) + "%";
 
       const list = byId("lt-rail");
