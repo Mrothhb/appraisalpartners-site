@@ -2,15 +2,34 @@
   'use strict';
   let current = null;
   let sequence = 0;
-  const money = cents => new Intl.NumberFormat('en-US', {
-    style: 'currency', currency: 'USD', minimumFractionDigits: cents % 100 ? 2 : 0
-  }).format(cents / 100);
-  // No due date, ready date or rush option anywhere; this turnaround line is the only time given.
-  const TURNAROUND = 'Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.';
-  const PROMISE = /\b(due|ready (by|on|date)|eta|rush|next[ -]?day|same[ -]?day|expedit\w*|business days?|working days?)\b/i;   // a date promise or rush offer in board data
+  // This page shows no prices. The price and details for each order go out by email, with a Start button.
+  // Services are shown by OUR fixed names, looked up by the service or add-on ID. The label that comes with an item is
+  // never shown, so no price, number or "free"/"from" wording in it can reach the page. An ID not in this table shows
+  // as "Other service" and is noted in the browser console. The IDs sent with the order are unchanged.
   const RUSH = /\b(rush|next[ -]?day|same[ -]?day|expedit\w*)\b/i;   // a rush or next-day option is never offered
+  const NAMES = Object.freeze({
+    'self-service': 'Self-service report',
+    'self-service-conversion': 'Self-service, convert my report',
+    'partial': 'Partial, your comps',
+    'partial-we-set': 'Partial, we set order and weights',
+    'partial-conversion': 'Partial, convert my report',
+    'full': 'Full report build',
+    'rent-schedule': 'Rent schedule'
+  });
+  const OTHER = 'Other service';
   const plain = item => !!item && !RUSH.test(String(item.id || '') + ' ' + String(item.label || ''));
-  const clean = item => item && item.note && PROMISE.test(String(item.note)) ? Object.assign({}, item, {note: ''}) : item;
+  const named = item => {
+    const id = String(item.id || '');
+    const known = Object.prototype.hasOwnProperty.call(NAMES, id);
+    if (!known) { try { console.warn('New order: no name for service ID', JSON.stringify(id.slice(0, 60))); } catch (e) {} }
+    return Object.assign({}, item, {label: known ? NAMES[id] : OTHER});
+  };
+  // Turn times, shown under the button.
+  const TURN_TIMES = [
+    ['Self-service:', ' within 24 hours, usually less than 8.'],
+    ['Hands-on:', ' 1 to 2 working days for most orders.'],
+    ['Need it sooner?', ' Contact Tim or Matt directly. We don\'t offer rush as a service, because we want to keep prices as low as possible for you, and turn times are already very fast.']
+  ];
   // The desk's file rule, as the server applies it: the last part of the name with control characters out and spaces
   // tidied, a base name and one of these extensions, 1 byte to 500 MB.
   const KINDS = /^(zap|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/;
@@ -40,11 +59,9 @@
     if (!root || root.nodeType !== 1) throw new TypeError('A new order root is required.');
     unmount();
     const id = 'aap-new-' + (++sequence) + '-';
-    const lanes = (Array.isArray(ctx.lanes) ? ctx.lanes : []).filter(plain).map(clean);
-    const addons = (Array.isArray(ctx.addons) ? ctx.addons : []).filter(plain).map(clean);
-    const payment = ctx.payment || {};
-    const plan = ctx.plan;
-    let alive = true, busy = false, done = false, created = null, waiting = false, reading = 0;
+    const lanes = (Array.isArray(ctx.lanes) ? ctx.lanes : []).filter(plain).map(named);
+    const addons = (Array.isArray(ctx.addons) ? ctx.addons : []).filter(plain).map(named);
+    let alive = true, busy = false, done = false, created = null, reading = 0;
     let selected = lanes[0] || null;
     const chosen = new Set();
     const files = [];
@@ -80,20 +97,10 @@
 .aap-new-option:has(input:checked) { background:#f0f6fb; }
 .aap-new-choice { width:24px; height:24px; flex:none; margin:0; accent-color:#005ea8; }
 .aap-new-option-copy { flex:1; min-width:0; }
-.aap-new-note { display:block; color:#444; font-size:18px; font-weight:400; }
-.aap-new-price { flex:none; font-variant-numeric:tabular-nums; }
 .aap-new-field { display:grid; gap:4px; font-weight:600; }
 .aap-new-input { font-family:inherit; font-size:18px; font-weight:400; line-height:1.5; min-height:48px; width:100%; min-width:0; padding:12px 16px; border:1px solid #aaa; border-radius:4px; color:#1c1c1c; background:#fff; }
 .aap-new-input:is(textarea) { resize:vertical; }
-.aap-new-summary { margin:0; }
-.aap-new-kv { display:flex; justify-content:space-between; align-items:baseline; gap:16px; padding:8px 0; border-bottom:1px solid #e3e3e3; }
-.aap-new-kv dt { flex:1; }
-.aap-new-kv dd { flex:1; margin:0; text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
-.aap-new-total { border-top:2px solid #0d2a46; color:#0d2a46; font-weight:700; }
-.aap-new-detail { margin:0; padding:0; list-style:none; color:#444; }
-.aap-new-detail li { padding:4px 0; }
 .aap-new-actions { display:flex; flex-wrap:wrap; gap:8px; }
-.aap-new-warning { background:#fdf3e1; border:1px solid #f1dcb0; border-radius:4px; color:#7a4300; padding:16px; display:grid; gap:16px; }
 .aap-new-error { color:#a72a2a; }
 .aap-new-receipt { padding:16px; border:1px solid #cfe6c7; border-radius:4px; background:#ecf6e8; color:#236b1f; font-weight:600; }
 .aap-new-files { margin:0; padding:0; list-style:none; display:grid; gap:8px; }
@@ -101,23 +108,22 @@
 .aap-new-file-copy { flex:1; min-width:0; }
 .aap-new-progress { width:100%; height:18px; accent-color:#005ea8; }
 .aap-new-status { color:#444; }
-@media(max-width:900px) {
- .aap-new-option { flex-wrap:wrap; row-gap:0; }
- .aap-new-price { flex-basis:100%; padding-left:36px; }
-}
+.aap-new-next { color:#1c1c1c; }
+.aap-new-times { margin-top:8px; padding-top:16px; border-top:1px solid #e3e3e3; color:#444; font-size:16px; }
+.aap-new-times h2 { margin:0 0 8px; font-size:16px; font-weight:700; color:#1c1c1c; }
+.aap-new-times ul { margin:0; padding:0 0 0 20px; list-style:disc; display:grid; gap:4px; }
+.aap-new-times b { color:#1c1c1c; }
 @media(max-width:600px) {
  .aap-new-root { padding:24px 16px 96px; }
  .aap-new-sheet { padding:16px; }
  .aap-new-drop { padding:20px 12px; }
- .aap-new-kv { display:block; }
- .aap-new-kv dd { text-align:left; margin-top:4px; }
  .aap-new-actions > .aap-new-button { flex:1 1 auto; }
 }`;
     wrapper.append(style);
     const back = node('a', 'link aap-new-back', '← Orders');
     back.href = '#orders';
     const title = node('h1', 'title', 'New order');
-    const intro = node('p', 'intro', 'Drop your files and tap Start order. You see the charges first, and we start as soon as your files check out. Prefer email? Send the files to ');
+    const intro = node('p', 'intro', 'Drop your files, choose the service and tap Send files. Prefer email? Send the files to ');
     const mail = node('a'); mail.href = 'mailto:desk@aandap.com?subject=' + encodeURIComponent('New order'); mail.textContent = 'desk@aandap.com';
     intro.append(mail, '.');
     const form = node('form', 'sheet');
@@ -248,7 +254,7 @@
       }
       return files;
     }
-    function readingDrop(on) {   // Start order waits while a drop is being read
+    function readingDrop(on) {   // Send files waits while a drop is being read
       reading = Math.max(0, reading + (on ? 1 : -1));
       if (reading) { start.disabled = true; status.textContent = 'Adding files…'; return; }
       if (status.textContent === 'Adding files…') status.textContent = '';
@@ -283,14 +289,12 @@
         input.name = id + (isLane ? 'lane' : 'addons'); input.value = item.id;
         input.checked = isLane && index === 0;
         if (isLane) laneInputs[item.id] = {input, item}; else addonInputs[item.id] = input;
-        const copy = node('span', 'option-copy', item.label);
-        if (item.note) copy.append(node('span', 'note', item.note));
-        label.append(input, copy, node('b', 'price', (isLane ? '' : '+') + money(item.price_cents)));
+        label.append(input, node('span', 'option-copy', item.label));   // the name only: no price, no note
         input.addEventListener('change', () => {
           if (isLane) selected = item;
           else if (input.checked) chosen.add(item.id);
           else chosen.delete(item.id);
-          waiting = false; update(); save();
+          update(); save();
         });
         group.append(label);
       });
@@ -307,73 +311,36 @@
     const notes = field('Notes', 'textarea'); notes.rows = 3;
     notes.placeholder = 'Anything the desk should know';
     notes.addEventListener('input', save);
-    const summary = node('dl', 'summary');
-    function fact(label, total) {
-      const row = node('div', total ? 'kv aap-new-total' : 'kv');
-      const value = node('dd'); row.append(node('dt', null, label), value); summary.append(row); return value;
-    }
-    const charges = fact('Selected charges');
-    const detail = node('ul', 'detail'); charges.append(detail);
-    const fees = fact('Payment fee');
-    const total = fact('Total', true);
-    const paymentDue = fact('Payment due');
-    const ready = fact('Turnaround');
-    const usage = node('p'); usage.hidden = !plan;
-    const warning = node('div', 'warning'); warning.tabIndex = -1;
-    warning.setAttribute('role', 'region'); warning.setAttribute('aria-label', 'Weekly usage warning');
-    warning.append(node('p', null, "If you start this order, you'll likely run out of this week's usage while it's in progress. Finishing it will cost an extra $50, and new orders will wait until you refill or the week resets."));
-    const warningActions = node('div', 'actions');
-    const anyway = button('Start anyway');
-    const wait = button('Wait', true);
-    warningActions.append(anyway, wait); warning.append(warningActions);
     const status = node('p', 'status');
     status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     const error = node('p', 'error'); error.setAttribute('role', 'alert'); error.hidden = true;
     const receipt = node('p', 'receipt'); receipt.hidden = true; receipt.setAttribute('role', 'status');
     const actions = node('div', 'actions');
-    const start = button('Start order'); start.type = 'submit'; actions.append(start);
+    const start = button('Send files'); start.type = 'submit'; actions.append(start);
     const over = button('Start over', true);
     over.hidden = typeof ctx.startOver !== 'function';
     over.addEventListener('click', () => { if (!busy && !done) ctx.startOver(); });
     actions.append(over);
-    form.append(fields, summary, usage, warning, status, error, receipt, actions);
+    const next = node('p', 'next', 'We\'ll email you the price and details for this order, with a Start button. Nothing starts until you tap Start.');
+    const times = node('section', 'times');
+    times.setAttribute('aria-label', 'Expected turn times');
+    const timesList = node('ul');
+    TURN_TIMES.forEach(([lead, rest]) => { const li = node('li'); li.append(node('b', null, lead), rest); timesList.append(li); });
+    times.append(node('h2', null, 'Expected turn times'), timesList);
+    form.append(fields, next, status, error, receipt, actions, times);
     wrapper.append(back, title, intro, form); root.replaceChildren(wrapper);
 
-    function runsOut() {
-      return !!plan && Number(plan.pct) + Number(plan.order_share_pct) >= 100;
-    }
     function update() {
-      const items = selected ? [selected].concat(addons.filter(item => chosen.has(item.id))) : [];
-      const cents = items.reduce((sum, item) => sum + Number(item.price_cents), 0);
-      const cardPct = Number(payment.card_fee_pct) || 0;
-      const cardFee = Math.round(cents * cardPct / 100);
-      const achFee = Math.round(Number(payment.ach_fee) || 0);
-      detail.replaceChildren(...items.map(item => node('li', null, item.label + ': ' + money(item.price_cents))),
-        node('li', null, money(cents)));
-      fees.textContent = 'ACH ' + money(achFee) + ' / card +' + cardPct + '% (' + money(cardFee) + ')';
-      total.textContent = money(cents + achFee) + ' by ACH / ' + money(cents + cardFee) + ' by card';
-      ready.textContent = TURNAROUND;
-      const net = /^invoice Fridays, net (\d+)$/.exec(String(payment.due || ''));   // payment terms stay; no dated promise
-      paymentDue.textContent = net ? 'Invoiced Fridays, net ' + Number(net[1]) : 'On delivery';
-      if (plan) usage.textContent = 'This order will use about ' + plan.order_share_pct + '% of your week. ' +
-        plan.pct + '% used. Resets ' + plan.resets + '.';
-      warning.hidden = !selected || !runsOut() || waiting || !!created || done;
-      actions.hidden = !warning.hidden || done;
+      actions.hidden = done;
       start.disabled = !selected || busy || done || reading > 0;
       over.disabled = busy || done;
       if (!selected) {
-        status.textContent = 'No services are on file for your office. Contact the desk before starting an order.';
+        status.textContent = 'No services are on file for your office. Contact the desk before sending an order.';
       }
     }
-    wait.addEventListener('click', () => {
-      if (busy || done) return;
-      waiting = true; update(); status.textContent = 'Order not started. You can wait until you refill or the week resets.';
-      start.focus();
-    });
-    anyway.addEventListener('click', () => submit(true));
-    form.addEventListener('submit', event => { event.preventDefault(); submit(false); });
+    form.addEventListener('submit', event => { event.preventDefault(); submit(); });
 
-    async function submit(accepted) {
+    async function submit() {
       if (busy || done || !selected || !alive || reading) return;
       if (!form.reportValidity()) return;
       if (again.length) {
@@ -384,10 +351,7 @@
         error.textContent = 'None of these files can be sent. Remove them, or choose files we can take.';
         error.hidden = false; return;
       }
-      if (!created && runsOut() && !accepted) {
-        waiting = false; update(); warning.focus(); return;
-      }
-      busy = true; fields.disabled = true; start.disabled = true; over.disabled = true; anyway.disabled = true; wait.disabled = true;
+      busy = true; fields.disabled = true; start.disabled = true; over.disabled = true;
       error.hidden = true; status.textContent = created ? 'Retrying files…' : 'Sending…';
       try {
         if (!created) {
@@ -428,8 +392,8 @@
         }
         done = true;
         if (alive) {
-          warning.hidden = true; actions.hidden = true; status.textContent = '';
-          receipt.textContent = 'Order received. Your desk will confirm within a few minutes.';
+          actions.hidden = true; next.hidden = true; status.textContent = '';
+          receipt.textContent = 'Files received. We\'ll email you the price and details for this order, with a Start button.';
           receipt.hidden = false;
           try { if (typeof ctx.afterCreate === 'function') await ctx.afterCreate(created.request_id); }
           catch (_) { status.textContent = 'Open Orders to see your request when the desk opens it.'; }
@@ -439,13 +403,12 @@
           status.textContent = '';
           error.textContent = failure && failure.message || 'The order could not be sent. Try again.';
           error.hidden = false;
-          if (created) { warning.hidden = true; actions.hidden = false; start.textContent = 'Retry files'; }
+          if (created) { actions.hidden = false; start.textContent = 'Retry files'; }
         }
       } finally {
         busy = false;
         if (alive) {
           fields.disabled = !!created || done; start.disabled = done; over.disabled = done;
-          anyway.disabled = done; wait.disabled = done;
         }
       }
     }

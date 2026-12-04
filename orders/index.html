@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="v2026-11-15.7">
+<html lang="en" data-build="v2026-12-04.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,6 +22,7 @@
   --shadow-2: 0 24px 48px -28px rgba(13,42,70,.35), 0 1px 2px rgba(13,42,70,.10);
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
   --gutter: 24px; --dur: 150ms; --ease: cubic-bezier(.2,0,.2,1);
+  --go: #2b7e26; --go-hover: #236b1f;
 }
 @media (max-width: 720px) { :root { --gutter: 16px; } }
 *, *::before, *::after { box-sizing: border-box; }
@@ -151,9 +152,15 @@ footer.site a { color: var(--ink-2); }
 .orow { border-bottom: 1px solid var(--line); }
 .orow .row { border-bottom: 0; }
 .orow .acts { padding: 0 0 var(--s-4); }
-.nav a.newbtn, .tabs a.newbtn { background: #fff; color: var(--bar); border-radius: 4px; margin: 4px 0; min-height: 48px; font-weight: 700; }
-.nav a.newbtn:hover, .tabs a.newbtn:hover { background: #eaf3fb; color: var(--bar); }
-.nav a.newbtn[aria-current], .tabs a.newbtn[aria-current] { box-shadow: inset 0 -3px 0 #005ea8; }
+.nav a.newbtn, .tabs a.newbtn { background: var(--go); color: #fff; border: 2px solid #fff; border-radius: var(--r-2); margin: 4px 0 4px var(--s-2); min-height: 48px; padding: 0 var(--s-5); font: 700 18px/1.2 var(--font); box-shadow: 0 2px 6px rgba(13,42,70,.35); }
+.nav a.newbtn:hover, .tabs a.newbtn:hover { background: var(--go-hover); color: #fff; }
+.nav a.newbtn[aria-current], .tabs a.newbtn[aria-current] { background: var(--go-hover); box-shadow: inset 0 -4px 0 #fff, 0 2px 6px rgba(13,42,70,.35); }
+.nav a.newbtn:focus-visible, .tabs a.newbtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.btn.go { background: var(--go); border-color: var(--go); color: #fff; min-height: 56px; padding: 0 var(--s-8); font: 700 20px/1.2 var(--font); }
+.btn.go:hover { background: var(--go-hover); border-color: var(--go-hover); color: #fff; }
+.btn.go:active { background: var(--go-hover); }
+.home-go { padding: var(--s-6) 0 var(--s-2); }
+@media (max-width: 600px) { .btn.go { width: 100%; } }
 .talk { position: relative; display: inline-block; flex: none; width: 120px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: #fff; cursor: pointer; align-self: center; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 .talk-base { position: absolute; left: 0; top: 12px; width: 120px; height: 29px; border-radius: 999px; background: radial-gradient(ellipse at 50% 38%, #0a5fa8 0%, #0a6ec1 52%, #1d83d4 80%, #0d72c4 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.22), inset 0 2px 4px rgba(13,42,70,.35), 0 3px 0 #08599e, 0 6px 6px -4px rgba(13,42,70,.55); }
 .talk-hl { position: absolute; bottom: 4px; width: 12px; height: 4px; border-radius: 50%; background: rgba(255,255,255,.4); }
@@ -334,7 +341,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     [$("nav"), $("tabs")].forEach(function (host) {
       host.textContent = "";
       NAV.forEach(function (n) { var a = h("a", { href: n[0] }, n[1]); if (n[0] === "#" + page) a.setAttribute("aria-current", "page"); host.appendChild(a); });
-      var nw = h("a.newbtn", { href: "#new" }, "New order"); if (page === "new") nw.setAttribute("aria-current", "page"); host.appendChild(nw);
+      var nw = h("a.newbtn", { href: "#new" }, "Start New Order"); if (page === "new") nw.setAttribute("aria-current", "page"); host.appendChild(nw);
     });
     if (!document.querySelector(".right .talk")) $("who").before(talk("talk"));
     $("who").textContent = B.person || "";
@@ -508,7 +515,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (messaging()) needs.appendChild(h("p.talkline", { hidden: !agentReady }, "Orders, pricing: ", talk("link")));
     var list = h("div.rows");
     sorted().forEach(function (o) { list.appendChild(orderRow(o, true)); });
-    return h("div", needs, h("section.sec", h("h2", "Open orders (" + rows().length + ")", h("a", { href: "#orders" }, "All orders")), rows().length ? list : h("p.empty", "No open orders.")));
+    var go = h("div.home-go", h("a.btn.go", { href: "#new" }, "Start New Order"));
+    return h("div", go, needs, h("section.sec", h("h2", "Open orders (" + rows().length + ")", h("a", { href: "#orders" }, "All orders")), rows().length ? list : h("p.empty", "No open orders.")));
   }
   function paintList(page) {
     var host = $("list"); if (!host) return;
@@ -678,7 +686,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (window.AAPNewOrder) return done(true);
     if (newState === "failed") return done(false);
     if (!newScript) {
-      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261203nodue"; newScript.defer = true; newState = "loading";
+      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261204send"; newScript.defer = true; newState = "loading";
       newScript.addEventListener("load", function () { newState = "loaded"; });
       newScript.addEventListener("error", function () { newState = "failed"; });
       document.head.appendChild(newScript);
@@ -729,7 +737,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     newMine = keep; newDraft(keep);
   }
   function startOver() {
-    if (newRid && !window.confirm("Start over with a blank order? If your last Start order reached us, the desk already has it.")) return;
+    if (newRid && !window.confirm("Start over with a blank order? Files you already sent are with us.")) return;
     dropDraft(newRid); newRid = ""; newMine = null; newBlank = true;
     var old = newRoot; dropNewOrder();
     if (old && old.parentNode) old.parentNode.replaceChild(newOrderPage(), old);
