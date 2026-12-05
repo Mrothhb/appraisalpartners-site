@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-build="v2026-12-04.1">
+<html lang="en" data-build="v2026-12-05.one">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -143,6 +143,7 @@ footer.site a { color: var(--ink-2); }
 
 .notice { margin: var(--s-6) 0 0; padding: var(--s-4) var(--s-5); border: 1px solid var(--warning-line); border-left: 4px solid var(--warning-edge); border-radius: var(--r-2); background: var(--warning-bg); color: var(--warning-ink); display: grid; gap: var(--s-2); }
 .notice q { quotes: "\201C" "\201D"; color: var(--ink); }
+.notice.start { color: var(--warning-ink); border-left-width: 6px; gap: var(--s-1); } .notice.start h2 { font: 700 18px/1.4 var(--font); }
 .status { font-size: 16px; color: var(--ink-2); }
 .status.bad { color: var(--warning-ink); font-weight: 600; }
 .rev { display: grid; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-2); }
@@ -156,11 +157,23 @@ footer.site a { color: var(--ink-2); }
 .nav a.newbtn:hover, .tabs a.newbtn:hover { background: var(--go-hover); color: #fff; }
 .nav a.newbtn[aria-current], .tabs a.newbtn[aria-current] { background: var(--go-hover); box-shadow: inset 0 -4px 0 #fff, 0 2px 6px rgba(13,42,70,.35); }
 .nav a.newbtn:focus-visible, .tabs a.newbtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.nav .msgbtn, .tabs .msgbtn { background: transparent; color: #fff; border: 2px solid #fff; border-radius: var(--r-2); margin: 4px 0 4px var(--s-2); min-height: 48px; padding: 0 var(--s-4); font: 700 16px/1.2 var(--font); white-space: nowrap; cursor: pointer; }
+.nav .msgbtn:hover, .tabs .msgbtn:hover { background: rgba(0,0,0,.12); }
+.nav .msgbtn:focus-visible, .tabs .msgbtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.home-go { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.home-go .btn.ghost { min-height: 56px; }
+dialog.msgbox { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: var(--s-5); border: 1px solid var(--line-2); border-radius: var(--r-3); box-shadow: var(--shadow-2); color: var(--ink); background: #fff; }
+dialog.msgbox[open] { display: grid; gap: var(--s-3); }
+dialog.msgbox:not([open]) { display: none; }
+dialog.msgbox::backdrop { background: rgba(13,42,70,.45); }
+.msgbox label { font-weight: 600; }
+.msgbox textarea { width: 100%; min-height: 120px; padding: var(--s-3) var(--s-4); border: 1px solid var(--line-2); border-radius: var(--r-2); font: 400 18px/1.5 var(--font); resize: vertical; }
+.msglog { display: grid; gap: var(--s-2); max-height: 40vh; overflow: auto; font-size: 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .btn.go { background: var(--go); border-color: var(--go); color: #fff; min-height: 56px; padding: 0 var(--s-8); font: 700 20px/1.2 var(--font); }
 .btn.go:hover { background: var(--go-hover); border-color: var(--go-hover); color: #fff; }
 .btn.go:active { background: var(--go-hover); }
 .home-go { padding: var(--s-6) 0 var(--s-2); }
-@media (max-width: 600px) { .btn.go { width: 100%; } }
+@media (max-width: 600px) { .btn.go, .home-go .btn { width: 100%; } }
 .talk { position: relative; display: inline-block; flex: none; width: 120px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: #fff; cursor: pointer; align-self: center; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 .talk-base { position: absolute; left: 0; top: 12px; width: 120px; height: 29px; border-radius: 999px; background: radial-gradient(ellipse at 50% 38%, #0a5fa8 0%, #0a6ec1 52%, #1d83d4 80%, #0d72c4 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.22), inset 0 2px 4px rgba(13,42,70,.35), 0 3px 0 #08599e, 0 6px 6px -4px rgba(13,42,70,.55); }
 .talk-hl { position: absolute; bottom: 4px; width: 12px; height: 4px; border-radius: 50%; background: rgba(255,255,255,.4); }
@@ -235,7 +248,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
 <main class="col" id="main" hidden></main>
 <footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
 
-<script src="agent.js?v=20261203nodue" defer></script>
+<script src="agent.js?v=20261205one" defer></script>
 <script>
 (function () {
   "use strict";
@@ -337,11 +350,12 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     return { pct: Math.min(100, pct), level: level, main: u.stale ? "This week: updating" : red ? "Week used" : "This week " + pct + "%", reset: u.stale ? "" : reset };
   }
   function bar() {
-    var NAV = [["#home", "Home"], ["#orders", "Orders"], ["#delivered", "Delivered"], ["#billing", billName()], ["#help", "Help"]], page = route();
+    var NAV = [["#home", "Home"], ["#orders", "Orders"], ["#billing", billName()], ["#help", "Help"]], page = route();
     [$("nav"), $("tabs")].forEach(function (host) {
       host.textContent = "";
       NAV.forEach(function (n) { var a = h("a", { href: n[0] }, n[1]); if (n[0] === "#" + page) a.setAttribute("aria-current", "page"); host.appendChild(a); });
       var nw = h("a.newbtn", { href: "#new" }, "Start New Order"); if (page === "new") nw.setAttribute("aria-current", "page"); host.appendChild(nw);
+      host.appendChild(msgButton("button.msgbtn"));
     });
     if (!document.querySelector(".right .talk")) $("who").before(talk("talk"));
     $("who").textContent = B.person || "";
@@ -483,7 +497,11 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   window.addEventListener("beforeunload", function (e) { if (upBusy || upQueue.length || Object.keys(newUps).some(function (k) { return newUps[k].sent < newUps[k].size; })) { e.preventDefault(); e.returnValue = ""; } });
 
-  function route() { var p = (location.hash || "#home").slice(1).split("/")[0]; return ["home", "orders", "delivered", "billing", "help", "new"].indexOf(p) >= 0 ? p : "home"; }
+  function route() {   // Delivered is part of Orders now: old #delivered links, and an order link on Home, open Orders
+    var parts = (location.hash || "#home").slice(1).split("/"), p = parts[0];
+    if (p === "delivered" || p === "home" && parts[1]) p = "orders";
+    return ["home", "orders", "billing", "help", "new"].indexOf(p) >= 0 ? p : "home";
+  }
   function svgUse(id) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.setAttribute("aria-hidden", "true"); s.appendChild(u); return s; }
   function findBox(page) {
     var input = h("input", { type: "text", placeholder: "Find by address or order number", "aria-label": "Find by address or order number", value: find[page] || "" });
@@ -491,44 +509,42 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     return h("label.find", svgUse("icon-search"), input);
   }
   function match(o, page) { var q = (find[page] || "").trim().toLowerCase(); return !q || [o.street, o.address, o.order, o.city].join(" ").toLowerCase().indexOf(q) >= 0; }
-  function sorted() { return rows().sort(function (a, b) { return (needsOf(b.order).length ? 1 : 0) - (needsOf(a.order).length ? 1 : 0); }); }
   var PROMISE = /\b(due|ready (by|on|date)|eta|rush|next[ -]?day|same[ -]?day|expedit\w*)\b|\b(mon|tue|wed|thu|fri|sat|sun)(day)?\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\d{1,2}\/\d{1,2}|\d{4}-\d{2}-\d{2}|\b(today|tomorrow|tonight)\b/i;
   function undated(s) { s = String(s || ""); return PROMISE.test(s) ? "" : s; }
-  function orderRow(o, withFiles) {
-    var you = needsOf(o.order).length > 0, meta = [o.city, o.order, o.lane].filter(Boolean).join(" · ");
-    var state = you ? "Needs your attention" : undated(o.next);   // no due, ready or ETA date from board data
-    var link = formOf(o), row = h(link ? "a.row" : "div.row", link ? { href: link, "data-tone": you ? "you" : "" } : { "data-tone": you ? "you" : "" },
-      h("span.street", o.street || o.order), h("span.meta", meta), h("span.state", h("b", o.stage || ""), state));
-    if (!messaging() && (!withFiles || !o.files)) return row;
-    return h("div.orow", link ? { "data-go": link } : null, row, withFiles && o.files ? uploader(o) : null, messaging() ? rowAgent(o) : null);
+  var SCRATCH = /^(self[ -]service( report)?|a&ap auto-pilot|total auto-pilot)$/i;   // the scratch lane's older names, whole name only
+  function laneName(l) { return SCRATCH.test(String(l || "").trim()) ? "Self-service, build from scratch" : l; }
+  function orderRow(o) {   // an open order: the delivered card's look, with its status, its own actions, Open order and Add files
+    var ns = needsOf(o.order), meta = [o.city, o.order, laneName(o.lane)].filter(Boolean).join(" · ");
+    var start = ns.some(function (n) { return n.kind === "start"; }), held = !start && o.stage === "Ready to start";   // Start only when the board offers it
+    var state = held ? "" : ns.length ? needText(ns[0], o) : undated(o.next);   // no due, ready or ETA date from board data
+    var link = formOf(o), acts = h("div.acts");
+    ns.forEach(function (n) { var a = n.kind === "files" && o.files ? null : needAction(n, o); if (a) acts.appendChild(a); });   // the order's own Start, answer, review or pay
+    if (link) acts.appendChild(h("a.btn.ghost", { href: link }, "Open order"));
+    var ra = messaging() ? rowAgent(o) : null; if (ra) acts.appendChild(ra);
+    return h("div.row", link ? { "data-go": link } : null, h("span.street", o.street || o.order), h("span.meta", meta),
+      h("span.state", h("b", start ? "Ready to start" : held ? "In progress" : o.stage || ""), state),
+      acts.children.length || o.files ? h("div.more", acts.children.length ? acts : null, o.files ? uploader(o) : null) : null);
   }
   function home() {
-    var items = B.needs || [], needs = h("section.sec", { id: "needs" }, h("h2", items.length ? "Needs your attention (" + items.length + ")" : "Needs your attention"));
-    if (B.next_start) needs.appendChild(h("div.todo", h("p", B.next_start)));
-    items.forEach(function (n) {
-      var o = byCode(n.order), text = h("p", h("b", n.street || n.order), needText(n, o));
-      needs.appendChild(n.kind === "files" && o ? h("div.todo.files", text, uploader(o)) : h("div.todo", text, needAction(n, o)));
-    });
-    if (!items.length && !B.next_start) needs.appendChild(h("p.empty", "Nothing needs you right now."));
-    if (newSent.length) needs.appendChild(h("div.todo", h("p", h("b", newSent.length === 1 ? "Your new order is with the desk." : newSent.length + " new orders are with the desk."),
-      " It shows under Open orders when the desk opens it, within a few minutes.")));
-    if (messaging()) needs.appendChild(h("p.talkline", { hidden: !agentReady }, "Orders, pricing: ", talk("link")));
-    var list = h("div.rows");
-    sorted().forEach(function (o) { list.appendChild(orderRow(o, true)); });
-    var go = h("div.home-go", h("a.btn.go", { href: "#new" }, "Start New Order"));
-    return h("div", go, needs, h("section.sec", h("h2", "Open orders (" + rows().length + ")", h("a", { href: "#orders" }, "All orders")), rows().length ? list : h("p.empty", "No open orders.")));
+    var go = h("div.home-go", h("a.btn.go", { href: "#new" }, "Start New Order"), msgButton("button.btn.ghost"));
+    var more = h("section.sec");
+    if (newSent.length) more.appendChild(h("div.todo", h("p", h("b", newSent.length === 1 ? "Your new order is with the desk." : newSent.length + " new orders are with the desk."),
+      " It shows under Orders when the desk opens it, within a few minutes.")));
+    if (messaging()) more.appendChild(h("p.talkline", { hidden: !agentReady }, "Orders, pricing: ", talk("link")));
+    return h("div", go, more.children.length ? more : null);
   }
-  function paintList(page) {
+  function paintList(page) {   // one list: open orders, then delivered, each newest first as the board sends them
     var host = $("list"); if (!host) return;
     host.textContent = "";
-    var items = page === "orders" ? sorted() : delivered();
-    items.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(page === "orders" ? orderRow(o, true) : deliveredRow(o)); });
-    if (!host.children.length) host.appendChild(h("p.empty", items.length ? "No order matches that." : page === "orders" ? "No open orders." : "Nothing delivered in the last 30 days."));
+    var open = rows(), done = delivered();
+    open.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o)); });
+    done.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(deliveredRow(o)); });
+    if (!host.children.length) host.appendChild(h("p.empty", open.length + done.length ? "No order matches that." : "No open orders, and nothing delivered in the last 30 days."));
   }
   function orders() {
-    return h("div", h("section.top", h("h1", "Orders")),
-      h("section.sec", { style: "padding-top:0" }, h("h2", "Open orders (" + rows().length + ")"), findBox("orders"), h("div.rows", { id: "list" }),
-        h("p.meta", { style: "margin-top:16px" }, "Orders that need your attention come first. Each order opens its own page, with its review, files and changes. Files you add here go straight to that order. Delivered reports are under ", h("a", { href: "#delivered" }, "Delivered"), ".")));
+    return h("div", h("section.top", h("h1", "Orders"), h("p", "Review and sign the report before sending it to your client.")),
+      h("section.sec", { style: "padding-top:0" }, findBox("orders"), h("div.rows", { id: "list" }),
+        h("p.meta", { style: "margin-top:16px" }, "Each order opens its own page, with its review, files and changes. Files you add here go straight to that order.")));
   }
   function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.google.com/uc?export=download&id=" + id }, label)); }
   function statusLine(key) { var s = status[key]; return s ? h(s.bad ? "p.status.bad" : "p.status", s.text) : null; }
@@ -597,11 +613,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       });
       more.appendChild(d);
     }
-    return h("div.row", link ? { "data-go": link } : null, h("span.street", o.street || o.order), h("span.meta", [o.city, o.order, "Delivered " + day(o.delivered_at)].filter(Boolean).join(" · ")), more);
-  }
-  function deliveredPage() {
-    return h("div", h("section.top", h("h1", "Delivered reports"), h("p", "Review and sign the report before sending it to your client.")),
-      h("section.sec", { style: "padding-top:0" }, findBox("delivered"), h("div.rows", { id: "list" })));
+    return h("div.row", link ? { "data-go": link } : null, h("span.street", o.street || o.order), h("span.meta", [o.city, o.order, "Delivered " + day(o.delivered_at)].filter(Boolean).join(" · ")),
+      h("span.state", h("b", "Delivered")), more);
   }
   function billing() {
     var main = h("div"), u = plan(), m = meter();
@@ -623,10 +636,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   function help() {
     var TOPICS = [
-      ["Where does the delivered TOTAL file go?", ["Open your TOTAL folder, or tap Download TOTAL file under Delivered.", "Find the file named with the order number and address.", "Open it in TOTAL, review, then sign."], "../total-file.html"],
+      ["Where does the delivered TOTAL file go?", ["Open your TOTAL folder, or tap Download TOTAL file under Orders.", "Find the file named with the order number and address.", "Open it in TOTAL, review, then sign."], "../total-file.html"],
       ["Fix a signing error", ["Open the report in TOTAL.", "Remove the signature.", "Make the fix.", "Run the error check.", "Sign again."]],
       ["Export comps from your MLS", ["In your MLS, select the comps.", "Choose Export, CSV format.", "Save the file and add it to the order's files with Add files."]],
-      ["Unsign, fix, re-sign after a lender revision", ["Send the lender's conditions with Send a revision under Delivered.", "Wait for the corrected report in your TOTAL folder.", "Open it, review the changes, then sign and deliver to your client."]],
+      ["Unsign, fix, re-sign after a lender revision", ["Send the lender's conditions with Send a revision under Orders.", "Wait for the corrected report in your TOTAL folder.", "Open it, review the changes, then sign and deliver to your client."]],
       ["How ordering works", ["Put the engagement letter and your TOTAL file in your orders folder, or email them to desk@aandap.com.", "We confirm by email, and the order shows here.", "Each order's page shows what we still need.", "Tap Start on the order's page when your file is final."]]
     ];
     var list = h("ul.help");
@@ -660,8 +673,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (page === "new" && newMounted && main.querySelector(".aap-new-root")) return;
     main.textContent = "";
     var n = notice(); if (n) main.appendChild(n);
-    main.appendChild(({ home: home, orders: orders, delivered: deliveredPage, billing: billing, help: help, new: newOrderPage })[page]());
-    if (page === "orders" || page === "delivered") paintList(page);
+    main.appendChild(({ home: home, orders: orders, billing: billing, help: help, new: newOrderPage })[page]());
+    if (page === "orders") paintList(page);
     window.scrollTo(0, y);
   }
 
@@ -670,15 +683,18 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   try { localStorage.removeItem("aap-board-neworder-" + T); } catch (e) {}
   function newOrderOk() { return Array.isArray(B.lanes) && B.lanes.length > 0 && !!B.new_order_files && B.new_order_files.how === "drive" && ID.test(B.new_order_files.id || ""); }
   function emailOrder() { return h("p", "Email your order to ", h("a", { href: "mailto:desk@aandap.com?subject=" + encodeURIComponent("New order") }, "desk@aandap.com"), ", with the engagement letter and your files."); }
+  function startNotice() {   // the same amber box as the upload form's, for an office that orders by email
+    return h("section.notice.start", h("h2", "Come back to start"), h("p", "Your order will show \"Ready to start\" on your Orders page within about an hour. Tap it to check the price and any gaps or missing files, then tap Start. Nothing begins until you do."));
+  }
   function newOrderPage() {
-    if (!newOrderOk()) return h("div", h("section.top", h("h1", "New order"), emailOrder()));
+    if (!newOrderOk()) return h("div", h("section.top", h("h1", "New order"), emailOrder(), startNotice()));
     if (newMounted && newRoot) return newRoot;
     var root = newRoot = h("div.neworder");
     loadNewOrder(function (ok) {
       if (newRoot !== root) return;
       var A = window.AAPNewOrder;
       try { if (!ok || !A || typeof A.mount !== "function") throw 0; A.mount(root, newOrderCtx()); newMounted = true; newDone = false; }
-      catch (e) { newMounted = false; newRoot = null; root.textContent = ""; root.appendChild(h("section.top", h("h1", "New order"), emailOrder())); }
+      catch (e) { newMounted = false; newRoot = null; root.textContent = ""; root.appendChild(h("section.top", h("h1", "New order"), emailOrder(), startNotice())); }
     });
     return root;
   }
@@ -686,7 +702,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (window.AAPNewOrder) return done(true);
     if (newState === "failed") return done(false);
     if (!newScript) {
-      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261204send"; newScript.defer = true; newState = "loading";
+      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261205one"; newScript.defer = true; newState = "loading";
       newScript.addEventListener("load", function () { newState = "loaded"; });
       newScript.addEventListener("error", function () { newState = "failed"; });
       document.head.appendChild(newScript);
@@ -833,7 +849,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   function send(msg) {
     var text = String((msg && msg.text) || "").trim(), order = (msg && msg.order) || "";
-    if (!B || !messaging()) return Promise.resolve({ ok: false, error: "Messages are not on for this page." });
+    if (!B || !messaging() && order) return Promise.resolve({ ok: false, error: "Messages are not on for this page." });   // a general message goes with chat off too
     if (!text) return Promise.resolve({ ok: false, error: "Type your message first." });
     if (text.length > 3000) return Promise.resolve({ ok: false, error: "Please shorten this message." });
     var to = target(order);
@@ -859,6 +875,49 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     });
   }
 
+  var msgUi = null;   // Send us a message: one plain box on the General-message path above (send with no order)
+  function msgButton(spec) { var b = h(spec, { type: "button" }, "Send us a message"); b.addEventListener("click", openMsg); return b; }
+  function msgLog() {   // his general messages and our replies, as text, so "We'll reply here" holds with chat off
+    msgUi.log.textContent = "";
+    conversation().filter(function (m) { return !m.order; }).slice(-5).forEach(function (m) {
+      msgUi.log.appendChild(h("p", h("b", (m.who === "desk" ? "Desk" : "You") + " · " + (m.pending ? "not sent yet" : when(m.at, true))), "\n" + m.text));
+    });
+    msgUi.log.hidden = !msgUi.log.children.length;
+  }
+  function msgClosed() { if (!msgUi.busy) { msgUi.text.value = ""; msgUi.state.textContent = ""; } }
+  function msgDone(words) {   // confirmed, by this Send or later by the page's own retry (settle): one message, never a second copy
+    msgUi.id = ""; status.general = null;
+    if (msgUi.text.value.trim() === words) msgUi.text.value = "";
+    msgUi.state.className = "status"; msgUi.state.textContent = "Sent. We'll reply here."; msgLog();
+  }
+  function openMsg() {
+    if (!msgUi) {
+      var text = h("textarea", { id: "msg-text", rows: "5" }), state = h("p.status", { role: "status", "aria-live": "polite" });
+      var go = h("button.btn", { type: "button" }, "Send"), cancel = h("button.btn.ghost", { type: "button" }, "Cancel");
+      msgUi = { box: h("dialog.msgbox", { "aria-labelledby": "msg-label" }), log: h("div.msglog"), text: text, state: state, go: go, busy: false, id: "" };
+      msgUi.box.append(msgUi.log, h("label", { id: "msg-label", for: "msg-text" }, "Send us a message"), text, state, h("div.acts", go, cancel));
+      go.addEventListener("click", function () {
+        var words = text.value.trim();
+        if (msgUi.busy) return;
+        if (!words) { text.focus(); return; }
+        msgUi.busy = go.disabled = true; state.className = "status"; state.textContent = "Sending…";
+        send({ order: "", text: words, id: msgUi.id }).then(function (r) {   // a kept id: the same message again, never a new copy
+          msgUi.busy = go.disabled = false;
+          if (r.ok) return msgDone(words);
+          msgUi.id = r.id || "";
+          status.general = r.id ? { text: r.error, bad: true, id: r.id, done: function () { msgDone(words); } } : null;
+          state.className = "status bad"; state.textContent = r.error || "Not sent yet."; msgLog();
+        });
+      });
+      cancel.addEventListener("click", function () { if (typeof msgUi.box.close === "function") msgUi.box.close(); else { msgUi.box.removeAttribute("open"); msgClosed(); } });
+      msgUi.box.addEventListener("close", msgClosed);
+      document.body.appendChild(msgUi.box);
+    }
+    msgLog();
+    if (!msgUi.box.open) { if (typeof msgUi.box.showModal === "function") msgUi.box.showModal(); else { msgUi.box.setAttribute("open", ""); msgUi.box.scrollIntoView(); } }
+    msgUi.text.focus();
+  }
+
   function newest() {   // the newest open order, for the fourth starter chip
     return rows().map(function (o) { return o.order || ""; }).sort(function (a, b) { return (Number(b.replace(/\D/g, "")) || 0) - (Number(a.replace(/\D/g, "")) || 0); })[0] || "";
   }
@@ -870,8 +929,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       A.update({
         chat: last && last.chat,
         route: route(), order: null,
-        needs: (B.needs || []).map(function (n) { var o = byCode(n.order); return { ap: n.order, street: n.street || n.order, kind: n.kind === "start" ? "answer" : n.kind,
-                                                   label: n.kind === "files" ? filesLabel(o) : LABEL[n.kind] || "Open order", href: needHref(n, o) }; }).filter(function (n) { return n.href; }),
+        needs: [],   // the attention section is gone from every page; the chat's "orders need you · View" pointed at it
         orders: rows().map(function (o) { return { ap: o.order, street: o.street || o.order, status: o.stage || "" }; }),
         thread: conversation().map(function (m) { return { at: m.at, who: m.who === "desk" ? "desk" : "you", order: m.order || null, text: m.text, id: m.key || "", re: m.re || "", pending: !!m.pending, handoff: !!m.handoff }; }),
         plan: B.usage || B.usage_bar ? {} : null,

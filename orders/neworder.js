@@ -8,7 +8,7 @@
   // as "Other service" and is noted in the browser console. The IDs sent with the order are unchanged.
   const RUSH = /\b(rush|next[ -]?day|same[ -]?day|expedit\w*)\b/i;   // a rush or next-day option is never offered
   const NAMES = Object.freeze({
-    'self-service': 'Self-service report',
+    'self-service': 'Self-service, build from scratch',
     'self-service-conversion': 'Self-service, convert my report',
     'partial': 'Partial, your comps',
     'partial-we-set': 'Partial, we set order and weights',
@@ -113,6 +113,8 @@
 .aap-new-times h2 { margin:0 0 8px; font-size:16px; font-weight:700; color:#1c1c1c; }
 .aap-new-times ul { margin:0; padding:0 0 0 20px; list-style:disc; display:grid; gap:4px; }
 .aap-new-times b { color:#1c1c1c; }
+.aap-new-notice { padding:16px 20px; border:1px solid #f1dcb0; border-left:6px solid #e5a53a; border-radius:4px; background:#fdf3e1; color:#7a4300; display:grid; gap:4px; }
+.aap-new-notice h2 { margin:0; font-size:18px; font-weight:700; line-height:1.4; color:#7a4300; }
 @media(max-width:600px) {
  .aap-new-root { padding:24px 16px 96px; }
  .aap-new-sheet { padding:16px; }
@@ -322,12 +324,15 @@
     over.addEventListener('click', () => { if (!busy && !done) ctx.startOver(); });
     actions.append(over);
     const next = node('p', 'next', 'We\'ll email you the price and details for this order, with a Start button. Nothing starts until you tap Start.');
+    const notice = node('section', 'notice');   // amber, right above Send files, and still there on the confirmation
+    notice.append(node('h2', null, 'Come back to start'),
+      node('p', null, 'Your order will show "Ready to start" on your Orders page within about an hour. Tap it to check the price and any gaps or missing files, then tap Start. Nothing begins until you do.'));
     const times = node('section', 'times');
     times.setAttribute('aria-label', 'Expected turn times');
     const timesList = node('ul');
     TURN_TIMES.forEach(([lead, rest]) => { const li = node('li'); li.append(node('b', null, lead), rest); timesList.append(li); });
     times.append(node('h2', null, 'Expected turn times'), timesList);
-    form.append(fields, next, status, error, receipt, actions, times);
+    form.append(fields, next, status, error, receipt, notice, actions, times);
     wrapper.append(back, title, intro, form); root.replaceChildren(wrapper);
 
     function update() {
