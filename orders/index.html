@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>Desk · Orders</title>
+<title>desk · Orders</title>
 <link rel="icon" href="../assets/aap-favicon.png">
 <style>
 @font-face { font-family: "Open Sans"; font-style: normal; font-weight: 300 800; font-display: swap; src: url("../assets/open-sans.woff2") format("woff2"); }
@@ -264,7 +264,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
 <header class="appbar">
   <div class="wrap">
     <!-- Brand -->
-    <a class="brand" href="#home" aria-label="Desk, Appraisal Partners. Home"><img src="../assets/aap-mark-light.svg" alt="" width="57" height="33"><span><b>Desk</b><i>Appraisal Partners</i></span></a>
+    <a class="brand" href="#home" aria-label="desk, Appraisal Partners. Home"><img src="../assets/aap-mark-light.svg" alt="" width="57" height="33"><span><b>desk</b><i>Appraisal Partners</i></span></a>
     <!-- End brand -->
     <nav class="nav" id="nav" aria-label="Orders pages"></nav>
     <div class="right"><a class="meter" id="meter" href="#billing" hidden></a><span class="who" id="who"></span></div>
@@ -538,7 +538,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     return ["home", "orders", "billing", "help", "new"].indexOf(p) >= 0 ? p : "home";
   }
   function setTitle() {
-    document.title = "Desk · " + ({ new: "New order", help: "Help", billing: "Billing" }[route()] || "Orders");
+    document.title = "desk · " + ({ new: "New order", help: "Help", billing: "Billing" }[route()] || "Orders");
   }
   setTitle();
   function svgUse(id) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.setAttribute("aria-hidden", "true"); s.appendChild(u); return s; }
