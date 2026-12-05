@@ -2,18 +2,15 @@
   'use strict';
   let current = null;
   let sequence = 0;
-  // This page shows no prices. The price and details for each order go out by email, with a Start button.
-  // Services are shown by OUR fixed names, looked up by the service or add-on ID. The label that comes with an item is
-  // never shown, so no price, number or "free"/"from" wording in it can reach the page. An ID not in this table shows
-  // as "Other service" and is noted in the browser console. The IDs sent with the order are unchanged.
+  // Use the board’s prices and the service names for its offered IDs.
   const RUSH = /\b(rush|next[ -]?day|same[ -]?day|expedit\w*)\b/i;   // a rush or next-day option is never offered
   const NAMES = Object.freeze({
-    'self-service': 'Self-service, build from scratch',
-    'self-service-conversion': 'Self-service, convert 2.6 to 3.6',
+    'self-service': 'Build from scratch',
+    'self-service-conversion': 'Convert 2.6 to 3.6',
     'partial': 'Build from scratch',
     'partial-we-set': 'We set comp order and weights',
     'partial-conversion': 'Convert 2.6 to 3.6',
-    'full': 'Full report build',
+    'full': 'We set comp order and weights',
     'rent-schedule': 'Rent schedule'
   });
   const OTHER = 'Other service';
@@ -27,12 +24,12 @@
   // Turn times, shown under the button.
   const TURN_TIMES = [
     ['Self-service:', ' within 24 hours, usually less than 8.'],
-    ['Hands-on:', ' 1 to 2 working days for most orders.'],
+    ['Reviewed:', ' 1 to 2 working days for most orders.'],
     ['Need it sooner?', ' Contact Tim or Matt directly. We don\'t offer rush as a service, because we want to keep prices as low as possible for you, and turn times are already very fast.']
   ];
   // The desk's file rule, as the server applies it: the last part of the name with control characters out and spaces
   // tidied, a base name and one of these extensions, 1 byte to 500 MB.
-  const KINDS = /^(zap|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/;
+  const KINDS = /^(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/;
   const MAX_BYTES = 500 * 1024 * 1024;
   const MAX_FILES = 30;   // the server takes up to 30 files with one order
   const WAIT_MS = 10000;
@@ -42,7 +39,7 @@
   const kindOk = name => { const m = parts(name); return !!m && !!m[1].trim() && KINDS.test(m[2].toLowerCase()); };
   const filedAs = name => { const m = parts(name); return m ? m[1].trim().slice(0, 140) + '.' + m[2].toLowerCase() : tidy(name); };   // the name the desk files it under
   const skipped = name => /^(\.ds_store|thumbs\.db|desktop\.ini|\._.*)$/i.test(lastPart(name));   // system files, skipped without a note
-  const kindText = name => '“' + lastPart(name) + '” is a kind we can\'t take. Send ZAP, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel (.xlsx), Word (.docx), text or email files.';
+  const kindText = name => '“' + lastPart(name) + '” is a kind we can\'t take. Send ZAP, ZTL, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel (.xlsx), Word (.docx), text or email files.';
   const sizeText = name => '“' + lastPart(name) + '” is over 500 MB. Choose a smaller file.';
   const emptyText = name => '“' + lastPart(name) + '” is empty. Choose the full file.';
   const folderText = name => '“' + lastPart(name) + '” is a folder. Choose the files inside it.';
@@ -59,9 +56,16 @@
     if (!root || root.nodeType !== 1) throw new TypeError('A new order root is required.');
     unmount();
     const id = 'aap-new-' + (++sequence) + '-';
-    const lanes = (Array.isArray(ctx.lanes) ? ctx.lanes : []).filter(plain).map(named);
+    const offered = (Array.isArray(ctx.lanes) ? ctx.lanes : []).filter(plain).map(named);
+    // Both reviewed builds offered: "You set" / "We set comp order and weights". Only one: it is "Build from scratch".
+    const weSet = item => item.id === 'partial-we-set' || item.id === 'full';
+    const splitBuild = offered.some(item => item.id === 'partial') && offered.some(weSet);
+    const lanes = offered.map(item => splitBuild && item.id === 'partial' ? Object.assign({}, item, {label: 'You set comp order and weights'})
+      : !splitBuild && weSet(item) ? Object.assign({}, item, {label: 'Build from scratch'}) : item);
     const addons = (Array.isArray(ctx.addons) ? ctx.addons : []).filter(plain).map(named);
     let alive = true, busy = false, done = false, created = null, reading = 0;
+    const properties = (Array.isArray(ctx.property_types) ? ctx.property_types : []).filter(item => item && item.id && item.label).filter(plain);
+    let property = '';
     let selected = lanes[0] || null;
     const chosen = new Set();
     const files = [];
@@ -96,6 +100,7 @@
 .aap-new-option { display:flex; align-items:center; gap:12px; padding:8px; min-height:48px; cursor:pointer; border-radius:4px; }
 .aap-new-option:has(input:checked) { background:#f0f6fb; }
 .aap-new-choice { width:24px; height:24px; flex:none; margin:0; accent-color:#005ea8; }
+.aap-new-family-note { font-size:15px; color:#444; }
 .aap-new-option-copy { flex:1; min-width:0; }
 .aap-new-field { display:grid; gap:4px; font-weight:600; }
 .aap-new-input { font-family:inherit; font-size:18px; font-weight:400; line-height:1.5; min-height:48px; width:100%; min-width:0; padding:12px 16px; border:1px solid #aaa; border-radius:4px; color:#1c1c1c; background:#fff; }
@@ -278,30 +283,47 @@
         return !folder;
       }));
     });
-    const addonInputs = {}, laneInputs = {};
-    function options(title, list, isLane) {
+    const addonInputs = new Map(), laneInputs = new Map(), propertyInputs = new Map();
+    const price = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2});
+    function options(title, list, kind, note) {
       const group = node('fieldset', 'fieldset');
       group.append(node('legend', 'legend', title));
-      list.forEach((item, index) => {
+      if (note) group.append(node('p', 'family-note', note));
+      for (const item of list) {
         const label = node('label', 'option');
         const input = node('input', 'choice');
-        input.type = isLane ? 'radio' : 'checkbox';
-        input.name = id + (isLane ? 'lane' : 'addons'); input.value = item.id;
-        input.checked = isLane && index === 0;
-        if (isLane) laneInputs[item.id] = {input, item}; else addonInputs[item.id] = input;
-        label.append(input, node('span', 'option-copy', item.label));   // the name only: no price, no note
+        input.type = kind === 'addons' ? 'checkbox' : 'radio';
+        input.name = id + kind;
+        input.value = item.id;
+        if (kind === 'lane') { laneInputs.set(item.id, {input, item}); input.checked = item === selected; }
+        else if (kind === 'property') { propertyInputs.set(item.id, input); input.checked = item.id === property; }
+        else addonInputs.set(item.id, input);
+        label.append(input, node('span', 'option-copy', item.label));
+        if (Number.isSafeInteger(item.price_cents)) label.append(node('span', 'price', price.format(item.price_cents / 100)));
         input.addEventListener('change', () => {
-          if (isLane) selected = item;
+          if (kind === 'lane') selected = item;
+          else if (kind === 'property') property = item.id;
           else if (input.checked) chosen.add(item.id);
           else chosen.delete(item.id);
           update(); save();
         });
         group.append(label);
-      });
+      }
       return group;
     }
-    fields.append(options('Service', lanes, true));
-    if (addons.length) fields.append(options('Add-ons', addons, false));
+    const self = item => item.id === 'self-service' || item.id === 'self-service-conversion';
+    const RANK = {'partial': 0, 'partial-we-set': 1, 'full': 1, 'partial-conversion': 2};   // builds first, then the conversion
+    const rank = item => Object.prototype.hasOwnProperty.call(RANK, item.id) ? RANK[item.id] : 3;
+    const families = [
+      ['Self-service', lanes.filter(self), 'We prepare your report. You review it, correct it and sign.'],
+      ['Reviewed', lanes.filter(item => !self(item)).sort((a, b) => rank(a) - rank(b)), 'We prepare your report and a certified appraiser reviews it before delivery. You review and sign.']
+    ];
+    for (const [title, choices, note] of families) {
+      if (choices.length) fields.append(options(title, choices, 'lane', note));
+    }
+    if (properties.length) fields.append(options('Property type', [{id: '', label: 'Single-family'}, ...properties], 'property'));
+    if (addons.length) fields.append(options('Add-ons', addons, 'addons'));
+    const pickedIds = () => property ? [...chosen, property] : [...chosen];
     function field(label, tag, type) {
       const el = node('label', 'field', label);
       const input = node(tag, 'input');
@@ -358,7 +380,7 @@
       try {
         if (!created) {
           const response = await ctx.createOrder({
-            lane: selected.id, addons: Array.from(chosen), notes: notes.value,
+            lane: selected.id, addons: pickedIds(), notes: notes.value,
             client_due: '', files: files.map(({file}) => ({name: file.name, size: file.size, type: file.type}))
           });
           if (!response || response.ok !== true) throw new Error(response && response.error || 'The order could not be received. Try again.');
@@ -418,14 +440,15 @@
       if (done || !alive || typeof ctx.saveDraft !== 'function') return;
       const names = files.map(({file}) => ({name: file.name, size: file.size})).concat(again.map(({name, size}) => ({name, size})));
       try {
-        ctx.saveDraft({lane: selected ? selected.id : '', addons: Array.from(chosen), notes: notes.value, files: names});
+        ctx.saveDraft({lane: selected ? selected.id : '', addons: pickedIds(), notes: notes.value, files: names});
       } catch (_) {   }
     }
     if (draft) {
-      const lane = laneInputs[draft.lane];
+      const lane = laneInputs.get(draft.lane);
       if (lane) { lane.input.checked = true; selected = lane.item; }
       for (const addon of Array.isArray(draft.addons) ? draft.addons : []) {
-        if (addonInputs[addon]) { addonInputs[addon].checked = true; chosen.add(addon); }
+        if (propertyInputs.has(addon)) { propertyInputs.get(addon).checked = true; property = addon; }
+        else if (addonInputs.has(addon)) { addonInputs.get(addon).checked = true; chosen.add(addon); }
       }
       if (typeof draft.notes === 'string') notes.value = draft.notes;
       for (const file of Array.isArray(draft.files) ? draft.files.slice(0, 30) : []) {   // a name that can't be sent again isn't asked for

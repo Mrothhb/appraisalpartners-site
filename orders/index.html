@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-build="20261205urgent">
+<html lang="en" data-build="20261205names">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>A&amp;AP Orders</title>
+<title>Desk · Orders</title>
 <link rel="icon" href="../assets/aap-favicon.png">
 <style>
 @font-face { font-family: "Open Sans"; font-style: normal; font-weight: 300 800; font-display: swap; src: url("../assets/open-sans.woff2") format("woff2"); }
@@ -56,9 +56,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .trial-line svg { width: 15px; height: 15px; color: var(--primary); vertical-align: -2px; margin-right: 4px; }
 .appbar { background: var(--bar-bg); color: #fff; min-height: var(--bar-h); }
 .appbar .wrap { display: flex; align-items: center; gap: var(--s-4); min-height: var(--bar-h); }
+/* Brand */
 .brand { display: flex; align-items: center; gap: var(--s-3); color: #fff; text-decoration: none; min-height: 48px; flex: none; }
-.brand img { width: 52px; height: 30px; }
-.brand b { font: 700 20px/1.2 var(--font); }
+.brand img { width: auto; height: 33px; }
+.brand span { display: grid; }
+.brand b { font: 700 27px/1.05 var(--display); }
+.brand i { font: italic 400 11px/1.05 var(--font); color: #cfe0f0; letter-spacing: .3px; }
+@media (max-width: 600px) { .brand img { height: 26px; } .brand b { font-size: 22px; } }
+/* End brand */
 .nav { display: flex; gap: var(--s-2); margin-left: var(--s-10); }
 .nav a, .tabs a { color: #fff; text-decoration: none; font: 600 16px/1.2 var(--font); min-height: 48px; padding: 0 var(--s-4); display: inline-flex; align-items: center; white-space: nowrap; }
 .nav a:hover, .tabs a:hover { color: #fff; background: rgba(0,0,0,.12); }
@@ -101,18 +106,43 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .todo p b { font: 700 20px/1.3 var(--display); color: var(--bar); display: block; }
 .todo .btn { flex: none; }
 
-.rows { border-top: 1px solid var(--line); }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--s-4); align-items: center; padding: var(--s-4) 0; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; min-height: 48px; }
-.row[data-go]:hover, .row[data-go]:has(.street:focus-visible) { background: var(--tint); box-shadow: calc(-1 * var(--s-3)) 0 var(--tint), var(--s-3) 0 var(--tint); cursor: pointer; }
-.row a.street { text-decoration: none; }
+.rows { display: grid; gap: var(--s-2); }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 2px var(--s-4); align-items: start;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-2); background: #fff; color: inherit; text-decoration: none; min-height: 48px;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.row:hover, .row:focus-within { background: var(--tint); border-color: var(--tint-line); cursor: pointer; }
+.row .street { grid-column: 1; grid-row: 1; font: 700 17px/1.3 var(--display); letter-spacing: -.01em; color: var(--bar); overflow-wrap: anywhere; }
+.row .street { text-decoration: none; }
+.row .street::after { content: ""; position: absolute; inset: 0; }
+.row .meta { grid-column: 1; grid-row: 2; font: 400 14px/1.4 var(--font); color: var(--ink-2); overflow-wrap: anywhere; }
+.row .state { grid-column: 2; grid-row: 1; text-align: right; font: 600 15px/1.4 var(--font); color: var(--ink-2); white-space: nowrap; padding-top: 2px; }
+.row[data-tone="ready"] .state { color: var(--bar); font-weight: 700; }
+.row[data-tone="you"] .state { color: var(--warning-ink); font-weight: 700; }
+.row .act { grid-column: 2; grid-row: 2 / span 2; pointer-events: none; position: relative; z-index: 1; display: flex; justify-content: flex-end; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin-top: 2px; }
+.row .act .mini { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--primary); border-radius: var(--r-2); background: var(--primary); color: #fff; font: 600 15px/1.2 var(--font); text-decoration: none; cursor: pointer; }
+.row .act .mini:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.row .act .dl { font: 600 15px/1.4 var(--font); color: var(--primary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.row .act .dl:hover { color: var(--primary-hover); }
+@media (max-width: 600px) {
+  .row { grid-template-columns: minmax(0, 1fr) fit-content(40%); gap: 2px var(--s-3); padding: 10px 12px; }
+  .row .meta { grid-column: 1 / -1; }
+  .row .state { white-space: normal; font-size: 14px; }
+  .row .act { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; margin-top: var(--s-2); }
+}
+.foot-note { margin-top: var(--s-4); font-size: 15px; color: var(--ink-2); }
+
+
+.row .act > * { pointer-events: auto; }
+.row .state b { font-weight: inherit; }
+.back { display: inline-block; margin: var(--s-4) 0 0; font: 600 16px/1.5 var(--font); text-decoration: none; }
+.op h1 { font: 700 26px/1.2 var(--display); letter-spacing: -.015em; color: var(--bar); margin-top: var(--s-2); }
+.op .meta { font-size: 15px; color: var(--ink-2); margin-top: 2px; }
+.op .status { margin-top: var(--s-4); font: 400 18px/1.5 var(--font); }
+.op .status b { color: var(--bar); font-weight: 700; margin-right: var(--s-2); }
+.op .more { display: grid; gap: var(--s-3); margin-top: var(--s-3); }
+.op .acts { margin-top: var(--s-3); }
+.op h2 { margin-top: var(--s-6); font: 700 18px/1.4 var(--font); color: var(--bar); }
 .reply-dot { display: inline-block; width: 9px; height: 9px; margin-left: 5px; vertical-align: middle; border-radius: 50%; background: #bd371d; box-shadow: 0 0 0 2px white; }
-.row .street { grid-column: 1; font: 700 20px/1.3 var(--display); letter-spacing: -.01em; color: var(--bar); overflow-wrap: anywhere; }
-.row .meta { grid-column: 1; overflow-wrap: anywhere; }
-.row .state { grid-column: 2; grid-row: 1 / span 2; text-align: right; font-size: 16px; color: var(--ink-2); }
-.row .state b { display: block; font-weight: 700; color: var(--bar); font-size: 18px; }
-.row[data-tone="you"] .state b { color: var(--warning-ink); }
-a.row .state::after { content: "\203A"; display: inline-block; margin-left: var(--s-3); color: var(--line-2); font-size: 24px; line-height: 0; vertical-align: -2px; }
-.row .more { grid-column: 1 / -1; margin-top: var(--s-2); display: grid; gap: var(--s-3); }
 .balance { color: var(--warning-ink); font-weight: 600; }
 details.hist summary { cursor: pointer; font-weight: 600; min-height: 48px; display: flex; align-items: center; gap: var(--s-2); list-style: none; }
 details.hist summary::-webkit-details-marker { display: none; }
@@ -218,10 +248,6 @@ html.aap-agent-unread .talk::after { content: ""; position: absolute; top: 4px; 
   .drop p { display: none; }
   .drop .btn { flex: 1 1 100%; }
   .todo { flex-direction: column; align-items: stretch; gap: var(--s-3); }
-  .row { grid-template-columns: 1fr; }
-  .row .state { grid-column: 1; grid-row: auto; text-align: left; margin-top: 4px; }
-  .row .state b { display: inline; margin-right: var(--s-2); }
-  a.row .state::after { display: none; }
   .acts .btn { flex: 1 1 100%; }
   .inv { flex-direction: column; align-items: stretch; }
   .inv .r .btn { flex: 1 1 100%; }
@@ -237,7 +263,9 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
 </svg>
 <header class="appbar">
   <div class="wrap">
-    <a class="brand" href="#home"><img src="../assets/aap-mark-light.svg" alt="" width="52" height="30"><b>A&amp;AP</b></a>
+    <!-- Brand -->
+    <a class="brand" href="#home" aria-label="Desk, Appraisal Partners. Home"><img src="../assets/aap-mark-light.svg" alt="" width="57" height="33"><span><b>Desk</b><i>Appraisal Partners</i></span></a>
+    <!-- End brand -->
     <nav class="nav" id="nav" aria-label="Orders pages"></nav>
     <div class="right"><a class="meter" id="meter" href="#billing" hidden></a><span class="who" id="who"></span></div>
   </div>
@@ -249,7 +277,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
 <main class="col" id="main" hidden></main>
 <footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
 
-<script src="agent.js?v=20261205urgent" defer></script>
+<script src="agent.js?v=20261205names" defer></script>
 <script>
 (function () {
   "use strict";
@@ -319,22 +347,34 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   var ORDER_AGENT = false;
   function messaging() { return Array.isArray(B.messages); }
   function out(a) { if (!a.getAttribute("href").startsWith("#")) { a.target = "_blank"; a.rel = "noopener noreferrer"; } return a; }
-  var LABEL = { review: "Review report", answer: "Answer questions", start: "Start", pay: "Pay" };
-  function needHref(n, o) { return n.kind === "updating" ? "" : n.kind === "files" ? (canUpload(o) ? "#orders/" + n.order : "") : formOf(o); }
-  function needAction(n, o) {
-    var href = needHref(n, o); if (!href) return n.kind === "files" ? msgButton("button.btn.ghost") : null;
-    var a = h("a.btn", { href: href }, n.kind === "files" ? "Add files" : LABEL[n.kind] || "Open order");
-    return n.kind === "files" ? out(a) : a;
+  var LABEL = { review: "Review", answer: "Answer", start: "Start", pay: "Pay" };
+  function needAction(n, o, face) {
+    if (!n) return null;
+    var spec = face ? ".mini" : ".btn";
+    if (n.kind === "files") {
+      if (!canUpload(o)) return msgButton("button" + spec, o.order);
+      var button = h("button" + spec, { type: "button" }, "Add files");
+      button.addEventListener("click", function () {
+        if (face) {
+          history.pushState(null, "", "#orders/" + o.order);
+          showRoute();
+        }
+        var input = document.querySelector(".op .up input[type=file]");
+        if (input) input.click();
+      });
+      return button;
+    }
+    return LABEL[n.kind] && formOf(o) ? h("a" + spec, { href: formOf(o) }, LABEL[n.kind]) : null;
   }
   function needText(n, o) {
     var text = String(n.text || ""), listed = !!(o && Array.isArray(o.still));
     var still = (listed ? o.still : text.replace(/^Add what's missing:?\s*/, "").replace(/\s*\(\+\d+ more\)\s*$/, "").split(/;\s*/))
       .filter(function (l) { return !/:\s*$/.test(l); }).map(function (l) { return String(l).replace(/[.\s]+$/, ""); }).filter(Boolean);
     var more = listed ? still.length > 3 : /\(\+\d+ more\)\s*$/.test(text);
-    if (n.kind === "review") return "Ready for your review.";
+    if (n.kind === "review") return formOf(o) ? "Open your form to review your report." : "";
     if (n.kind === "files" && still.length) return "Still needed: " + still.slice(0, 3).join("; ") + (more ? "; and more." : ".");
     if (n.kind === "start") return "Tap Start when your file is final.";
-    if (n.kind === "pay") return n.text.replace(/^Payment due /, "Payment due: ") + ".";
+    if (n.kind === "pay") return formOf(o) ? "Open your form to pay." : "";
     return n.text;
   }
 
@@ -346,6 +386,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   function bar() {
     var NAV = [["#home", "Home"], ["#orders", "Orders"], ["#billing", billName()], ["#help", "Help"]], page = route();
+    setTitle();
     [$("nav"), $("tabs")].forEach(function (host) {
       host.textContent = "";
       NAV.forEach(function (n) { var a = h("a", { href: n[0] }, n[1]); if (n[0] === "#home") markButton(a); if (n[0] === "#" + page) a.setAttribute("aria-current", "page"); host.appendChild(a); });
@@ -380,13 +421,13 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   function showTalk() { document.querySelectorAll(".talk, .talkline").forEach(function (b) { b.hidden = !agentReady; }); }
 
-  var UP_TYPES = /\.(zap|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/i, UP_MAX = 500 * 1024 * 1024, CHUNK = 8 * 1024 * 1024;
-  var UP_ACCEPT = ".zap,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.docx,.txt,.eml";
+  var UP_TYPES = /\.(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/i, UP_MAX = 500 * 1024 * 1024, CHUNK = 8 * 1024 * 1024;
+  var UP_ACCEPT = ".zap,.ztl,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.docx,.txt,.eml";
   var ups = {}, upQueue = [], upBusy = false, upN = 0;
   function canUpload(o) { return !!(o && o.files && o.files.how === "drive" && ID.test(o.files.id || "")); }
   function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(n >= 104857600 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
   function uploader(o) {
-    if (!canUpload(o)) return h("div.up", { "data-up": o.order }, msgButton("button.btn.ghost"));
+    if (!canUpload(o)) return h("div.up", { "data-up": o.order }, msgButton("button.btn.ghost", o.order));
     var input = h("input", { type: "file", multiple: "multiple", accept: UP_ACCEPT, tabindex: "-1", "aria-hidden": "true" });
     var choose = h("button.btn.ghost", { type: "button" }, "Choose files"), drop = h("div.drop", h("p", "Drop files here, or"), choose, input);
     choose.addEventListener("click", function () { input.click(); });
@@ -405,7 +446,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       else if (it.state === "failed") {
         var again = h("button.link-btn", { type: "button" }, "Try again");
         again.addEventListener("click", function () { it.state = "waiting"; it.note = ""; upQueue.push(it); paintUps(order); pump(); });
-        st = h("p.st.bad", it.note, " ", again, it.email ? msgButton("button.link-btn") : null);
+        st = h("p.st.bad", it.note, " ", again, it.email ? msgButton("button.link-btn", order) : null);
       } else st = h("p.st", it.state === "waiting" ? "Waiting…" : "Sending… " + pct + "%");
       list.appendChild(h("li", { "data-item": it.id }, h("span.nm", it.name + " · " + size(it.size)),
         it.state === "refused" ? null : h("div.bar", { "data-level": it.state === "received" ? "done" : "" }, h("i", { style: "width:" + (it.state === "received" ? 100 : pct) + "%" })), st));
@@ -426,7 +467,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   function addFiles(order, files) {
     Array.prototype.forEach.call(files, function (f) {
       var it = { id: "up" + (++upN), order: order, file: f, name: f.name, size: f.size, sent: 0, done: 0, state: "waiting", url: "" };
-      if (!UP_TYPES.test(f.name)) { it.state = "refused"; it.note = "We can't take this kind of file. Send ZAP, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel, Word, text or email files."; }
+      if (!UP_TYPES.test(f.name)) { it.state = "refused"; it.note = "We can't take this kind of file. Send ZAP, ZTL, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel, Word, text or email files."; }
       else if (f.size > UP_MAX) { it.state = "refused"; it.note = "This file is over 500 MB."; }
       else if (!f.size) { it.state = "refused"; it.note = "This file is empty."; }
       else upQueue.push(it);
@@ -496,6 +537,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (p === "delivered" || p === "home" && parts[1]) p = "orders";
     return ["home", "orders", "billing", "help", "new"].indexOf(p) >= 0 ? p : "home";
   }
+  function setTitle() {
+    document.title = "Desk · " + ({ new: "New order", help: "Help", billing: "Billing" }[route()] || "Orders");
+  }
+  setTitle();
   function svgUse(id) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.setAttribute("aria-hidden", "true"); s.appendChild(u); return s; }
   function findBox(page) {
     var input = h("input", { type: "text", placeholder: "Find by address or order number", "aria-label": "Find by address or order number", value: find[page] || "" });
@@ -505,38 +550,69 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   function match(o, page) { var q = (find[page] || "").trim().toLowerCase(); return !q || [o.street, o.address, o.order, o.city].join(" ").toLowerCase().indexOf(q) >= 0; }
   var PROMISE = /\b(due|ready (by|on|date)|eta|rush|next[ -]?day|same[ -]?day|expedit\w*)\b|\b(mon|tue|wed|thu|fri|sat|sun)(day)?\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\d{1,2}\/\d{1,2}|\d{4}-\d{2}-\d{2}|\b(today|tomorrow|tonight)\b/i;
   function undated(s) { s = String(s || ""); return PROMISE.test(s) ? "" : s; }
-  var SCRATCH = /^(self[ -]service( report)?|a&ap auto-pilot|total auto-pilot)$/i;   // the scratch lane's older names, whole name only
-  var RETIRED = {   // older board captions, whole name only
-    "self-service, conversion": "Self-service, convert 2.6 to 3.6", "self-service, convert my report": "Self-service, convert 2.6 to 3.6",
-    "self-service, convert my 2.6 to 3.6": "Self-service, convert 2.6 to 3.6", "a&ap auto-pilot with 2.6 to 3.6 conversion": "Self-service, convert 2.6 to 3.6",
-    "partial": "Build from scratch", "partial, your comps": "Build from scratch", "partial, conversion": "Convert 2.6 to 3.6",
-    "partial with 2.6 to 3.6 conversion": "Convert 2.6 to 3.6", "partial, convert my report": "Convert 2.6 to 3.6",
-    "convert my 2.6 to 3.6": "Convert 2.6 to 3.6", "partial, we set order and weights": "We set comp order and weights" };
-  function laneName(l) {
-    var s = String(l || "").trim();
-    if (SCRATCH.test(s)) return "Self-service, build from scratch";
-    return Object.prototype.hasOwnProperty.call(RETIRED, s.toLowerCase()) ? RETIRED[s.toLowerCase()] : l;
+  function serviceId(value) {
+    var s = String(value || "").trim().toLowerCase().replace(/ · /g, ", ");
+    if (/^(self[ -]service([ ,].*)?|a&ap auto-pilot.*|total auto-pilot.*)$/.test(s))
+      return /convert|conversion/.test(s) ? "self-service-conversion" : "self-service";
+    if (/^(partial-conversion|partial.*(?:convert|conversion).*|full, conversion|convert (my )?2\.6 to 3\.6|reviewed, convert 2\.6 to 3\.6)$/.test(s)) return "partial-conversion";
+    if (/^(partial-we-set|partial, we set.*|full( report build)?|(?:reviewed, build from scratch, )?we set comp order and weights)$/.test(s)) return "partial-we-set";
+    if (/^(partial(, your comps)?|(?:reviewed, )?build from scratch|(?:reviewed, build from scratch, )?you set comp order and weights)$/.test(s)) return "partial";
+    return s === "self-service-conversion" ? s : "";
   }
-  function cardTitle(o, link) {
-    var title = o.street || o.order;
-    if (!link) return h("span.street", title);
-    var a = h("a.street", { href: link, "aria-label": "Open order " + o.order + (o.street ? ", " + o.street : "") }, title);
+  function laneName(o) {
+    var id = serviceId(o.lane_id || o.laneId) || serviceId(o.lane) || serviceId(o.laneName || o.lane_name);
+    if (!id) return "";
+    if (id.indexOf("self-service") === 0) return "Self-service · " + (id === "self-service" ? "Build from scratch" : "Convert 2.6 to 3.6");
+    if (id === "partial-conversion") return "Reviewed · Convert 2.6 to 3.6";
+    var both = (B.lanes || []).some(function (l) { return serviceId(l.id) === "partial-we-set"; });
+    var specified = /you set comp order and weights$/i.test(o.laneName || o.lane_name || o.lane || "");
+    return "Reviewed · Build from scratch" + (id === "partial-we-set" ? " · We set comp order and weights" : both || specified ? " · You set comp order and weights" : "");
+  }
+  function cardTitle(o) {
+    var a = h("a.street", { href: "#orders/" + o.order, "aria-label": "Open order " + o.order + (o.street ? ", " + o.street : "") }, o.street || o.order);
     a.addEventListener("keydown", function (e) {
       if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) a.click(); }
     });
     return a;
   }
-  function orderRow(o) {   // an open order: the delivered card's look, with its status, its own actions, Open order and Add files
-    var ns = needsOf(o.order), meta = [o.city, o.order, laneName(o.lane)].filter(Boolean).join(" · ");
-    var start = ns.some(function (n) { return n.kind === "start"; }), held = !start && o.stage === "Ready to start";   // Start only when the board offers it
-    var state = held ? "" : ns.length ? needText(ns[0], o) : undated(o.next);   // no due, ready or ETA date from board data
-    var link = formOf(o), acts = h("div.acts");
-    ns.forEach(function (n) { var a = n.kind === "files" && o.files ? null : needAction(n, o); if (a) acts.appendChild(a); });   // the order's own Start, answer, review or pay
-    if (link) acts.appendChild(h("a.btn.ghost", { href: link }, "Open order"));
-    var ra = messaging() ? rowAgent(o) : null; if (ra) acts.appendChild(ra);
-    return h("div.row", link ? { "data-go": link } : null, cardTitle(o, link), h("span.meta", meta),
-      h("span.state", h("b", start ? "Ready to start" : held ? "In progress" : o.stage || ""), state),
-      acts.children.length || o.files ? h("div.more", acts.children.length ? acts : null, o.files ? uploader(o) : null) : null);
+  function versions(o) {
+    return o.versions && o.versions.length ? o.versions : [{ n: 1, at: o.delivered_at, total_file: o.total_file }];
+  }
+  function deliveryLabel(o) {
+    var v = versions(o)[0], date = day(v.at || o.delivered_at);
+    var year = new Date(Date.now()).toLocaleDateString("en-US", { timeZone: "America/Chicago", year: "numeric" });
+    return [(v.kind === "updated" && Number(v.n) > 1 ? "Updated" : "Delivered"), date.replace(", " + year, "")].filter(Boolean).join(" ");
+  }
+  function orderNeeds(o) {
+    var ns = needsOf(o.order);
+    if (o.payment_due && !ns.some(function (n) { return n.kind === "pay"; }))
+      ns.push({ kind: "pay", text: "Payment due " + o.payment_due });
+    return ns;
+  }
+  function stateOf(o, n, done) {
+    if (n && n.kind === "pay") {
+      var amount = o.payment_due || (String(n.text || "").match(/\$[\d,.]+/) || [""])[0];
+      return { label: ["Payment due", amount].filter(Boolean).join(" "), tone: "you" };
+    }
+    var need = n && { start: "Ready to start", review: "Ready for your review", answer: "Questions for you", files: "Files needed" }[n.kind];
+    if (need) return { label: need, tone: n.kind === "start" ? "ready" : "you" };
+    var stage = { Changes: "Making your changes", Questions: "Questions for you", "Your review": "Ready for your review", "Files missing": "Files needed" }[o.stage];
+    return { label: done ? deliveryLabel(o) : stage || "In progress", tone: !done && stage && o.stage !== "Changes" ? "you" : "neutral" };
+  }
+  function downloads(o, face) {
+    if (o.payment_due || orderNeeds(o).some(function (n) { return n.kind === "pay"; })) return [];
+    var tf = o.total_file || versions(o)[0].total_file, links = [];
+    if (tf && ID.test(tf.id || "")) links.push(download("Download TOTAL file", tf.id));
+    if (ID.test(o.pdf || "")) links.push(download("Download report PDF", o.pdf, true));
+    if (face) links.forEach(function (a) { a.className = "dl"; });
+    return links;
+  }
+  function orderRow(o, done) {
+    var n = orderNeeds(o)[0], state = stateOf(o, n, done), actions = h("div.act");
+    if (n) { var primary = needAction(n, o, true); if (primary) actions.appendChild(primary); }
+    else if (done) actions.append.apply(actions, downloads(o, true));
+    var meta = [o.city, o.order, done && n && n.kind === "pay" ? deliveryLabel(o) : ""].filter(Boolean).join(" · ");
+    return h("article.row", { "data-tone": state.tone }, cardTitle(o), h("p.meta", meta), h("p.state", h("b", state.label)), actions.children.length ? actions : null);
   }
   function home() {
     var go = h("div.home-go", h("a.btn.go", { href: "#new" }, "Start New Order"), msgButton("button.btn.ghost"));
@@ -551,13 +627,15 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     host.textContent = "";
     var open = rows(), done = delivered();
     open.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o)); });
-    done.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(deliveredRow(o)); });
+    done.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o, true)); });
     if (!host.children.length) host.appendChild(h("p.empty", open.length + done.length ? "No order matches that." : "No open orders, and nothing delivered in the last 30 days."));
   }
   function orders() {
-    return h("div", h("section.top", h("h1", "Orders"), h("p", "Review and sign the report before sending it to your client.")),
+    var o = byCode(location.hash.split("/")[1]);
+    if (o) return orderPage(o, delivered().some(function (d) { return d.order === o.order; }));
+    return h("div", h("section.top", h("h1", "Orders")),
       h("section.sec", { style: "padding-top:0" }, findBox("orders"), h("div.rows", { id: "list" }),
-        h("p.meta", { style: "margin-top:16px" }, "Each order opens its own page, with its review, files and changes. Files you add here go straight to that order.")));
+        h("p.foot-note", "Tap an order for its files, versions and changes.")));
   }
   function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.google.com/uc?export=download&id=" + id }, label)); }
   function statusLine(key) { var s = status[key]; return s ? h(s.bad ? "p.status.bad" : "p.status", s.text) : null; }
@@ -598,37 +676,44 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     return h("div.rev", h("label", "What the lender or client asks for", text),
       o.files ? h("div", h("p", { style: "font-weight:600;margin-bottom:8px" }, "Add the lender's letter"), uploader(o)) : null, h("div.acts", go, cancel));
   }
-  function deliveredRow(o) {
-    var vers = Array.isArray(o.versions) && o.versions.length ? o.versions : [{ n: 1, at: o.delivered_at, kind: o.update ? "updated" : "delivered", total_file: o.total_file }];
-    var latest = vers[0], earlier = vers.slice(1), link = formOf(o), tf = o.total_file;
-    var acts = h("div.acts");
-    if (tf && ID.test(tf.id || "")) acts.appendChild(download("Download TOTAL file", tf.id));
-    if (ID.test(o.pdf || "")) acts.appendChild(download("Download report PDF", o.pdf, true));
-    if (messaging() && link && !o.payment_due) {
+  function orderPage(o, done) {
+    var ns = orderNeeds(o), state = stateOf(o, ns[0], done), link = formOf(o);
+    var held = o.stage === "Ready to start" && !ns.some(function (n) { return n.kind === "start"; });
+    var sentence = ns.length ? needText(ns[0], o) : held ? "" : undated(o.next);
+    if (done && !ns.length && state.label.indexOf("Updated") === 0) sentence = "Your updated report is in your TOTAL folder.";
+    var page = h("section.op", h("a.back", { href: "#orders" }, "‹ Orders"), h("h1", o.street || o.order),
+      h("p.meta", [o.city, o.order, laneName(o)].filter(Boolean).join(" · ")), h("p.status", h("b", state.label), sentence ? " " + sentence : ""));
+    var acts = h("div.acts"), more = h("div.more"), history = versions(o), latest = history[0], earlier = history.slice(1);
+    var pay = ns.some(function (n) { return n.kind === "pay"; });
+    ns.forEach(function (n) { var a = needAction(n, o, false); if (a) acts.appendChild(a); });
+    if (link) acts.appendChild(h("a.btn.ghost", { href: link }, "Open your form"));
+    if (done) acts.append.apply(acts, downloads(o, false));
+    if (done && messaging() && link && !pay) {
       var rev = h("button.btn.ghost", { type: "button", "aria-expanded": String(!!open[o.order]) }, "Send a revision");
       rev.addEventListener("click", function () { open[o.order] = !open[o.order]; paintPage(); });
       acts.appendChild(rev);
     }
-    if (o.payment_due && link) acts.appendChild(h("a.btn.ghost", { href: link }, "Pay"));
-    if (link) acts.appendChild(h("a.btn.ghost", { href: link }, "Open order"));
-    var ra = link && messaging() ? rowAgent(o) : null;   // null unless a review is waiting (11-14)
+    var ra = messaging() ? rowAgent(o) : null;
     if (ra) acts.appendChild(ra);
-    var more = h("div.more", h("span.meta", h("b", "Version " + latest.n + " · Latest · " + day(latest.at))), acts);
+    if (acts.childElementCount) page.appendChild(acts);
+    if (done) more.appendChild(h("p.meta", h("b", "Version " + latest.n + " · Latest · " + day(latest.at))));
     if (open[o.order]) more.appendChild(revisionForm(o));
     var sent = statusLine("rev-" + o.order); if (sent) more.appendChild(sent);
+    if (done && (o.total_file || latest.total_file)) more.appendChild(h("p.meta", out(h("a", { href: "../total-file.html" }, "Where does the TOTAL file go?"))));
     if (o.payment_due) more.appendChild(h("p.balance", "Balance due: " + o.payment_due + ". Your files follow payment."));
-    if (tf) more.appendChild(h("p.meta", out(h("a", { href: "../total-file.html" }, "Where does the TOTAL file go?"))));
     if (earlier.length) {
       var d = h("details.hist", h("summary", "Earlier versions (" + earlier.length + ")"));
       earlier.forEach(function (v) {
         var r = h("div.acts", h("span.meta", "Version " + v.n + " · " + day(v.at)));
-        if (v.total_file && ID.test(v.total_file.id || "")) r.appendChild(download("Download TOTAL file", v.total_file.id, true));
+        if (!pay && v.total_file && ID.test(v.total_file.id || "")) r.appendChild(download("Download TOTAL file", v.total_file.id, true));
         d.appendChild(r);
       });
       more.appendChild(d);
     }
-    return h("div.row", link ? { "data-go": link } : null, cardTitle(o, link), h("span.meta", [o.city, o.order, "Delivered " + day(o.delivered_at)].filter(Boolean).join(" · ")),
-      h("span.state", h("b", "Delivered")), more);
+    if (more.childElementCount) page.appendChild(more);
+    page.append(h("h2", "Files"), uploader(o));
+    if (canUpload(o)) page.appendChild(msgButton("button.link-btn", o.order));
+    return page;
   }
   function billing() {
     var main = h("div"), u = plan(), m = meter();
@@ -716,7 +801,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (window.AAPNewOrder) return done(true);
     if (newState === "failed") return done(false);
     if (!newScript) {
-      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261205urgent"; newScript.defer = true; newState = "loading";
+      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261205names"; newScript.defer = true; newState = "loading";
       newScript.addEventListener("load", function () { newState = "loaded"; });
       newScript.addEventListener("error", function () { newState = "failed"; });
       document.head.appendChild(newScript);
@@ -735,7 +820,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   function newOrderCtx() {
     var u = plan(), pct = u ? Math.max(0, Math.round(Number(u.pct) || 0)) : 0, d = newBlank ? null : newDraft();
     newBlank = false; newMine = d; newRid = d && RID.test(d.rid || "") ? d.rid : "";
-    return { office: { name: B.office || "", person: B.person || "" }, lanes: B.lanes, addons: Array.isArray(B.addons) ? B.addons : [],
+    return { office: { name: B.office || "", person: B.person || "" }, lanes: B.lanes, property_types: B.property_types, addons: Array.isArray(B.addons) ? B.addons : [],
              payment: B.payment || { card_fee_pct: 3, ach_fee: 0, due: "on delivery" },
              plan: u && Number(u.cap) > 0 ? { pct: pct, resets: u.resets_text || "", order_share_pct: Math.round(100 / Number(u.cap)), refill_cents: 10000, runout_fee_cents: 5000 } : null,
              draft: d, saveDraft: saveDraft, startOver: startOver,
@@ -793,7 +878,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
           }
         }
         var name = r && typeof r.name === "string" ? r.name.split(/[\\/]/).pop() : "";   // the file the server refused, by name
-        if (name && r.error === "type") return { ok: false, error: "“" + name + "” is a kind we can't take. Send ZAP, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel (.xlsx), Word (.docx), text or email files." };
+        if (name && r.error === "type") return { ok: false, error: "“" + name + "” is a kind we can't take. Send ZAP, ZTL, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel (.xlsx), Word (.docx), text or email files." };
         if (name && r.error === "size") return { ok: false, error: "“" + name + "” is over 500 MB. Choose a smaller file." };
         return { ok: false, error: NEW_ERR[r && r.error] || "Your order wasn't received. Try again." };
       }, function () { return { ok: false, error: "Couldn't reach us. Check your connection and try again." }; });
@@ -873,7 +958,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   function send(msg) {
     var text = String((msg && msg.text) || "").trim(), order = (msg && msg.order) || "";
-    if (!B || !messaging() && order) return Promise.resolve({ ok: false, error: "Messages are not on for this page." });   // a general message goes with chat off too
+    if (!B) return Promise.resolve({ ok: false, error: "Messages are not on for this page." });   // a general message goes with chat off too
     if (!text) return Promise.resolve({ ok: false, error: "Type your message first." });
     if (text.length > 3000) return Promise.resolve({ ok: false, error: "Please shorten this message." });
     var to = target(order);
@@ -958,7 +1043,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   function isSeen(m) {
     if (seenReplies.has(replyKey(m)) || seenReplies.has(replyKey(m, true))) return true;
-    // keys written before the 12-05 key change (never published, kept for safety)
+    // previous read keys
     if (seenReplies.has(messageKey(m))) return true;
     if (seenReplies.has(JSON.stringify([m.who || m.by, m.order || "", m.at, m.text]))) return true;
     return false;
@@ -988,9 +1073,9 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   window.addEventListener("storage", function (e) {
     if (seenKey && e.key === seenKey) { readSeen(); syncDots(); }
   });
-  function msgButton(spec) {
+  function msgButton(spec, order) {
     var b = h(spec, { type: "button", "data-message": "" }, "Send us a message");
-    markButton(b); b.addEventListener("click", openMsg); return b;
+    markButton(b); b.addEventListener("click", function () { openMsg(order || ""); }); return b;
   }
   function msgLog() {
     if (!msgUi.box.open || document.visibilityState === "hidden") return;
@@ -1019,27 +1104,31 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     syncDots();
   }
   function msgClosed() { if (!msgUi.busy) { msgUi.text.value = ""; msgUi.state.textContent = ""; } }
-  function msgDone(words) {   // confirmed, by this Send or later by the page's own retry (settle): one message, never a second copy
+  function msgDone(words, order) {   // confirmed, by this Send or later by the page's own retry (settle): one message, never a second copy
+    if (msgUi.order !== order) return;
     msgUi.id = ""; status.general = null;
     if (msgUi.text.value.trim() === words) msgUi.text.value = "";
     msgUi.state.className = "status"; msgUi.state.textContent = "Sent. We'll reply here."; msgLog();
   }
-  function openMsg() {
+  function openMsg(order) {
     if (!msgUi) {
       var text = h("textarea", { id: "msg-text", rows: "5" }), state = h("p.status", { role: "status", "aria-live": "polite" });
       var go = h("button.btn", { type: "button" }, "Send"), cancel = h("button.btn.ghost", { type: "button" }, "Cancel");
       msgUi = { box: h("dialog.msgbox", { "aria-labelledby": "msg-label" }), log: h("div.msglog"), text: text, state: state, go: go, busy: false, id: "" };
       msgUi.box.append(msgUi.log, h("label", { id: "msg-label", for: "msg-text" }, "Send us a message"), text, state, h("div.acts", go, cancel));
       go.addEventListener("click", function () {
-        var words = text.value.trim();
+        var words = text.value.trim(), order = msgUi.order;
         if (msgUi.busy) return;
         if (!words) { text.focus(); return; }
         msgUi.busy = go.disabled = true; state.className = "status"; state.textContent = "Sending…";
-        send({ order: "", text: words, id: msgUi.id }).then(function (r) {   // a kept id: the same message again, never a new copy
+        var linked = order && target(order);
+        var message = { order: linked ? order : "", text: order && !linked ? order + ": " + words : words, id: msgUi.id };
+        send(message).then(function (r) {
           msgUi.busy = go.disabled = false;
-          if (r.ok) return msgDone(words);
+          if (msgUi.order !== order) return;
+          if (r.ok) return msgDone(words, order);
           msgUi.id = r.id || "";
-          status.general = r.id ? { text: r.error, bad: true, id: r.id, done: function () { msgDone(words); } } : null;
+          status.general = r.id ? { text: r.error, bad: true, id: r.id, done: function () { msgDone(words, order); } } : null;
           state.className = "status bad"; state.textContent = r.error || "Not sent yet."; msgLog();
         });
       });
@@ -1048,6 +1137,9 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       document.body.appendChild(msgUi.box);
     }
     if (!msgUi.box.open) {
+      if (msgUi.order !== order) { msgUi.id = ""; msgUi.text.value = ""; msgUi.state.textContent = ""; }
+      msgUi.order = order;
+      $("msg-label").textContent = order ? "Send us a message · " + order : "Send us a message";
       msgUi.rows = new Map();
       msgUi.log.textContent = "";
       if (typeof msgUi.box.showModal === "function") msgUi.box.showModal();
@@ -1105,14 +1197,15 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     clearTimeout(timer);
     timer = setTimeout(function () { if (document.visibilityState !== "hidden") load().then(flush); soon(); }, Date.now() - sentAt < 30 * 60000 ? 30000 : 60000);
   }
-  window.addEventListener("hashchange", function () {
+  function showRoute() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     leaveNewOrder();
     if (B) { bar(); paintPage(); agentSync(); if (!toUpload()) window.scrollTo(0, 0); }
-  });
+  }
+  window.addEventListener("hashchange", showRoute);
   function toUpload() {
     var ap = (location.hash.split("/")[1] || ""), u = /^AP-[0-9]{4,6}$/.test(ap) ? document.querySelector('.up[data-up="' + ap + '"]') : null;
-    if (!u) return false;
+    if (!location.hash.startsWith("#home/") || !u) return false;
     u.scrollIntoView({ block: "center" }); var b = u.querySelector("button"); if (b) b.focus({ preventScroll: true });
     return true;
   }
@@ -1120,12 +1213,6 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   if ("IntersectionObserver" in window) new IntersectionObserver(function (e) {
     document.documentElement.classList.toggle("aap-agent-scrolled", !e[0].isIntersecting);
   }).observe(document.querySelector(".appbar"));
-  document.addEventListener("click", function (e) {
-    var row = e.target.closest ? e.target.closest("[data-go]") : null;
-    if (!row || e.button !== 0 || e.defaultPrevented || e.target.closest("a, button, input, textarea, select, label, summary")) return;
-    if (window.getSelection && String(window.getSelection())) return;
-    if (e.metaKey || e.ctrlKey || e.shiftKey) window.open(row.getAttribute("data-go"), "_blank", "noopener"); else location.href = row.getAttribute("data-go");
-  });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") load().then(flush); });
   if (!T) {   // appraisalpartners.net/orders with no link: this device's own page, or a way to get the link
     if (Q.has("signout")) try { localStorage.removeItem(SAVED); } catch (e) {}   // /orders/?signout: this device forgets the page

@@ -8,8 +8,8 @@
     let state = saved ? JSON.parse(saved) : { sequence: 0, outbox: [], messages: [], draft: "" };
     let socket, timer, watchdog, stopped = false, ready = false, connected = false, retry = 0;
     let status = options.surface === "form"
-      ? "Connecting your A&AP report agent, with your report's full context."
-      : "Connecting your A&AP agent, who knows your office.";
+      ? "Connecting your Appraisal Partners report agent, with your report's full context."
+      : "Connecting your Appraisal Partners agent, who knows your office.";
     const endpoint = new URL(options.endpoint || "wss://aap-chat.southcentralus.cloudapp.azure.com/v1/chat");
     if (endpoint.protocol !== "wss:" && !(endpoint.protocol === "ws:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname)))
       throw new Error("A secure chat connection is required.");
@@ -556,7 +556,7 @@
       ui.title.textContent = HOST_LABEL;
       ui.introText.textContent = hi + "I did this report. Ask me anything about it.";
     } else {
-      ui.title.textContent = !dedicated ? "A&AP Desk Agent" : office && office.length <= 20 ? office + " Desk Agent" : "Your Desk Agent";
+      ui.title.textContent = !dedicated ? "Appraisal Partners Desk Agent" : office && office.length <= 20 ? office + " Desk Agent" : "Your Desk Agent";
       const count = new Set(data.needs.map(need => need.ap).filter(Boolean)).size;
       ui.introText.textContent = hi + "Desk Agent here, an AI. " + (count ? count + (count === 1 ? " order needs you." : " orders need you.") : "Ask about any order.");
     }
