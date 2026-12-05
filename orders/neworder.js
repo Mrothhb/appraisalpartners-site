@@ -9,10 +9,10 @@
   const RUSH = /\b(rush|next[ -]?day|same[ -]?day|expedit\w*)\b/i;   // a rush or next-day option is never offered
   const NAMES = Object.freeze({
     'self-service': 'Self-service, build from scratch',
-    'self-service-conversion': 'Self-service, convert my report',
-    'partial': 'Partial, your comps',
-    'partial-we-set': 'Partial, we set order and weights',
-    'partial-conversion': 'Partial, convert my report',
+    'self-service-conversion': 'Self-service, convert 2.6 to 3.6',
+    'partial': 'Build from scratch',
+    'partial-we-set': 'We set comp order and weights',
+    'partial-conversion': 'Convert 2.6 to 3.6',
     'full': 'Full report build',
     'rent-schedule': 'Rent schedule'
   });
@@ -43,11 +43,11 @@
   const filedAs = name => { const m = parts(name); return m ? m[1].trim().slice(0, 140) + '.' + m[2].toLowerCase() : tidy(name); };   // the name the desk files it under
   const skipped = name => /^(\.ds_store|thumbs\.db|desktop\.ini|\._.*)$/i.test(lastPart(name));   // system files, skipped without a note
   const kindText = name => '“' + lastPart(name) + '” is a kind we can\'t take. Send ZAP, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel (.xlsx), Word (.docx), text or email files.';
-  const sizeText = name => '“' + lastPart(name) + '” is over 500 MB. Email it to desk@aandap.com and we\'ll help.';
+  const sizeText = name => '“' + lastPart(name) + '” is over 500 MB. Choose a smaller file.';
   const emptyText = name => '“' + lastPart(name) + '” is empty. Choose the full file.';
   const folderText = name => '“' + lastPart(name) + '” is a folder. Choose the files inside it.';
   const readText = name => 'Couldn\'t read “' + lastPart(name) + '”. Choose it again from your device.';
-  const TOO_MANY = 'You can send up to 30 files with one order. Send the rest by email to desk@aandap.com or add them to the order after it\'s created.';
+  const TOO_MANY = 'You can send up to 30 files with one order. Add the rest to the order after it\'s created.';
   const within = (promise, fallback) => Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(fallback), WAIT_MS))]);
   function node(tag, cls, text) {
     const el = document.createElement(tag);
@@ -125,9 +125,7 @@
     const back = node('a', 'link aap-new-back', '← Orders');
     back.href = '#orders';
     const title = node('h1', 'title', 'New order');
-    const intro = node('p', 'intro', 'Drop your files, choose the service and tap Send files. Prefer email? Send the files to ');
-    const mail = node('a'); mail.href = 'mailto:desk@aandap.com?subject=' + encodeURIComponent('New order'); mail.textContent = 'desk@aandap.com';
-    intro.append(mail, '.');
+    const intro = node('p', 'intro', 'Drop your files, choose the service and tap Send files.');
     const form = node('form', 'sheet');
     form.setAttribute('aria-label', 'New order');
     form.noValidate = true;
@@ -323,16 +321,15 @@
     over.hidden = typeof ctx.startOver !== 'function';
     over.addEventListener('click', () => { if (!busy && !done) ctx.startOver(); });
     actions.append(over);
-    const next = node('p', 'next', 'We\'ll email you the price and details for this order, with a Start button. Nothing starts until you tap Start.');
     const notice = node('section', 'notice');   // amber, right above Send files, and still there on the confirmation
-    notice.append(node('h2', null, 'Come back to start'),
-      node('p', null, 'Your order will show "Ready to start" on your Orders page within about an hour. Tap it to check the price and any gaps or missing files, then tap Start. Nothing begins until you do.'));
+    notice.append(node('h2', null, 'Nothing starts until Start'),
+      node('p', null, 'Within about an hour we\'ll email you the price, and this order will show "Ready to start" on your Orders page. Open either one to check the price, gaps and missing files, then tap Start. Nothing begins until you do.'));
     const times = node('section', 'times');
     times.setAttribute('aria-label', 'Expected turn times');
     const timesList = node('ul');
     TURN_TIMES.forEach(([lead, rest]) => { const li = node('li'); li.append(node('b', null, lead), rest); timesList.append(li); });
     times.append(node('h2', null, 'Expected turn times'), timesList);
-    form.append(fields, next, status, error, receipt, notice, actions, times);
+    form.append(fields, status, error, receipt, notice, actions, times);
     wrapper.append(back, title, intro, form); root.replaceChildren(wrapper);
 
     function update() {
@@ -397,8 +394,8 @@
         }
         done = true;
         if (alive) {
-          actions.hidden = true; next.hidden = true; status.textContent = '';
-          receipt.textContent = 'Files received. We\'ll email you the price and details for this order, with a Start button.';
+          actions.hidden = true; status.textContent = '';
+          receipt.textContent = 'Files received.';
           receipt.hidden = false;
           try { if (typeof ctx.afterCreate === 'function') await ctx.afterCreate(created.request_id); }
           catch (_) { status.textContent = 'Open Orders to see your request when the desk opens it.'; }
