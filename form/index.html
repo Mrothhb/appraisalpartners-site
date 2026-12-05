@@ -52,7 +52,7 @@ var MATT_WORDS = false;
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>A&amp;AP Form</title>
+<title>desk · Form</title>
 <link rel="icon" href="logo.png">
 <style>
 
@@ -1047,6 +1047,14 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
 #start-card .contact { font-size:18px; }
 #start-card #start-card-time { font-size:16px; color:#454545; }
 #start-card [hidden] { display:none; }
+
+/* header lockup: desk, Appraisal Partners */
+header > div { flex-direction: column; align-items: flex-start; gap: 0; }
+header .brand { font: 700 27px/1.05 var(--display); }
+header .sub { font: italic 400 11px/1.05 var(--font); color: #cfe0f0; letter-spacing: .3px; }
+.start-page header .brand { font-size: 22px; }
+.start-page header .sub { font-size: 11px; color: #5a6b7d; }
+@media (max-width: 600px) { header .brand { font-size: 22px; } header .sub { font-size: 11px; } }
 </style>
 </head>
 <body>
@@ -1070,8 +1078,8 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
       <path fill="url(#apSteel)" d="M92.00 200.00 L92.00 145.30 L112.00 128.48 L112.00 200.00 Z M118.50 200.00 L118.50 123.01 L138.50 106.19 L138.50 200.00 Z M145.00 200.00 L145.00 88.35 L165.00 108.35 L165.00 200.00 Z"/>
     </svg>
     <div>
-      <div class="brand">A&amp;AP</div>
-      <div class="sub">Form</div>
+      <div class="brand">desk</div>
+      <div class="sub">Appraisal Partners</div>
     </div>
     <div class="conn" id="conn" hidden aria-live="polite"></div>
   </header>
@@ -1256,7 +1264,7 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
   </details>
   <div class="card" id="new-order" hidden><p>Send the files for your next order here, or email them to <a href="mailto:desk@aandap.com?subject=New%20order">desk@aandap.com</a>.</p><a class="st" id="new-order-link" target="_blank" rel="noopener noreferrer">New order</a></div>
 
-  <p class="foot"><span>The value is yours alone; we enter it exactly as you give it.</span><span class="dot" aria-hidden="true">·</span><span>A&amp;AP</span></p>
+  <p class="foot"><span>The value is yours alone; we enter it exactly as you give it.</span><span class="dot" aria-hidden="true">·</span><span>Appraisal Partners</span></p>
 </div>
 <div class="pop" id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-title" hidden>
   <div class="pop-box">
