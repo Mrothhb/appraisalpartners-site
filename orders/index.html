@@ -901,7 +901,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       try { var e = JSON.parse(answers[k]); if (e && e.text) all.push({ at: e.at, who: "customer", text: e.text, key: k, order: "" }); } catch (x) {}
     });
     ((r.form && r.form.log) || []).forEach(function (e) {
-      if (e && e.what === "reply" && e.text) all.push({ at: e.at, who: "desk", text: e.text, order: "", re: e.re || "", id: e.id, by: e.by, placeholder: e.placeholder, handoff: !!e.handoff });
+      if (e && e.what === "reply" && e.text) all.push({ at: e.at, who: e.who || "desk", text: e.text, order: "", re: e.re || "", id: e.id, by: e.by, ack: acknowledgement(e), placeholder: e.placeholder, handoff: !!e.handoff });
     });
     return all;
   }
@@ -911,21 +911,22 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     outbox().forEach(function (i) { if (!keys[i.key]) all.push({ at: i.at, who: "customer", text: i.text, key: i.key, order: i.order || "", pending: !i.sent }); });
     return all.sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
   }
-  function target(order) {
-    if (!order) return { t: T, r: "" };
-    var o = byCode(order), m = o && FORM.exec(o.form || "");
-    return m ? { t: m[1], r: m[2] || "" } : null;
-  }
+  const sending = new Map();
   function deliver(item) {
+    if (sending.has(item.key)) return sending.get(item.key);
     var doc = JSON.stringify({ t: item.t, r: item.r, actor: DESK ? "desk" : "", status: "DRAFT", answers: (function () { var a = {}; a[item.key] = item.value; return a; })(),
                                changes: [], send: false, feedback: true, request_id: item.rid });
     function landed(r) { return !!r && ((r.saved || {}).answers || {})[item.key] === item.value; }
-    var look = item.failed ? read(item.t).then(function (r) { return landed(r) ? r : null; }, function () { return null; }) : Promise.resolve(null);
-    return look.then(function (seen) { return seen || post(doc).catch(function () {}).then(function () { return read(item.t); }); }).then(function (r) {
+    var look = item.order || item.failed ? read(item.t) : Promise.resolve(null);
+    var delivery = look.then(function (seen) {
+      return landed(seen) ? seen : post(doc).catch(function () {}).then(function () { return read(item.t); });
+    }).then(function (r) {
       if (!landed(r)) throw {};
       var all = outbox(); all.forEach(function (i) { if (i.key === item.key) { i.sent = new Date(Date.now()).toISOString(); delete i.failed; } }); keep(all);
       return r;
-    });
+    }).finally(function () { sending.delete(item.key); });
+    sending.set(item.key, delivery);
+    return delivery;
   }
   function failed(item) { var all = outbox(); all.forEach(function (i) { if (i.key === item.key) i.failed = (i.failed || 0) + 1; }); keep(all); }
   function flush() {
@@ -946,20 +947,20 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     return outbox().some(function (i) { return i.key === id && i.sent; }) || entries(last || {}).concat((B && B.messages) || []).some(function (m) { return m.key === id; });
   }
   function send(msg) {
-    var text = String((msg && msg.text) || "").trim(), order = (msg && msg.order) || "";
+    var text = String((msg && msg.text) || "").trim();
     if (!B) return Promise.resolve({ ok: false, error: "Messages are not on for this page." });   // a general message goes with chat off too
     if (!text) return Promise.resolve({ ok: false, error: "Type your message first." });
+    var id = msg.id ? String(msg.id) : "", queued = outbox();
+    var legacy = msg.order && queued.find(i => i.order === msg.order && i.text === text && (!i.sent || i.key === id));
+    if (msg.order && !legacy) text = msg.order + ": " + text;
     if (text.length > 3000) return Promise.resolve({ ok: false, error: "Please shorten this message." });
-    var to = target(order);
-    if (!to) return Promise.resolve({ ok: false, error: "That order can't take messages here. Send it as a general message." });
-    var id = msg && msg.id ? String(msg.id) : "", was = id ? known(id, text) : null;
-    if (was && (was.sent || !was.rid)) return Promise.resolve({ ok: true, id: id });
-    var item = was || outbox().filter(function (i) { return (i.order || "") === order && i.text === text; })[0];
-    if (item && item.sent) return Promise.resolve({ ok: true, id: item.key });
+    var was = legacy || (id ? known(id, text) : null);
+    if (was && (was.sent || !was.rid)) return Promise.resolve({ ok: true, id: was.key });
+    var item = was || queued.find(i => !i.sent && !i.order && i.text === text);
     if (item) { sentAt = Date.now(); soon(); return settled(item); }
-    var at = new Date(Date.now()).toISOString(), o = byCode(order);
+    var at = new Date(Date.now()).toISOString();
     item = { key: "q_fb_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12), at: at, text: text,
-                 from: B.person || "", order: order, street: o ? o.street : "General", t: to.t, r: to.r,
+                 from: B.person || "", order: "", street: "General", t: T, r: "",
                  rid: "rq_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10) };
     item.value = JSON.stringify({ at: at, text: text, from: item.from });
     var all = outbox(); all.push(item); keep(all);
@@ -969,19 +970,27 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   function settled(item) {
     return deliver(item).then(function (r) { if (r && item.t === T) last = r; syncReplies(); paintPage(); agentSync(); return { ok: true, id: item.key }; }, function (e) {
       failed(item); paintPage(); agentSync();
-      return { ok: false, id: item.key, error: e && e.code === "unknown" ? "This order's page has closed. Send it as a general message." : "Not sent yet. " + kept() };
+      return { ok: false, id: item.key, error: e && e.code === "unknown" ? "This page has closed. Open your latest Orders link." : "Not sent yet. " + kept() };
     });
   }
 
   var seenKey = "", seenReplies = new Map(), legacySeenAt = 0, replies = [], unread = false, unreadCount = 0;
   var SEEN_KEEP = 2000;   // read-reply keys kept per board beyond those still on the page
   var msgUi = null;   // Send us a message: one plain box on the General-message path above (send with no order)
+  function fromCustomer(m) {
+    return [m.who, m.by].some(tag => String(tag || "").trim().toLowerCase() === "customer");
+  }
+  function acknowledgement(m) {
+    return m.ack || m.acknowledgement || m.acknowledgment ||
+      [m.what, m.kind, m.type, m.who, m.by].some(tag => /^(ack|acknowledgement|acknowledgment)$/i.test(tag || ""));
+  }
   function isReply(m) {
-    if ((m.by || m.who) !== "desk" || m.placeholder || /^hold-/.test(m.id || "")) return false;
-    // Older board mirrors dropped the placeholder flag. Match only a whole known holding message.
-    var words = String(m.text || "").replace("This is the Desk AI agent.", "").trim();
-    return words !== "Good question. The desk is getting you a full answer. It shows here, usually within 10 minutes."
-      && !(words.startsWith("We got your message. The desk will answer here,") && words.endsWith("get an email when it does."));
+    if (fromCustomer(m) || m.placeholder || /^hold-/.test(m.id || "") || acknowledgement(m)) return false;
+    const body = String(m.text || "").replace(/\s+/g, " ").trim().replace(/^This is the Desk AI agent\. */, "");
+    return body !== "Got it, thanks." &&
+      body !== "Good question. The desk is getting you a full answer. It shows here, usually within 10 minutes." &&
+      body !== "Good question. The desk is getting you a full answer. It shows here by 7 AM Central." &&
+      !/^We got your message\. The desk will answer here, [^.!?]*\bget an email when it does\.$/.test(body);
   }
   function hashKey(s) {   // short, stable key so 2000 read replies fit in storage
     var a = 0x811c9dc5, b = 0x9747b28c;
@@ -1081,7 +1090,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     var changed = false;
     conversation().forEach(function (m) {
       var key = messageKey(m), row = msgUi.rows.get(key), at = Date.parse(m.at) || 0;
-      var label = ((m.who || m.by) === "desk" ? "Desk" : "You") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
+      var label = (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
       if (!row) {
         row = h("p", h("b", label), "\n" + m.text);
         row.dataset.at = at;
@@ -1120,9 +1129,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
         if (msgUi.busy) return;
         if (!words) { text.focus(); return; }
         msgUi.busy = go.disabled = true; state.className = "status"; state.textContent = "Sending…";
-        var linked = order && target(order);
-        var message = { order: linked ? order : "", text: order && !linked ? order + ": " + words : words, id: msgUi.id };
-        send(message).then(function (r) {
+        send({ order: order, text: words, id: msgUi.id }).then(function (r) {
           msgUi.busy = go.disabled = false;
           if (msgUi.order !== order) return;
           if (r.ok) return msgDone(words, order);
@@ -1160,7 +1167,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
         route: route(), order: null,
         needs: [],   // the attention section is gone from every page; the chat's "orders need you · View" pointed at it
         orders: rows().map(function (o) { return { ap: o.order, street: o.street || o.order, status: o.stage || "" }; }),
-        thread: conversation().map(function (m) { return { at: m.at, who: m.who === "desk" ? "desk" : "you", order: m.order || null, text: m.text, id: m.key || "", re: m.re || "", pending: !!m.pending, handoff: !!m.handoff }; }),
+        thread: conversation().map(function (m) { return { at: m.at, who: fromCustomer(m) ? "you" : "desk", order: m.order || null, text: m.text, id: m.key || "", re: m.re || "", pending: !!m.pending, handoff: !!m.handoff }; }),
         plan: B.usage || B.usage_bar ? {} : null,
         profile: typeof B.profile === "string" && !!B.profile.trim() && B.profile.length <= 2000,
         starters: [{ label: "What's waiting on me?" }, { label: "Price a new order" }].concat(newest() ? [{ label: "Where is " + newest() + "?" }] : [])

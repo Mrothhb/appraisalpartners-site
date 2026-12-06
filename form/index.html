@@ -5316,12 +5316,22 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
 
   var feedbackBusy = false;
+  function newOrderLink() {
+    var next = (D.house_prompts || {}).new_order_link;
+    return typeof next === "string" && /^https:\/\/appraisalpartners\.net\/orders\/\?t=[A-Za-z0-9_-]{16,80}#new$/.test(next) ? next : "";
+  }
+  function feedbackSent() {
+    var note = $("feedback-note"), next = newOrderLink();
+    if (!next) { note.textContent = "Sent ✓ We'll reply by email."; return; }
+    note.textContent = "Sent ✓ Replies show in your ";
+    note.append(el("a", { href: next.replace(/#new$/, "#orders"), text: "Orders page messages" }), ".");
+  }
   function paintFeedback() {
     if (!state) return;
     $("feedback").hidden = !online || readOnly;
     $("files-footer").hidden = $("feedback").hidden;
-    var next = (D.house_prompts || {}).new_order_link, nextOk = typeof next === "string" && /^https:\/\/appraisalpartners\.net\/orders\/\?t=[A-Za-z0-9_-]{16,80}#new$/.test(next);
-    $("new-order").hidden = !nextOk; if (nextOk) $("new-order-link").href = next; else $("new-order-link").removeAttribute("href");
+    var next = newOrderLink();
+    $("new-order").hidden = !next; if (next) $("new-order-link").href = next; else $("new-order-link").removeAttribute("href");
     $("feedback-send").disabled = $("feedback-text").disabled = feedbackBusy || readOnly || !online;
     $("feedback-send").textContent = feedbackBusy ? "Sending…" : "Send";
     $("feedback-list").textContent = "";
@@ -5568,7 +5578,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     function once(){ return post(item.doc).catch(function(){}).then(read).then(function(r){ return verifyAction(item, r); }); }
     // Share the save chain so an in-flight autosave cannot erase the new entry.
     var sent = writing.catch(function(){}).then(function(){ return settle(item, once); });
-    writing = sent.then(function(saved){ state.answers[entry.key] = ((saved || {}).answers || {})[entry.key] || value; own[entry.key] = true; if (!quiet) $("feedback-note").textContent = "Sent ✓ We’ll reply by email."; paintFeedback(); }, function(e){ if (e && e.code === "unknown") closed(); });
+    writing = sent.then(function(saved){ state.answers[entry.key] = ((saved || {}).answers || {})[entry.key] || value; own[entry.key] = true; if (!quiet) feedbackSent(); paintFeedback(); }, function(e){ if (e && e.code === "unknown") closed(); });
     return { key: entry.key, sent: sent };
   }
 
