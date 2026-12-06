@@ -6153,6 +6153,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (saved) apply(saved);
     if (ssDrawn !== ssLane()) refresh(F);   // a saved choice moved the order into or out of self-service: draw it again
     $("gate").hidden = true; $("main").hidden = false;
+    paintReviewActions();   // its buttons follow the status bar's, which only measure once the page shows
     regrow(); if (document.fonts) document.fonts.ready.then(regrow);   // again once Open Sans is in
     if (INSTANT_START && !ticket && startPage() && realProduction() && saved && saved.status === "READY" && saved.go && saved.go.by !== "desk") {
       var doc = body(true); doc.request_id = newId();
