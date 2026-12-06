@@ -1634,7 +1634,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function checkedAt() { return fileChecks()[0] || ""; }
   function filesChecked() { return customerReady() && !!checkedAt(); }
   function newGaps() { var c = D.comp_check || {}; if (state.go && D.start_reconfirm && D.start_reconfirm !== state.go.comp_check_id) return true; return !!state.go && (c.gaps || []).some(function (g) { return Array.isArray(state.go.comp_gaps) ? state.go.comp_gaps.indexOf(g) < 0 : c.id !== (state.go.comp_check_id || (compSaid() || {}).id); }); }
-  function realProduction() { return stage === "open" && !!state.go && state.go.by !== "desk" && !newGaps() && sameQuote(state.go, currentQuote()); }
+  function realProduction() { return stage === "open" && !!state && !!state.go && state.go.by !== "desk" && !newGaps() && sameQuote(state.go, currentQuote()); }
   function isStartForm(form, view) {
     var questions = view.questions || [], lane = (view.house_prompts || {}).lane;
     if ((form.stage || "open") !== "open" || form.questions_only || lane === "review" || lane === "regression") return false;
