@@ -413,28 +413,22 @@
     <p class="speed"><strong>You keep inspecting. We complete the report</strong> and return the editable file for your final review and signature. Ask anything about 3.6 along the way.</p>
 
     <section>
-      <h2>Choose how much you want us to handle.</h2>
+      <h2>Two ways to work with us.</h2>
       <div class="scopes">
         <article>
-          <h3>$85 &middot; Hands-on: we do it all</h3>
+          <h3>$85 &middot; Build from scratch: we do it all</h3>
           <p class="price">You send the order, inspection work &amp; comps</p>
           <p>You get a final draft Matt and Tim would put their signatures on.</p>
         </article>
         <article>
-          <h3>$55 &middot; Self-service: you send the comps</h3>
-          <p class="price">Your data, comp set &amp; market direction</p>
-          <p>Your packet, your comps, your direction.</p>
+          <h3>$55 &middot; Convert 2.6 to 3.6: your finished report</h3>
+          <p class="price">You send your finished report file</p>
+          <p>We carry it into UAD 3.6 for you to review and sign. <a href="convert.html">How conversion works &rarr;</a></p>
         </article>
       </div>
-      <p class="turn"><strong>Hands-on reports come back within 1 to 2 working days, and self-service reports within 24 hours.</strong></p>
+      <p class="turn"><strong>Reports come back within 1 to 2 working days.</strong></p>
       <p class="fineprint"><strong>These are desk fees paid by the appraiser</strong>, separate from the appraisal fee you bill your own client.</p>
 
-      <div class="convert-band">
-        <p class="band-badge">$55</p>
-        <h3 class="band-h">Convert your report to UAD 3.6.</h3>
-        <p class="band-sub">Upload your file and get back a deliverable UAD 3.6 to review and sign.</p>
-        <p class="band-links"><a class="btn" href="convert.html">How conversion works &rarr;</a><a href="convert-request.html">Request a conversion</a></p>
-      </div>
     </section>
 
     <section>
@@ -642,7 +636,7 @@
       put("lt-actor", flow.actor);
       put("lt-updated", formatCentralTime(payload.updated_at));
       put("lt-return-label", "Turnaround");
-      put("lt-return", "Hands-on reports come back within 1 to 2 working days, and self-service reports within 24 hours.");
+      put("lt-return", "Reports come back within 1 to 2 working days.");
       byId("lt-fill").style.width = Math.round(((i + 1) / STAGES.length) * 100) + "%";
 
       const list = byId("lt-rail");
