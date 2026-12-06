@@ -254,6 +254,7 @@ html.aap-agent-unread .talk::after { content: ""; position: absolute; top: 4px; 
 }
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
 body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.solo .meter-row, body.solo .aap-agent-root, body.solo .aap-agent-launch { display: none !important; }
+.brand b .dot { display: inline; color: #6fe0d4; }
 </style>
 </head>
 <body>
@@ -264,20 +265,19 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
 <header class="appbar">
   <div class="wrap">
     <!-- Brand -->
-    <a class="brand" href="#home" aria-label="desk, Appraisal Partners. Home"><img src="../assets/aap-mark-light.svg" alt="" width="57" height="33"><span><b>desk</b><i>Appraisal Partners</i></span></a>
+    <a class="brand" href="#home" aria-label="desk, Appraisal Partners. Home"><img src="../assets/aap-mark-light.svg" alt="" width="57" height="33"><span><b>desk<span class="dot">.</span></b><i>Appraisal Partners</i></span></a>
     <!-- End brand -->
     <nav class="nav" id="nav" aria-label="Orders pages"></nav>
     <div class="right"><a class="meter" id="meter" href="#billing" hidden></a><span class="who" id="who"></span></div>
   </div>
 </header>
 <nav class="tabs" aria-label="Orders pages, phone"><div class="wrap" id="tabs"></div></nav>
-<p class="trial-line" id="trial-line"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm0-12a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zM9 18a6 6 0 0 1 6-6a6 6 0 0 1-6-6a6 6 0 0 1-6 6a6 6 0 0 1 6 6z"/></svg>We're always improving this portal and your agents. <a class="trial-more" href="agents/">Learn more</a></p>
+<p class="trial-line" id="trial-line"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm0-12a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zM9 18a6 6 0 0 1 6-6a6 6 0 0 1-6-6a6 6 0 0 1-6 6a6 6 0 0 1 6 6z"/></svg>We're always improving this portal.</p>
 <div class="meter-row" id="meter-row"></div>
 <p class="gate" id="gate" aria-live="polite">Loading…</p>
 <main class="col" id="main" hidden></main>
 <footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
 
-<script src="agent.js?v=20261205names" defer></script>
 <script>
 (function () {
   "use strict";
@@ -693,7 +693,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       rev.addEventListener("click", function () { open[o.order] = !open[o.order]; paintPage(); });
       acts.appendChild(rev);
     }
-    var ra = messaging() ? rowAgent(o) : null;
+    var ra = null;
     if (ra) acts.appendChild(ra);
     if (acts.childElementCount) page.appendChild(acts);
     if (done) more.appendChild(h("p.meta", h("b", "Version " + latest.n + " · Latest · " + day(latest.at))));
