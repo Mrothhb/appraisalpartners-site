@@ -113,7 +113,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .row:hover, .row:focus-within { background: var(--tint); border-color: var(--tint-line); cursor: pointer; }
 .row .street { grid-column: 1; grid-row: 1; font: 700 17px/1.3 var(--display); letter-spacing: -.01em; color: var(--bar); overflow-wrap: anywhere; }
 .row .street { text-decoration: none; }
-.row .street::after { content: ""; position: absolute; inset: 0; }
+.row a.street::after { content: ""; position: absolute; inset: 0; }
 .row .meta { grid-column: 1; grid-row: 2; font: 400 14px/1.4 var(--font); color: var(--ink-2); overflow-wrap: anywhere; }
 .row .state { grid-column: 2; grid-row: 1; text-align: right; font: 600 15px/1.4 var(--font); color: var(--ink-2); white-space: nowrap; padding-top: 2px; }
 .row[data-tone="ready"] .state { color: var(--bar); font-weight: 700; }
@@ -354,35 +354,39 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   var ORDER_AGENT = false;
   function messaging() { return Array.isArray(B.messages); }
   function out(a) { if (!a.getAttribute("href").startsWith("#")) { a.target = "_blank"; a.rel = "noopener noreferrer"; } return a; }
-  var LABEL = { review: "Review", answer: "Answer", start: "Start", pay: "Pay" };
-  function needAction(n, o, face) {
-    if (!n) return null;
-    var spec = face ? ".mini" : ".btn";
-    if (n.kind === "files") {
-      if (!canUpload(o)) return msgButton("button" + spec, o.order);
-      var button = h("button" + spec, { type: "button" }, "Add files");
-      button.addEventListener("click", function () {
-        if (face) {
-          history.pushState(null, "", "#orders/" + o.order);
-          showRoute();
-        }
-        var input = document.querySelector(".op .up input[type=file]");
-        if (input) input.click();
-      });
-      return button;
-    }
-    return LABEL[n.kind] && formOf(o) ? h("a" + spec, { href: formOf(o) }, LABEL[n.kind]) : null;
+  const orderStatuses = new Map();
+  function addStatus(keys, label, action, tone) {
+    const status = { label, action, tone };
+    keys.forEach(key => orderStatuses.set(key, status));
   }
-  function needText(n, o) {
-    var text = String(n.text || ""), listed = !!(o && Array.isArray(o.still));
-    var still = (listed ? o.still : text.replace(/^Add what's missing:?\s*/, "").replace(/\s*\(\+\d+ more\)\s*$/, "").split(/;\s*/))
-      .filter(function (l) { return !/:\s*$/.test(l); }).map(function (l) { return String(l).replace(/[.\s]+$/, ""); }).filter(Boolean);
-    var more = listed ? still.length > 3 : /\(\+\d+ more\)\s*$/.test(text);
-    if (n.kind === "review") return formOf(o) ? "Open your form to review your report." : "";
-    if (n.kind === "files" && still.length) return "Still needed: " + still.slice(0, 3).join("; ") + (more ? "; and more." : ".");
-    if (n.kind === "start") return "Tap Start when your file is final.";
-    if (n.kind === "pay") return formOf(o) ? "Open your form to pay." : "";
-    return n.text;
+  addStatus(["Preparing your form"], "Preparing your form", "", "neutral");
+  addStatus(["Ready to start", "Files missing", "Questions", "start", "files", "answer"], "Ready to start", "Start", "ready");
+  addStatus(["Starting", "Building", "Checking", "Checking files", "Changes"], "In progress", "Add files", "neutral");
+  addStatus(["Needs more"], "We're missing items we need from you!", "Send", "you");
+  addStatus(["Your review", "review"], "Ready for your review", "Approve", "you");
+  addStatus(["Delivering", "Approved"], "Approved", "Pay", "neutral");
+  addStatus(["Delivered"], "", "Download", "neutral");
+  addStatus(["updating"], "Updating", "Pay", "neutral");
+
+  function orderStatus(o, done) {
+    if (done) return orderStatuses.get("Delivered");
+    const need = needsOf(o.order).find(n => ["start", "files", "answer", "review"].includes(n.kind));
+    const key = o.stage || (need && need.kind);
+    return orderStatuses.get(key === "Delivered" ? "updating" : key) || orderStatuses.get("updating");
+  }
+
+  function balanceDue(o) {
+    return o.payment_due || needsOf(o.order).some(n => n.kind === "pay");
+  }
+
+  function statusActions(o, state, face) {
+    let action = state.action;
+    if (action === "Download") {
+      if (!balanceDue(o)) return downloads(o, face);
+      action = "Pay";
+    } else if (action === "Pay" && !balanceDue(o)) return [];
+    if (action === "Add files") return canUpload(o) ? [uploader(o, face)] : [];
+    return action && formOf(o) ? [h(face ? "a.mini" : "a.btn", { href: formOf(o) }, action)] : [];
   }
 
   function meter() {
@@ -433,12 +437,17 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   var ups = {}, upQueue = [], upBusy = false, upN = 0;
   function canUpload(o) { return !!(o && o.files && o.files.how === "drive" && ID.test(o.files.id || "")); }
   function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(n >= 104857600 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
-  function uploader(o) {
+  function uploader(o, compact) {
     if (!canUpload(o)) return h("div.up", { "data-up": o.order }, msgButton("button.btn.ghost", o.order));
     var input = h("input", { type: "file", multiple: "multiple", accept: UP_ACCEPT, tabindex: "-1", "aria-hidden": "true" });
-    var choose = h("button.btn.ghost", { type: "button" }, "Choose files"), drop = h("div.drop", h("p", "Drop files here, or"), choose, input);
+    var choose = h(compact ? "button.mini" : "button.btn.ghost", { type: "button" }, compact ? "Add files" : "Choose files");
     choose.addEventListener("click", function () { input.click(); });
     input.addEventListener("change", function () { addFiles(o.order, input.files); input.value = ""; });
+    if (compact) {
+      input.hidden = true;
+      return h("div.up", { "data-up": o.order }, choose, input, upList(o.order));
+    }
+    var drop = h("div.drop", h("p", "Drop files here, or"), choose, input);
     drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
     drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
     drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer && e.dataTransfer.files.length) addFiles(o.order, e.dataTransfer.files); });
@@ -555,8 +564,6 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     return h("label.find", svgUse("icon-search"), input);
   }
   function match(o, page) { var q = (find[page] || "").trim().toLowerCase(); return !q || [o.street, o.address, o.order, o.city].join(" ").toLowerCase().indexOf(q) >= 0; }
-  var PROMISE = /\b(due|ready (by|on|date)|eta|rush|next[ -]?day|same[ -]?day|expedit\w*)\b|\b(mon|tue|wed|thu|fri|sat|sun)(day)?\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\d{1,2}\/\d{1,2}|\d{4}-\d{2}-\d{2}|\b(today|tomorrow|tonight)\b/i;
-  function undated(s) { s = String(s || ""); return PROMISE.test(s) ? "" : s; }
   function serviceId(value) {
     var s = String(value || "").trim().toLowerCase().replace(/ · /g, ", ");
     if (/^(self[ -]service([ ,].*)?|a&ap auto-pilot.*|total auto-pilot.*)$/.test(s))
@@ -575,8 +582,9 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     var specified = /you set comp order and weights$/i.test(o.laneName || o.lane_name || o.lane || "");
     return "Reviewed · Build from scratch" + (id === "partial-we-set" ? " · We set comp order and weights" : both || specified ? " · You set comp order and weights" : "");
   }
-  function cardTitle(o) {
-    var a = h("a.street", { href: "#orders/" + o.order, "aria-label": "Open order " + o.order + (o.street ? ", " + o.street : "") }, o.street || o.order);
+  function cardTitle(o, done) {
+    var link = (!done && formOf(o)) || "#orders/" + o.order;
+    var a = h("a.street", { href: link, "aria-label": "Open order " + o.order + (o.street ? ", " + o.street : "") }, o.street || o.order);
     a.addEventListener("keydown", function (e) {
       if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) a.click(); }
     });
@@ -590,24 +598,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     var year = new Date(Date.now()).toLocaleDateString("en-US", { timeZone: "America/Chicago", year: "numeric" });
     return [(v.kind === "updated" && Number(v.n) > 1 ? "Updated" : "Delivered"), date.replace(", " + year, "")].filter(Boolean).join(" ");
   }
-  function orderNeeds(o) {
-    var ns = needsOf(o.order);
-    if (o.payment_due && !ns.some(function (n) { return n.kind === "pay"; }))
-      ns.push({ kind: "pay", text: "Payment due " + o.payment_due });
-    return ns;
-  }
-  function stateOf(o, n, done) {
-    if (n && n.kind === "pay") {
-      var amount = o.payment_due || (String(n.text || "").match(/\$[\d,.]+/) || [""])[0];
-      return { label: ["Payment due", amount].filter(Boolean).join(" "), tone: "you" };
-    }
-    var need = n && { start: "Ready to start", review: "Ready for your review", answer: "Questions for you", files: "Files needed" }[n.kind];
-    if (need) return { label: need, tone: n.kind === "start" ? "ready" : "you" };
-    var stage = { Changes: "Making your changes", Questions: "Questions for you", "Your review": "Ready for your review", "Files missing": "Files needed" }[o.stage];
-    return { label: done ? deliveryLabel(o) : stage || "In progress", tone: !done && stage && o.stage !== "Changes" ? "you" : "neutral" };
-  }
   function downloads(o, face) {
-    if (o.payment_due || orderNeeds(o).some(function (n) { return n.kind === "pay"; })) return [];
     var tf = o.total_file || versions(o)[0].total_file, links = [];
     if (tf && ID.test(tf.id || "")) links.push(download("Download TOTAL file", tf.id));
     if (ID.test(o.pdf || "")) links.push(download("Download report PDF", o.pdf, true));
@@ -615,11 +606,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     return links;
   }
   function orderRow(o, done) {
-    var n = orderNeeds(o)[0], state = stateOf(o, n, done), actions = h("div.act");
-    if (n) { var primary = needAction(n, o, true); if (primary) actions.appendChild(primary); }
-    else if (done) actions.append.apply(actions, downloads(o, true));
-    var meta = [o.city, o.order, done && n && n.kind === "pay" ? deliveryLabel(o) : ""].filter(Boolean).join(" · ");
-    return h("article.row", { "data-tone": state.tone }, cardTitle(o), h("p.meta", meta), h("p.state", h("b", state.label)), actions.children.length ? actions : null);
+    var state = orderStatus(o, done), actions = h("div.act");
+    actions.append(...statusActions(o, state, true));
+    return h("article.row", { "data-tone": state.tone }, cardTitle(o, done), h("p.meta", [o.city, o.order].filter(Boolean).join(" · ")),
+      h("p.state", h("b", done ? deliveryLabel(o) : state.label)), actions.children.length ? actions : null);
   }
   function home() {
     var go = h("div.home-go", h("a.btn.go", { href: "#new" }, "Start New Order"), msgButton("button.btn.ghost"));
@@ -641,8 +631,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     var o = byCode(location.hash.split("/")[1]);
     if (o) return orderPage(o, delivered().some(function (d) { return d.order === o.order; }));
     return h("div", h("section.top", h("h1", "Orders")),
-      h("section.sec", { style: "padding-top:0" }, findBox("orders"), h("div.rows", { id: "list" }),
-        h("p.foot-note", "Tap an order for its files, versions and changes.")));
+      h("section.sec", { style: "padding-top:0" }, findBox("orders"), h("div.rows", { id: "list" })));
   }
   function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.google.com/uc?export=download&id=" + id }, label)); }
   function statusLine(key) { var s = status[key]; return s ? h(s.bad ? "p.status.bad" : "p.status", s.text) : null; }
@@ -684,30 +673,23 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       o.files ? h("div", h("p", { style: "font-weight:600;margin-bottom:8px" }, "Add the lender's letter"), uploader(o)) : null, h("div.acts", go, cancel));
   }
   function orderPage(o, done) {
-    var ns = orderNeeds(o), state = stateOf(o, ns[0], done), link = formOf(o);
-    var held = o.stage === "Ready to start" && !ns.some(function (n) { return n.kind === "start"; });
-    var sentence = ns.length ? needText(ns[0], o) : held ? "" : undated(o.next);
-    if (done && !ns.length && state.label.indexOf("Updated") === 0) sentence = "Your updated report is in your TOTAL folder.";
+    var state = orderStatus(o, done), link = formOf(o);
     var page = h("section.op", h("a.back", { href: "#orders" }, "‹ Orders"), h("h1", o.street || o.order),
-      h("p.meta", [o.city, o.order, laneName(o)].filter(Boolean).join(" · ")), h("p.status", h("b", state.label), sentence ? " " + sentence : ""));
+      h("p.meta", [o.city, o.order, laneName(o)].filter(Boolean).join(" · ")), h("p.status", h("b", done ? deliveryLabel(o) : state.label)));
+    if (state.label === "Preparing your form") return page;
     var acts = h("div.acts"), more = h("div.more"), history = versions(o), latest = history[0], earlier = history.slice(1);
-    var pay = ns.some(function (n) { return n.kind === "pay"; });
-    ns.forEach(function (n) { var a = needAction(n, o, false); if (a) acts.appendChild(a); });
-    if (link) acts.appendChild(h("a.btn.ghost", { href: link }, "Open your form"));
-    if (done) acts.append.apply(acts, downloads(o, false));
+    var pay = balanceDue(o);
+    acts.append(...statusActions(o, state, false));
     if (done && messaging() && link && !pay) {
       var rev = h("button.btn.ghost", { type: "button", "aria-expanded": String(!!open[o.order]) }, "Send a revision");
       rev.addEventListener("click", function () { open[o.order] = !open[o.order]; paintPage(); });
       acts.appendChild(rev);
     }
-    var ra = null;
-    if (ra) acts.appendChild(ra);
     if (acts.childElementCount) page.appendChild(acts);
     if (done) more.appendChild(h("p.meta", h("b", "Version " + latest.n + " · Latest · " + day(latest.at))));
     if (open[o.order]) more.appendChild(revisionForm(o));
     var sent = statusLine("rev-" + o.order); if (sent) more.appendChild(sent);
     if (done && (o.total_file || latest.total_file)) more.appendChild(h("p.meta", out(h("a", { href: "../total-file.html" }, "Where does the TOTAL file go?"))));
-    if (o.payment_due) more.appendChild(h("p.balance", "Balance due: " + o.payment_due + ". Your files follow payment."));
     if (earlier.length) {
       var d = h("details.hist", h("summary", "Earlier versions (" + earlier.length + ")"));
       earlier.forEach(function (v) {
@@ -718,8 +700,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
       more.appendChild(d);
     }
     if (more.childElementCount) page.appendChild(more);
-    page.append(h("h2", "Files"), uploader(o));
-    if (canUpload(o)) page.appendChild(msgButton("button.link-btn", o.order));
+    if (canUpload(o) && state.action !== "Add files") page.append(h("h2", "Files"), uploader(o));
+    page.appendChild(msgButton("button.link-btn", o.order));
     return page;
   }
   function billing() {
