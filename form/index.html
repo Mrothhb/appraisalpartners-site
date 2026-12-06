@@ -1083,6 +1083,9 @@ header .sub { font: italic 400 11px/1.05 var(--font); color: #cfe0f0; letter-spa
 @media (max-width: 600px) { header .brand { font-size: 22px; } header .sub { font-size: 11px; } }
 header .brand .dot { color: #6fe0d4; }
 .start-page header .brand .dot { color: #2E8C8F; }
+#calls .memo p, #calls .memo li { font-size: 18px; line-height: 1.5; }
+#calls .memo .rv-item { margin: 0; padding: 12px 0; border-top: 1px solid #e6e9ee; }
+#calls .memo .rv-item b { display: block; font-size: 15px; color: #0b5cad; margin-bottom: 2px; }
 </style>
 </head>
 <body>
@@ -4226,8 +4229,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       else if (documentNote) {
         list = null;
         if (line.length <= 40 && /:$/.test(line)) { at = /^needs you:$/i.test(line) ? box : fixes; at.appendChild(el("p", { cls: "lead", text: line })); paragraph = null; }
-        else if (paragraph) paragraph.textContent += " " + line;
-        else paragraph = at.appendChild(el("p", { text: line }));
+        else if (paragraph) paragraph.appendChild(document.createTextNode(" " + line));
+        else { var lab = line.match(/^((?:\d+\.\s+)?(?:Our call|Your call|Your comps|Not in your file|A lender will ask about this first)):\s*(.*)$/i);
+          paragraph = at.appendChild(lab ? el("p", { cls: "rv-item" }, [el("b", { text: lab[1] + ":" }), " " + lab[2]]) : el("p", { text: line })); }
       }
       else {
         var kv = first && line.match(/^([^:]{1,30}:)\s+(.{1,60})$/);   // "Value: $300,000": the label in bold
