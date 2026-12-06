@@ -23,7 +23,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 html, body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
-body { background: var(--canvas) linear-gradient(var(--bar), var(--bar)) top / 100% var(--bar-h) no-repeat; }
+body { background: var(--canvas) linear-gradient(90deg, #016195, #0073ae 50%, #017dbd) top / 100% var(--bar-h) no-repeat; }
 p, h1, h2 { margin: 0; }
 a { color: var(--primary); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-1); }
@@ -31,7 +31,8 @@ a { color: var(--primary); text-underline-offset: 3px; }
 header { display: flex; align-items: center; gap: var(--s-3); height: var(--bar-h); margin: 0 0 var(--s-6); color: #fff; }
 header img { width: 52px; height: auto; flex: none; }
 header > div { display: flex; align-items: baseline; gap: var(--s-4); }
-.brand { font: 700 20px/1.2 var(--font); color: #fff; }
+.brand { font: 700 24px/1.1 var(--display); color: #fff; }
+.brand .dot { color: #6fe0d4; }
 .sub { color: rgba(255,255,255,.86); font-size: 15px; font-weight: 600; }
 h1 { font: 700 clamp(24px, 1vw + 18px, 28px)/1.2 var(--display); letter-spacing: -.015em; color: var(--bar); }
 .lead { margin: var(--s-2) 0 var(--s-6); color: var(--ink-2); }
@@ -54,7 +55,7 @@ h1 { font: 700 clamp(24px, 1vw + 18px, 28px)/1.2 var(--display); letter-spacing:
 </head>
 <body>
 <div class="wrap">
-  <header><img src="assets/aap-mark-light.svg" alt=""><div><div class="brand">A&amp;AP</div><div class="sub">Help</div></div></header>
+  <header><img src="assets/aap-mark-light.svg" alt=""><div><div class="brand">desk<span class="dot">.</span></div><div class="sub">Help</div></div></header>
   <main>
     <h1>Where your TOTAL file goes</h1>
     <p class="lead">Your report comes as one TOTAL file (it ends in .zap). Three steps put it in TOTAL.</p>

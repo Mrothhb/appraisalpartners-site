@@ -471,7 +471,7 @@
       put("lt-actor", flow.actor);
       put("lt-updated", formatCentralTime(payload.updated_at));
       put("lt-return-label", "Turnaround");
-      put("lt-return", "Hands-on reports come back within 1 to 2 working days, and autopilot reports within 24 hours.");
+      put("lt-return", "Hands-on reports come back within 1 to 2 working days, and self-service reports within 24 hours.");
       byId("lt-fill").style.width = Math.round(((i + 1) / STAGES.length) * 100) + "%";
 
       const list = byId("lt-rail");
