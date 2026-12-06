@@ -130,7 +130,7 @@
     const back = node('a', 'link aap-new-back', '← Orders');
     back.href = '#orders';
     const title = node('h1', 'title', 'New order');
-    const intro = node('p', 'intro', 'Drop your files, choose the service and tap Send files.');
+    const intro = node('p', 'intro', 'Drop your files and tap Send files.');
     const form = node('form', 'sheet');
     form.setAttribute('aria-label', 'New order');
     form.noValidate = true;
@@ -317,11 +317,7 @@
       ['Self-service', lanes.filter(self), 'We prepare your report. You review it, correct it and sign.'],
       ['Reviewed', lanes.filter(item => !self(item)).sort((a, b) => rank(a) - rank(b)), 'We prepare your report and a certified appraiser reviews it before delivery. You review and sign.']
     ];
-    for (const [title, choices, note] of families) {
-      if (choices.length) fields.append(options(title, choices, 'lane', note));
-    }
-    if (properties.length) fields.append(options('Property type', [{id: '', label: 'Single-family'}, ...properties], 'property'));
-    if (addons.length) fields.append(options('Add-ons', addons, 'addons'));
+    // The service, property type and add-ons are chosen on the order's form once the desk has checked the files.
     const pickedIds = () => property ? [...chosen, property] : [...chosen];
     function field(label, tag, type) {
       const el = node('label', 'field', label);

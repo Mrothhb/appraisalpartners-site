@@ -142,7 +142,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .op .more { display: grid; gap: var(--s-3); margin-top: var(--s-3); }
 .op .acts { margin-top: var(--s-3); }
 .op h2 { margin-top: var(--s-6); font: 700 18px/1.4 var(--font); color: var(--bar); }
-.reply-dot { display: inline-block; width: 9px; height: 9px; margin-left: 5px; vertical-align: middle; border-radius: 50%; background: #bd371d; box-shadow: 0 0 0 2px white; }
+.reply-dot { display: inline-block; width: 12px; height: 12px; margin-left: 6px; vertical-align: middle; border-radius: 50%; background: #d92d20; box-shadow: 0 0 0 2px white; }
 .balance { color: var(--warning-ink); font-weight: 600; }
 details.hist summary { cursor: pointer; font-weight: 600; min-height: 48px; display: flex; align-items: center; gap: var(--s-2); list-style: none; }
 details.hist summary::-webkit-details-marker { display: none; }
@@ -801,7 +801,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (window.AAPNewOrder) return done(true);
     if (newState === "failed") return done(false);
     if (!newScript) {
-      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261205noprice"; newScript.defer = true; newState = "loading";
+      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261206noservice"; newScript.defer = true; newState = "loading";
       newScript.addEventListener("load", function () { newState = "loaded"; });
       newScript.addEventListener("error", function () { newState = "failed"; });
       document.head.appendChild(newScript);
