@@ -347,7 +347,7 @@
     actions.append(over);
     const notice = node('section', 'notice');   // amber, right above Send files, and still there on the confirmation
     const steps = node('ol', 'steps');
-    for (const step of ['Send your files.', 'We check them and email you the price.', 'Your order shows "Ready to start" on your Orders page.', 'Tap Start, and we begin.', 'We tell you when it’s ready for your review.']) steps.append(node('li', null, step));
+    for (const step of ['Send your files.', 'We check them and price your order.', 'Your order shows "Ready to start" on your Orders page.', 'Open it, check the price, and tap Start.', 'We tell you when it’s ready for your review.']) steps.append(node('li', null, step));
     notice.append(node('h2', null, 'What to expect'), steps);
     const times = node('section', 'times');
     times.setAttribute('aria-label', 'Expected turn times');
