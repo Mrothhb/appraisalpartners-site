@@ -86,6 +86,10 @@
 .aap-new-sheet { border:1px solid #e3e3e3; border-radius:4px; padding:20px; display:grid; gap:16px; min-width:0; }
 .aap-new-drop { border:2px dashed #aaa; border-radius:4px; padding:24px; text-align:center; color:#444; display:grid; gap:12px; justify-items:center; }
 .aap-new-drop.aap-new-drag { border-color:#005ea8; background:#eaf3fb; }
+.aap-new-drop-title { font:700 22px/1.3 var(--display,"Segoe UI",system-ui,sans-serif); color:#0d2a46; }
+.aap-new-drop-help { font-size:16px; color:#444; }
+.aap-new-chips { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.aap-new-chip { display:inline-block; padding:4px 12px; border-radius:999px; background:#eef3f9; color:#1f3b57; font-size:15px; line-height:1.4; }
 .aap-new-button { font-family:inherit; font-size:18px; font-weight:600; line-height:1.5; min-height:48px; min-width:48px; border:1px solid #005ea8; border-radius:4px; padding:9px 20px; background:#005ea8; color:#fff; white-space:normal; cursor:pointer; }
 .aap-new-button:hover { background:#004f8f; }
 .aap-new-button:disabled { opacity:.65; cursor:default; }
@@ -136,8 +140,9 @@
     form.noValidate = true;
     const fields = node('fieldset', 'fieldset');
     const drop = node('div', 'drop');
-    drop.append(node('p', null, 'Drop the engagement letter and your TOTAL file here, or choose files'),
-      node('p', null, 'Engagement letter, TOTAL file, comps/MLS, market export, contract, photos'));
+    const chips = node('p', 'chips');
+    for (const name of ['Engagement letter', 'TOTAL file', 'Comps or MLS', 'Market export', 'Contract', 'Photos']) chips.append(node('span', 'chip', name));
+    drop.append(node('p', 'drop-title', 'Drop your files here'), node('p', 'drop-help', 'Include what you have:'), chips);
     const picker = node('input', 'picker');
     picker.type = 'file'; picker.multiple = true;
     picker.setAttribute('aria-label', 'Order files');
