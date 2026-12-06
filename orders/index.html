@@ -787,7 +787,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   function newOrderOk() { return Array.isArray(B.lanes) && B.lanes.length > 0 && !!B.new_order_files && B.new_order_files.how === "drive" && ID.test(B.new_order_files.id || ""); }
   function emailOrder() { return h("p", "For help submitting your order and files, ", msgButton("button.link-btn")); }
   function startNotice() {   // the same amber box as the upload form's, for an office that orders by email
-    return h("section.notice.start", h("h2", "Nothing starts until Start"), h("p", "Within about an hour we'll email you the price, and this order will show \"Ready to start\" on your Orders page. Open either one to check the price, gaps and missing files, then tap Start. Nothing begins until you do."));
+    return h("section.notice.start", h("h2", "What to expect"), h("ol", h("li", "Send your files."), h("li", "We check them and email you the price."), h("li", "Your order shows \"Ready to start\" on your Orders page."), h("li", "Tap Start, and we begin."), h("li", "We tell you when it\u2019s ready for your review.")));
   }
   function newOrderPage() {
     if (!newOrderOk()) return h("div", h("section.top", h("h1", "New order"), emailOrder(), startNotice()));
@@ -805,7 +805,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (window.AAPNewOrder) return done(true);
     if (newState === "failed") return done(false);
     if (!newScript) {
-      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261206drop"; newScript.defer = true; newState = "loading";
+      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261206steps"; newScript.defer = true; newState = "loading";
       newScript.addEventListener("load", function () { newState = "loaded"; });
       newScript.addEventListener("error", function () { newState = "failed"; });
       document.head.appendChild(newScript);

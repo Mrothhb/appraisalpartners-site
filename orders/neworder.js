@@ -124,6 +124,7 @@
 .aap-new-times b { color:#1c1c1c; }
 .aap-new-notice { padding:16px 20px; border:1px solid #f1dcb0; border-left:6px solid #e5a53a; border-radius:4px; background:#fdf3e1; color:#7a4300; display:grid; gap:4px; }
 .aap-new-notice h2 { margin:0; font-size:18px; font-weight:700; line-height:1.4; color:#7a4300; }
+.aap-new-steps { margin:0; padding-left:22px; display:grid; gap:4px; }
 @media(max-width:600px) {
  .aap-new-root { padding:24px 16px 96px; }
  .aap-new-sheet { padding:16px; }
@@ -344,8 +345,9 @@
     over.addEventListener('click', () => { if (!busy && !done) ctx.startOver(); });
     actions.append(over);
     const notice = node('section', 'notice');   // amber, right above Send files, and still there on the confirmation
-    notice.append(node('h2', null, 'Nothing starts until Start'),
-      node('p', null, 'Within about an hour we\'ll email you the price, and this order will show "Ready to start" on your Orders page. Open either one to check the price, gaps and missing files, then tap Start. Nothing begins until you do.'));
+    const steps = node('ol', 'steps');
+    for (const step of ['Send your files.', 'We check them and email you the price.', 'Your order shows "Ready to start" on your Orders page.', 'Tap Start, and we begin.', 'We tell you when it’s ready for your review.']) steps.append(node('li', null, step));
+    notice.append(node('h2', null, 'What to expect'), steps);
     const times = node('section', 'times');
     times.setAttribute('aria-label', 'Expected turn times');
     const timesList = node('ul');
