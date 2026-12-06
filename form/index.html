@@ -1402,6 +1402,7 @@ header .brand .dot { color: #6fe0d4; }
 }
 </script>
 
+<script src="../assets/page-version.js"></script>
 <script>
 var API = "https://script.google.com/macros/s/AKfycbxyxyutBsWhDBuoghbN-ybCXooZPwO_MB0iqsrAarETBMjLEdV5GfyFd_tgh_PiEA4z_w/exec";
 var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.html";
@@ -6928,6 +6929,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
 
 
+  if (window.watchPageVersion) watchPageVersion(function () {
+    return outbox.length || storageDamaged || timer || edits !== savedEdits || pendingTaps || tapped ||
+      pendingStart || pendingApprove || goBusy || postBusy || feedbackBusy ||
+      $("post-text").value || $("feedback-text").value || fileSending ||
+      fileRows.some(row => row.state === "waiting" || row.state === "failed");
+  });
   if (INSTANT_START) {
     var restoredStart = enableInstantStart();
     document.documentElement.classList.remove("checking-start");

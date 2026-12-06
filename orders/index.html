@@ -284,6 +284,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
 <main class="col" id="main" hidden></main>
 <footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
 
+<script src="../assets/page-version.js"></script>
 <script>
 (function () {
   "use strict";
@@ -1230,6 +1231,12 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     document.documentElement.classList.toggle("aap-agent-scrolled", !e[0].isIntersecting);
   }).observe(document.querySelector(".appbar"));
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") load().then(flush); });
+  if (window.watchPageVersion) watchPageVersion(function () {
+    return outbox().some(item => !item.sent) || newDraft() || newMine ||
+      Object.values(drafts).some(draft => draft.text) || (msgUi && (msgUi.busy || msgUi.text.value)) ||
+      upBusy || upQueue.length || Object.values(ups).some(items => items.some(item => item.state === "failed")) ||
+      Object.values(newUps).some(item => item.done < item.size);
+  });
   if (!T) {   // appraisalpartners.net/orders with no link: this device's own page, or a way to get the link
     if (Q.has("signout")) try { localStorage.removeItem(SAVED); } catch (e) {}   // /orders/?signout: this device forgets the page
     var saved = store(SAVED);
