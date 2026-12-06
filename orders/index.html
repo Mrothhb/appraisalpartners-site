@@ -142,7 +142,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .op .more { display: grid; gap: var(--s-3); margin-top: var(--s-3); }
 .op .acts { margin-top: var(--s-3); }
 .op h2 { margin-top: var(--s-6); font: 700 18px/1.4 var(--font); color: var(--bar); }
-.reply-dot { display: inline-block; width: 12px; height: 12px; margin-left: 6px; vertical-align: middle; border-radius: 50%; background: #d92d20; box-shadow: 0 0 0 2px white; }
+.reply-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; vertical-align: middle; border-radius: 10px; background: #d92d20; color: #fff; font: 700 12px/1 var(--font); box-shadow: 0 0 0 2px #fff; }
+.msg-banner { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; margin: 0; padding: 10px 16px; background: #fdecec; color: #8f1f1f; font-weight: 600; border-bottom: 2px solid #d92d20; }
+.msg-banner[hidden] { display: none; }
+.msg-banner-btn { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 4px; background: #d92d20; color: #fff; font: 600 15px/1 var(--font); cursor: pointer; }
 .balance { color: var(--warning-ink); font-weight: 600; }
 details.hist summary { cursor: pointer; font-weight: 600; min-height: 48px; display: flex; align-items: center; gap: var(--s-2); list-style: none; }
 details.hist summary::-webkit-details-marker { display: none; }
@@ -273,6 +276,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
 </header>
 <nav class="tabs" aria-label="Orders pages, phone"><div class="wrap" id="tabs"></div></nav>
 <p class="trial-line" id="trial-line"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm0-12a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zM9 18a6 6 0 0 1 6-6a6 6 0 0 1-6-6a6 6 0 0 1-6 6a6 6 0 0 1 6 6z"/></svg>We're always improving this portal.</p>
+<p class="msg-banner" id="msg-banner" role="status" hidden><span id="msg-banner-text"></span> <button type="button" class="msg-banner-btn" id="msg-banner-btn">Read it</button></p>
 <div class="meter-row" id="meter-row"></div>
 <p class="gate" id="gate" aria-live="polite">Loading…</p>
 <main class="col" id="main" hidden></main>
@@ -984,7 +988,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     });
   }
 
-  var seenKey = "", seenReplies = new Map(), legacySeenAt = 0, replies = [], unread = false;
+  var seenKey = "", seenReplies = new Map(), legacySeenAt = 0, replies = [], unread = false, unreadCount = 0;
   var SEEN_KEEP = 2000;   // read-reply keys kept per board beyond those still on the page
   var msgUi = null;   // Send us a message: one plain box on the General-message path above (send with no order)
   function isReply(m) {
@@ -1050,12 +1054,20 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   }
   function markButton(button) {
     var dot = button.querySelector(".reply-dot");
-    if (unread && !dot) button.appendChild(h("span.reply-dot", { role: "img", "aria-label": "New reply" }));
-    if (!unread && dot) dot.remove();
+    if (!unread) { if (dot) dot.remove(); return; }
+    if (!dot) dot = button.appendChild(h("span.reply-dot", { role: "img" }));
+    dot.textContent = String(unreadCount);
+    dot.setAttribute("aria-label", unreadCount === 1 ? "1 new reply" : unreadCount + " new replies");
   }
   function syncDots() {
-    unread = replies.some(function (m) { return !isSeen(m); });
+    unreadCount = replies.filter(function (m) { return !isSeen(m); }).length;
+    unread = unreadCount > 0;
     document.querySelectorAll("[data-message], #nav a[href='#home'], #tabs a[href='#home']").forEach(markButton);
+    var banner = document.getElementById("msg-banner");
+    if (banner) {
+      banner.hidden = !unread;
+      document.getElementById("msg-banner-text").textContent = unreadCount === 1 ? "You have a new message from the desk." : "You have " + unreadCount + " new messages from the desk.";
+    }
   }
   function syncReplies() {
     replies = entries(last).concat(B.messages || []).filter(isReply);
@@ -1073,6 +1085,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
   window.addEventListener("storage", function (e) {
     if (seenKey && e.key === seenKey) { readSeen(); syncDots(); }
   });
+  var bannerBtn = document.getElementById("msg-banner-btn");
+  if (bannerBtn) bannerBtn.addEventListener("click", function () { openMsg(""); });
   function msgButton(spec, order) {
     var b = h(spec, { type: "button", "data-message": "" }, "Send us a message");
     markButton(b); b.addEventListener("click", function () { openMsg(order || ""); }); return b;
