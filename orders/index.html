@@ -918,12 +918,18 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return m.ack || m.acknowledgement || m.acknowledgment ||
       [m.what, m.kind, m.type, m.who, m.by].some(tag => /^(ack|acknowledgement|acknowledgment)$/i.test(tag || ""));
   }
+  function normalizeReplyText(text) {
+    return String(text || "").replace(/\s+/g, " ").trim();
+  }
+  const holdingTexts = new Set([
+    "Got it, thanks.",
+    "Good question. The desk is getting you a full answer. It shows here, usually within 10 minutes.",
+    "Good question. The desk is getting you a full answer. It shows here by 7 AM Central."
+  ].map(normalizeReplyText));
   function isReply(m) {
     if (fromCustomer(m) || m.placeholder || /^hold-/.test(m.id || "") || acknowledgement(m)) return false;
-    const body = String(m.text || "").replace(/\s+/g, " ").trim().replace(/^This is the Desk AI agent\. */, "");
-    return body !== "Got it, thanks." &&
-      body !== "Good question. The desk is getting you a full answer. It shows here, usually within 10 minutes." &&
-      body !== "Good question. The desk is getting you a full answer. It shows here by 7 AM Central." &&
+    const body = normalizeReplyText(m.text).replace(/^This is the Desk AI agent\. */, "");
+    return !holdingTexts.has(body) &&
       !/^We got your message\. The desk will answer here, [^.!?]*\bget an email when it does\.$/.test(body);
   }
   function hashKey(s) {   // short, stable key so 2000 read replies fit in storage
