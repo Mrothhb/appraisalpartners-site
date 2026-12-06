@@ -1363,7 +1363,7 @@ header .brand .dot { color: #6fe0d4; }
   {"title": "Your comps", "stage": "open", "note": "\"Same\" means same as the house. Your comps keep your order.", "lines": [
    {"kind": "comps", "quality": ["Same", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6"], "condition": ["Same", "C1", "C2", "C3", "C4", "C5", "C6"], "open": true},
    {"kind": "choice", "key": "most_weight", "label": "Most weight: comp", "options": "comps", "open": true},
-   {"kind": "prompt", "key": "search_net", "prompt": "net", "label": "We'll pull every sale and listing within {}. To widen or narrow that, say how", "text": true, "open": true}
+   {"kind": "prompt", "key": "search_net", "prompt": "net", "label": "Market area: sales and listings within {}. To widen or narrow it, say how", "text": true, "open": true}
   ]},
   {"title": "The market", "stage": "open", "lines": [
    {"kind": "prompt", "key": "price_trend", "prompt": "market", "label": "{} Prices, last 12 months:", "options": ["Increasing", "Stable", "Declining"], "open": true},
@@ -3060,10 +3060,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return !ACTOR && customerStart();
   }
   var optionSentences = {
-    "$15 self-service": "Our software builds it. You check it and sign it. Our team does not review it.",
+    "$15 self-service": "We build it. You check it and sign it. It isn't reviewed by our team.",
     "$89 hands-on": "Our team builds it and checks it.",
     "Build from my comps, weights and order · $89": "You pick the comps. We build the report.",
-    "Inspection data only, build the rest · $129": "You send the inspection. We do the rest."
+    "Inspection data only, build the rest · $129": "You send the inspection and your comps. We build the report."
   };
   function hasPrice(label, price) {
     return !!price && (String(label || "").match(/\$[\d,]+(?:\.\d+)?/g) || []).includes(price);
