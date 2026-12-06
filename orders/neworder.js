@@ -21,12 +21,6 @@
     if (!known) { try { console.warn('New order: no name for service ID', JSON.stringify(id.slice(0, 60))); } catch (e) {} }
     return Object.assign({}, item, {label: known ? NAMES[id] : OTHER});
   };
-  // Turn times, shown under the button.
-  const TURN_TIMES = [
-    ['Self-service:', ' within 24 hours, usually less than 8.'],
-    ['Reviewed:', ' 1 to 2 working days for most orders.'],
-    ['Need it sooner?', ' Contact Tim or Matt directly. We don\'t offer rush as a service, because we want to keep prices as low as possible for you, and turn times are already very fast.']
-  ];
   // The desk's file rule, as the server applies it: the last part of the name with control characters out and spaces
   // tidied, a base name and one of these extensions, 1 byte to 500 MB.
   const KINDS = /^(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/;
@@ -118,10 +112,6 @@
 .aap-new-progress { width:100%; height:18px; accent-color:#005ea8; }
 .aap-new-status { color:#444; }
 .aap-new-next { color:#1c1c1c; }
-.aap-new-times { margin-top:8px; padding-top:16px; border-top:1px solid #e3e3e3; color:#444; font-size:16px; }
-.aap-new-times h2 { margin:0 0 8px; font-size:16px; font-weight:700; color:#1c1c1c; }
-.aap-new-times ul { margin:0; padding:0 0 0 20px; list-style:disc; display:grid; gap:4px; }
-.aap-new-times b { color:#1c1c1c; }
 .aap-new-notice { padding:16px 20px; border:1px solid #f1dcb0; border-left:6px solid #e5a53a; border-radius:4px; background:#fdf3e1; color:#7a4300; display:grid; gap:4px; }
 .aap-new-notice h2 { margin:0; font-size:18px; font-weight:700; line-height:1.4; color:#7a4300; }
 .aap-new-steps { margin:4px 0 0; padding-left:26px; list-style:decimal outside; }
@@ -349,12 +339,7 @@
     const steps = node('ol', 'steps');
     for (const step of ['Send your files.', 'We check them and price your order.', 'Your order shows "Ready to start" on your Orders page.', 'Open it, check the price, and tap Start.', 'We tell you when it’s ready for your review.']) steps.append(node('li', null, step));
     notice.append(node('h2', null, 'What to expect'), steps);
-    const times = node('section', 'times');
-    times.setAttribute('aria-label', 'Expected turn times');
-    const timesList = node('ul');
-    TURN_TIMES.forEach(([lead, rest]) => { const li = node('li'); li.append(node('b', null, lead), rest); timesList.append(li); });
-    times.append(node('h2', null, 'Expected turn times'), timesList);
-    form.append(fields, status, error, receipt, notice, actions, times);
+    form.append(fields, status, error, receipt, notice, actions);
     wrapper.append(back, title, intro, form); root.replaceChildren(wrapper);
 
     function update() {
