@@ -2,7 +2,7 @@
   'use strict';
   let current = null;
   let sequence = 0;
-  // Use the board’s prices and the service names for its offered IDs.
+  // Use the service names for the board’s offered IDs; prices show only on the form and in email.
   const RUSH = /\b(rush|next[ -]?day|same[ -]?day|expedit\w*)\b/i;   // a rush or next-day option is never offered
   const NAMES = Object.freeze({
     'self-service': 'Build from scratch',
@@ -299,7 +299,6 @@
         else if (kind === 'property') { propertyInputs.set(item.id, input); input.checked = item.id === property; }
         else addonInputs.set(item.id, input);
         label.append(input, node('span', 'option-copy', item.label));
-        if (Number.isSafeInteger(item.price_cents)) label.append(node('span', 'price', price.format(item.price_cents / 100)));
         input.addEventListener('change', () => {
           if (kind === 'lane') selected = item;
           else if (kind === 'property') property = item.id;
