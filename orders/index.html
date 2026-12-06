@@ -327,14 +327,18 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     const status = { label, action, tone };
     keys.forEach(key => orderStatuses.set(key, status));
   }
-  addStatus(["Preparing your form"], "Preparing your form", "", "neutral");
-  addStatus(["Ready to start", "Files missing", "Questions", "start", "files", "answer"], "Ready to start", "Start", "ready");
-  addStatus(["Starting", "Building", "Checking", "Checking files", "Changes"], "In progress", "Add files", "neutral");
+  addStatus(["Preparing your form", "Checking files"], "Preparing your form", "", "neutral");
+  addStatus(["Ready to start", "Questions", "start", "answer"], "Ready to start", "Start", "ready");
+  addStatus(["Files missing", "files"], "We're missing items we need from you!", "Add files", "you");
+  addStatus(["Starting", "Building", "Checking", "Changes"], "In progress", "Add files", "neutral");
   addStatus(["Needs more"], "We're missing items we need from you!", "Send", "you");
   addStatus(["Your review", "review"], "Ready for your review", "Approve", "you");
   addStatus(["Delivering", "Approved"], "Approved", "Pay", "neutral");
   addStatus(["Delivered"], "", "Download", "neutral");
   addStatus(["updating"], "Updating", "Pay", "neutral");
+  // Certified stage words read the same as the older word for the same step.
+  [["Received", "Preparing your form"], ["Quote ready", "Ready to start"], ["In progress", "Starting"], ["Ready for your review", "Your review"]]
+    .forEach(([word, same]) => orderStatuses.set(word, orderStatuses.get(same)));
 
   function orderStatus(o, done) {
     if (done) return orderStatuses.get("Delivered");
