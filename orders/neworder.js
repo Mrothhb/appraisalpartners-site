@@ -124,7 +124,8 @@
 .aap-new-times b { color:#1c1c1c; }
 .aap-new-notice { padding:16px 20px; border:1px solid #f1dcb0; border-left:6px solid #e5a53a; border-radius:4px; background:#fdf3e1; color:#7a4300; display:grid; gap:4px; }
 .aap-new-notice h2 { margin:0; font-size:18px; font-weight:700; line-height:1.4; color:#7a4300; }
-.aap-new-steps { margin:0; padding-left:22px; display:grid; gap:4px; }
+.aap-new-steps { margin:4px 0 0; padding-left:26px; list-style:decimal outside; }
+.aap-new-steps li { display:list-item; margin:3px 0; }
 @media(max-width:600px) {
  .aap-new-root { padding:24px 16px 96px; }
  .aap-new-sheet { padding:16px; }

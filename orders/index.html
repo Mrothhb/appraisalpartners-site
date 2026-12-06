@@ -258,6 +258,8 @@ html.aap-agent-unread .talk::after { content: ""; position: absolute; top: 4px; 
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
 body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.solo .meter-row, body.solo .aap-agent-root, body.solo .aap-agent-launch { display: none !important; }
 .brand b .dot { display: inline; color: #6fe0d4; }
+.notice.start ol { margin: 4px 0 0; padding-left: 26px; list-style: decimal outside; }
+.notice.start ol li { display: list-item; margin: 3px 0; }
 </style>
 </head>
 <body>
@@ -805,7 +807,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .trial-line, body.s
     if (window.AAPNewOrder) return done(true);
     if (newState === "failed") return done(false);
     if (!newScript) {
-      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261206steps"; newScript.defer = true; newState = "loading";
+      newScript = document.createElement("script"); newScript.src = "neworder.js?v=20261206steps2"; newScript.defer = true; newState = "loading";
       newScript.addEventListener("load", function () { newState = "loaded"; });
       newScript.addEventListener("error", function () { newState = "failed"; });
       document.head.appendChild(newScript);
