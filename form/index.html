@@ -470,11 +470,11 @@ label.line { cursor: pointer; }
 #lane-picker h2 + .taps.turn, #lane-picker .taps + h2, #lane-picker [data-comp-order] + h2 { margin-top: var(--s-4); }
 .hold-card { border: 2px solid var(--danger); border-left: 8px solid var(--danger); background: #fdecec; color: #7a1010; padding: var(--s-5) var(--card-px); font: 700 18px/1.4 var(--display); }
 .hold-card p { margin: 0; }
-.need-card { border: 2px solid #e5a53a; border-left: 8px solid #e5a53a; background: #fdf3e1; color: #7a4300; padding: var(--s-5) var(--card-px); }
-.need-title { margin: 0 0 var(--s-3); font: 700 19px/1.3 var(--display); }
+.need-card { border: 2px solid #a72a2a; border-left: 8px solid #a72a2a; background: #fdecec; color: #8f1f1f; padding: var(--s-5) var(--card-px); }
+.need-title { margin: 0 0 var(--s-3); font: 700 23px/1.3 var(--display); }
 .need-list { margin: 0 0 var(--s-3); padding: 0 0 0 var(--s-5); font-size: 15px; line-height: 1.5; color: var(--ink); }
 .need-list li + li { margin-top: var(--s-2); }
-.need-card .note { margin: 0; color: #7a4300; }
+.need-card .note { margin: 0; color: #8f1f1f; }
 .standard-fees { width: 100%; max-width: 440px; margin-top: var(--s-4); border-collapse: collapse; font-size: 13px; }
 .standard-fees caption { text-align: left; font-weight: 700; padding-bottom: var(--s-2); }
 .standard-fees th, .standard-fees td { padding: var(--s-1) 0; border-bottom: 1px solid var(--edge); }
@@ -1176,9 +1176,9 @@ header .brand .dot { color: #6fe0d4; }
 
 
   <section class="card need-card" id="need-card" role="status" aria-labelledby="need-title" hidden>
-    <p class="need-title" id="need-title">Before we can start, we need:</p>
+    <p class="need-title" id="need-title">We’re missing items we need from you!</p>
     <ul class="need-list" id="need-list"></ul>
-    <p class="note" id="need-note">Add them below. Tap Start now or after.</p>
+    <p class="note" id="need-note">Add them below.</p>
   </section>
   <section class="card" id="files-card" aria-labelledby="files-heading" hidden>
     <h2 id="files-heading"></h2>
@@ -3173,7 +3173,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     box.hidden = !active; box.textContent = "";
     if (!active) return;
     if (needed.length) {
-      box.appendChild(el("p", { cls: "gaps-title", id: "required-missing", text: "To start your report we need: " + needed.join("; ") + "." }));
+      box.appendChild(el("p", { cls: "gaps-title", id: "required-missing", text: "We’re missing items we need from you: " + needed.join("; ") + "." }));
       box.appendChild(el("p", { cls: "gap-note", text: "Reply to our email with them, or add them to your order folder. Your Start opens as soon as they arrive." }));
       return;
     }
@@ -4475,9 +4475,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var hp = D.house_prompts || {}, need = stillMissing(), checking = fileChecking();
     var complete = hp.files_complete === true && !!hp.files_checked_at && !checking;
     var show = stage === "open" && !readOnly && (need.length || hp.files_checking_at || hp.files_checked_at && (checking || complete));
-    $("need-title").textContent = need.length ? "Before we can start, we need:" : complete ? "Your files are in." : fileWords.checking;
+    $("need-title").textContent = need.length ? "We’re missing items we need from you!" : complete ? "Your files are in." : fileWords.checking;
     $("need-note").hidden = !need.length;
-    $("need-note").textContent = checking ? fileWords.checking : "Add them below." + (inProduction() ? "" : " Tap Start now or after.");
+    $("need-note").textContent = checking ? fileWords.checking : "Add them below.";
     $("need-card").hidden = !show;
     $("need-list").textContent = "";
     if (show) need.forEach(function (m) { $("need-list").appendChild(el("li", { text: cap(serviceText(m)) })); });
@@ -5373,7 +5373,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var words = stage === "returned" || D.review && D.review.id ? ["Files for your change", "Lender letter, new photos, anything the change needs."] :
       inProduction() ? (D.progress && (D.progress.started_at || D.progress.step) ?
         ["Add a file", "Files sent now may count as a revision."] : ["Add what’s missing", "We begin as soon as your file checks out."]) :
-      stillMissing().length ? ["Add what’s missing", "Add the files listed above here. Tap Start now or after."] :
+      stillMissing().length ? ["Add what’s missing", "Add the files listed above here."] :
         ["Your files", "Anything new for this order goes here."];
     $("files-heading").textContent = words[0]; $("files-ask").textContent = words[1];
   }
