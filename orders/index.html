@@ -932,6 +932,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   // mark. A desk viewer or a tagged link reading a customer's board changes nothing; on a practice board (the record's
   // practice flag) it does.
   var PRACTICE = false, CUSTOMER = false, TAGGED = Q.has("r");
+  // Intended: on a practice board a desk view or a tagged link marks replies read too (the house rule for practice boards).
   function marksRead() { return PRACTICE || CUSTOMER && !DESK && !TAGGED && deskSign() === false; }
   // The customer's own read mark comes from the server, so a reply he read on another device
   // or on his order's form stays read here. A reply is read when it is no newer than his mark (the board's, or its order's),
@@ -987,9 +988,9 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   ].map(normalizeReplyText).reduce(function (all, t) {
     return all.concat([t, "This is the Desk AI agent. " + t, t + " This is the Desk AI agent."]);
   }, []));
-  function canned(m) {   // a hold- reply, or a whole message that is exactly an old holding line (the desk's one names this office)
+  function canned(m) {   // a whole message that is exactly an old holding line (the desk's one names this office); its id never decides
     var text = normalizeReplyText(m.text), first = String((B && B.person) || "").trim().split(/\s+/)[0];
-    return /^hold-/.test(m.id || "") || holdingTexts.has(text) ||
+    return holdingTexts.has(text) ||
       (!!first && text === "Thanks, " + first + ". I'm checking with the team and will reply here shortly.");
   }
   function isReply(m) {
@@ -1240,7 +1241,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   if (!T) {   // appraisalpartners.net/orders with no link: this device's own page, or a way to get the link
     if (Q.has("signout")) try { localStorage.removeItem(SAVED); } catch (e) {}   // /orders/?signout: this device forgets the page
     var saved = store(SAVED);
-    if (/^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (DESK ? "&desk" : "") + (location.hash || "#orders")); return; }
+    // A link with a recipient tag (r) never jumps to the saved page; a desk sign jumps only with &desk, which the page keeps.
+    if (!TAGGED && /^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (DESK ? "&desk" : "") + (location.hash || "#orders")); return; }
     $("gate").hidden = true; $("main").hidden = false;
     $("main").appendChild(h("section.top", h("h1", "Your orders page"),
       h("p", "Open it from the link in any email from the desk, or tap New order on your form."),
