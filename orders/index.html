@@ -396,8 +396,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function rowAgent(o) {
     var link = formOf(o);
     if (!link) return null;
-    // Matt 11-14: the Report Agent lives on the report's review page (the form card), so the row offers it only while that
-    // order has a review waiting; no "coming soon" placeholder elsewhere.
+    // The Report Agent lives on the report's review page (the form card), so the row offers it only while that order has a
+    // review waiting; no "coming soon" placeholder elsewhere.
     if (!needsOf(o.order).some(function (n) { return n.kind === "review"; })) return null;
     return h("a.rowagent", { href: link }, svgUse("icon-talk"), "Report Agent");
   }
