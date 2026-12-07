@@ -914,6 +914,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
 
   var seenKey = "", seenReplies = new Map(), legacySeenAt = 0, replies = [], unread = false, unreadCount = 0;
   var SEEN_KEEP = 2000;   // read-reply keys kept per board beyond those still on the page
+  // Only the board's own customer marks replies read. A desk viewer (?desk or this device's desk flag) reading a customer's
+  // board changes nothing; on a practice board (the record's practice flag) it does.
+  var PRACTICE = false;
+  function marksRead() { return !DESK || PRACTICE; }
   var msgUi = null;   // Send us a message: one plain box on the General-message path above (send with no order)
   function fromCustomer(m) {
     return [m.who, m.by].some(tag => String(tag || "").trim().toLowerCase() === "customer");
@@ -968,7 +972,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     } catch (e) {}
   }
   function saveSeen() {
-    if (!seenKey || DESK) return;
+    if (!seenKey || !marksRead()) return;
     readSeen();   // include replies opened in another tab before this write
     var rows = Array.from(seenReplies).sort(function (a, b) { return b[1] - a[1]; });
     if (rows.length > SEEN_KEEP) {   // drop only keys of replies no longer on the page, oldest first
@@ -1046,7 +1050,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         if (row.firstChild.textContent !== label) row.firstChild.textContent = label;
         if (row.lastChild.data !== "\n" + m.text) row.lastChild.data = "\n" + m.text;
       }
-      if (isReply(m) && !isSeen(m)) {
+      if (isReply(m) && !isSeen(m) && marksRead()) {   // every reply shown in the open box is read, whichever way it opened
         seenReplies.set(replyKey(m), at);
         changed = true;
       }
@@ -1132,6 +1136,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return read().then(function (r) {
       var f = r.form || {}, b = (f.house_prompts || {}).board || f.board;
       if (!b || typeof b !== "object") { gate(f.kind === "customer-board" ? "Your page is being set up. Check back in a few minutes." : "This link isn't an orders page."); return; }
+      PRACTICE = f.practice === true || f.practice === 1 || f.practice === "1";
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
       if (!DESK) store(SAVED, T);   // this device opens /orders straight to this page next time
     }, function (e) {
