@@ -918,6 +918,38 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   // board changes nothing; on a practice board (the record's practice flag) it does.
   var PRACTICE = false;
   function marksRead() { return !DESK || PRACTICE; }
+  // The customer's own read mark comes from the server, so a reply he read on another device
+  // or on his order's form stays read here. A reply is read when it is no newer than his mark (the board's, or its order's),
+  // or this device keeps it read. A desk viewer of a customer's board sees only the customer's mark and never posts one.
+  var serverSeen = null, seenServer = false, seenPosted = { t: 0, at: 0 }, SEEN_ID = /^[A-Za-z0-9_.:@-]{1,120}$/;
+  function takeServerSeen(r) {
+    var own = Date.parse(r.seen_at), orders = {}, any = Number.isFinite(own), so = r.seen_orders;
+    if (so && typeof so === "object") Object.keys(so).forEach(function (k) {
+      var t = Date.parse(so[k]); if (/^AP-[0-9]{4,6}$/.test(k) && Number.isFinite(t)) { orders[k] = t; any = true; }
+    });
+    if (any) seenServer = true;   // this backend keeps marks: a post it has not shown yet may be asked again
+    serverSeen = any ? { at: Number.isFinite(own) ? own : 0, orders: orders } : null;
+  }
+  function serverRead(m) {
+    var at = Date.parse(m.at);
+    return !!serverSeen && Number.isFinite(at) && at <= Math.max(serverSeen.at, (m.order && serverSeen.orders[m.order]) || 0);
+  }
+  function seenUpTo() {   // the newest reply time with every reply up to and at it read
+    var list = replies.map(function (m) { return { t: Date.parse(m.at), m: m }; }).filter(function (x) { return Number.isFinite(x.t); })
+      .sort(function (a, b) { return a.t - b.t; }), upto = null, i = 0;
+    for (; i < list.length && isSeen(list[i].m); i++) upto = list[i];
+    while (upto && i < list.length && upto.t === list[i].t) upto = list.filter(function (x) { return x.t < list[i].t; }).pop() || null;
+    return upto;
+  }
+  function postSeen() {   // his mark moves forward on the server; never from a desk viewer of a customer's board
+    if (!marksRead() || !T) return;
+    var upto = seenUpTo();
+    if (!upto || upto.t <= (serverSeen ? serverSeen.at : 0)) return;
+    if (upto.t < seenPosted.t || upto.t === seenPosted.t && !(seenServer && Date.now() - seenPosted.at > 120000)) return;
+    seenPosted = { t: upto.t, at: Date.now() };
+    var id = typeof upto.m.id === "string" && SEEN_ID.test(upto.m.id) ? upto.m.id : "";
+    try { post(JSON.stringify({ t: T, actor: DESK ? "desk" : "", seen: { upto_at: new Date(upto.t).toISOString(), upto_id: id, surface: "orders" } })).catch(function () {}); } catch (e) {}
+  }
   var msgUi = null;   // Send us a message: one plain box on the General-message path above (send with no order)
   function fromCustomer(m) {
     return [m.who, m.by].some(tag => String(tag || "").trim().toLowerCase() === "customer");
@@ -998,6 +1030,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     legacySeenAt = 0;
   }
   function isSeen(m) {
+    if (serverRead(m)) return true;
+    if (!marksRead()) return false;   // a desk viewer of a customer's board: the customer's own mark only
     if (seenReplies.has(replyKey(m)) || seenReplies.has(replyKey(m, true))) return true;
     // previous read keys
     if (seenReplies.has(messageKey(m))) return true;
@@ -1067,7 +1101,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     });
     msgUi.log.hidden = !msgUi.log.children.length;
     if (changed) saveSeen();
-    syncDots();
+    syncDots(); postSeen();
   }
   function msgClosed() { if (!msgUi.busy) { msgUi.text.value = ""; msgUi.state.textContent = ""; } }
   function msgDone(words, order) {   // confirmed, by this Send or later by the page's own retry (settle): one message, never a second copy
@@ -1147,7 +1181,9 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       var f = r.form || {}, b = (f.house_prompts || {}).board || f.board;
       if (!b || typeof b !== "object") { gate(f.kind === "customer-board" ? "Your page is being set up. Check back in a few minutes." : "This link isn't an orders page."); return; }
       PRACTICE = f.practice === true || f.practice === 1 || f.practice === "1";
+      takeServerSeen(r);
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
+      postSeen();   // a reply read on this device before the server kept marks: the server learns it once
       if (!DESK) store(SAVED, T);   // this device opens /orders straight to this page next time
     }, function (e) {
       if (e && e.code === "unknown") { forget(); gate("This link has closed. Open your latest portal link from the desk."); }
