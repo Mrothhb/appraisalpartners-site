@@ -6427,10 +6427,18 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return { label: el.textContent, el: el, disabled: el.disabled || !walkShown(el), review: (D.review || {}).id || "",
       action: [t.version || t.kind, el.id || el.getAttribute("data-s") || (sec ? "pc:" + sec.getAttribute("data-proposal") : ""), el.textContent.trim()].join("|") };
   }
+  // The old automatic holding and ack lines, word for word: each alone, or with the AI line first or last (the same list as
+  // the Orders page). Only a whole reply that is exactly one of them is hidden; a real answer that starts the same way shows.
+  var CANNED = ["Got it, thanks.", "Got it, thanks. We'll reply here shortly.", "Checking with the team.",
+    "Good question. The desk is getting you a full answer. It shows here, usually within 10 minutes.",
+    "Good question. The desk is getting you a full answer. It shows here by 7 AM Central."].reduce(function (all, t) {
+    return all.concat([t, "This is the Desk AI agent. " + t, t + " This is the Desk AI agent."]);
+  }, []);
+  function cannedReply(e) { return (CANNED || []).indexOf(String((e && e.text) || "").replace(/\s+/g, " ").trim()) >= 0; }
   function walkReplies() {
     var out = {};
     (F.log || []).concat(Object.keys(walk.replies).map(function (k) { return walk.replies[k]; })).forEach(function (e) {
-      if (e && e.what === "reply" && typeof e.text === "string" && e.re) out[e.id || e.re + "@" + e.at] = e;
+      if (e && e.what === "reply" && typeof e.text === "string" && e.re && !cannedReply(e)) out[e.id || e.re + "@" + e.at] = e;
     });
     return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
   }
@@ -6633,7 +6641,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     try {
       if (!walk || !f || !Array.isArray(f.log)) return;
       var fresh = 0;
-      f.log.forEach(function (e) { if (e && e.what === "reply" && typeof e.text === "string" && e.re) { var k = e.id || e.re + "@" + e.at; if (!walk.replies[k]) { walk.replies[k] = e; fresh++; } } });
+      f.log.forEach(function (e) { if (e && e.what === "reply" && typeof e.text === "string" && e.re && !cannedReply(e)) { var k = e.id || e.re + "@" + e.at; if (!walk.replies[k]) { walk.replies[k] = e; fresh++; } } });
       if (fresh && walk.open) walkPaint();
     } catch (e) {}
   }
