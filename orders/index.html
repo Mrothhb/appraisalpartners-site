@@ -1249,6 +1249,12 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       h("p.meta", { style: "margin-top:16px" }, "New to Appraisal Partners? ", h("a", { href: "../start.html" }, "Start here"), ".")));
     return;
   }
+  // A retired link opens nothing, and this device forgets it.
+  if (["1lfq8as.xk0d67"].indexOf(hashKey(T)) >= 0) {
+    try { if (localStorage.getItem(SAVED) === T) localStorage.removeItem(SAVED); } catch (e) {}
+    gate("This link isn't an orders page.");
+    return;
+  }
   // Scope read state without copying a private board link into another storage key.
   var initSeen = window.crypto && crypto.subtle ? crypto.subtle.digest("SHA-256", new TextEncoder().encode(T)).then(function (buf) {
     seenKey = "aap-board-seen-" + Array.from(new Uint8Array(buf), function (n) { return n.toString(16).padStart(2, "0"); }).join("");
