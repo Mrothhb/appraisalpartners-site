@@ -927,11 +927,12 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
 
   var seenKey = "", seenReplies = new Map(), legacySeenAt = 0, replies = [], unread = false, unreadCount = 0;
   var SEEN_KEEP = 2000;   // read-reply keys kept per board beyond those still on the page
-  // Only the board's own customer marks replies read, and only on a sure sign that it is him: a customer board has loaded and
-  // there is no desk sign of any kind, every place one lives read. Unsure means no mark. A desk viewer reading a customer's
-  // board changes nothing; on a practice board (the record's practice flag) it does.
-  var PRACTICE = false, CUSTOMER = false;
-  function marksRead() { return PRACTICE || CUSTOMER && !DESK && deskSign() === false; }
+  // Only the board's own customer marks replies read, and only on a sure sign that it is him: a customer board has loaded,
+  // the link carries no recipient tag (r) and there is no desk sign of any kind, every place one lives read. Unsure means no
+  // mark. A desk viewer or a tagged link reading a customer's board changes nothing; on a practice board (the record's
+  // practice flag) it does.
+  var PRACTICE = false, CUSTOMER = false, TAGGED = Q.has("r");
+  function marksRead() { return PRACTICE || CUSTOMER && !DESK && !TAGGED && deskSign() === false; }
   // The customer's own read mark comes from the server, so a reply he read on another device
   // or on his order's form stays read here. A reply is read when it is no newer than his mark (the board's, or its order's),
   // or this device keeps it read. A desk viewer of a customer's board sees only the customer's mark and never posts one.
@@ -962,7 +963,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     if (upto.t < seenPosted.t || upto.t === seenPosted.t && !(seenServer && Date.now() - seenPosted.at > 120000)) return;
     seenPosted = { t: upto.t, at: Date.now() };
     var id = typeof upto.m.id === "string" && SEEN_ID.test(upto.m.id) ? upto.m.id : "";
-    try { post(JSON.stringify({ t: T, actor: DESK ? "desk" : "", seen: { upto_at: new Date(upto.t).toISOString(), upto_id: id, surface: "orders" } })).catch(function () {}); } catch (e) {}
+    try { post(JSON.stringify({ t: T, r: TAGGED ? Q.get("r") : undefined, actor: DESK ? "desk" : "", seen: { upto_at: new Date(upto.t).toISOString(), upto_id: id, surface: "orders" } })).catch(function () {}); } catch (e) {}   // a tag always rides the post
   }
   var msgUi = null;   // Send us a message: one plain box on the General-message path above (send with no order)
   function fromCustomer(m) {
@@ -1199,7 +1200,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       takeServerSeen(r);
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
       postSeen();   // a reply read on this device before the server kept marks: the server learns it once
-      if (!DESK) store(SAVED, T);   // this device opens /orders straight to this page next time
+      if (!DESK && !TAGGED) store(SAVED, T);   // this device opens /orders straight to this page next time (never from a tagged link)
     }, function (e) {
       if (e && e.code === "unknown") { forget(); gate("This link has closed. Open your latest portal link from the desk."); }
       else if (!B) gate("Couldn't load your orders. Check your connection and try again.");
