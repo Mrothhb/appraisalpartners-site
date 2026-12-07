@@ -6986,6 +6986,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return;
   }
   if (!T) { gate("Open this form from your link."); return; }
+  // A retired link opens nothing.
+  if ((function (s) { var a = 0x811c9dc5, b = 0x9747b28c; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; } return (a >>> 0).toString(36) + "." + (b >>> 0).toString(36); })(T) === "1lfq8as.xk0d67") { gate("This link isn't a form."); return; }
   if (!API) { gate("Not connected yet."); return; }
   replay().then(read).then(function (r) {
     online = true; conn(""); boot(r.form, r.saved);
