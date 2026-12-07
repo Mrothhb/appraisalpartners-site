@@ -929,17 +929,27 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function normalizeReplyText(text) {
     return String(text || "").replace(/\s+/g, " ").trim();
   }
+  // The old automatic holding and ack lines, word for word: each alone, or with the AI line first or last. Only a whole
+  // message that is exactly one of them is hidden; a real answer that starts the same way always shows.
   const holdingTexts = new Set([
     "Got it, thanks.",
+    "Got it, thanks. We'll reply here shortly.",
+    "Checking with the team.",
     "Good question. The desk is getting you a full answer. It shows here, usually within 10 minutes.",
     "Good question. The desk is getting you a full answer. It shows here by 7 AM Central."
-  ].map(normalizeReplyText));
+  ].map(normalizeReplyText).reduce(function (all, t) {
+    return all.concat([t, "This is the Desk AI agent. " + t, t + " This is the Desk AI agent."]);
+  }, []));
+  function canned(m) {   // a hold- reply, or a whole message that is exactly an old holding line (the desk's one names this office)
+    var text = normalizeReplyText(m.text), first = String((B && B.person) || "").trim().split(/\s+/)[0];
+    return /^hold-/.test(m.id || "") || holdingTexts.has(text) ||
+      (!!first && text === "Thanks, " + first + ". I'm checking with the team and will reply here shortly.");
+  }
   function isReply(m) {
     if (fromCustomer(m) || m.placeholder || /^hold-/.test(m.id || "") || acknowledgement(m)) return false;
-    const body = normalizeReplyText(m.text).replace(/^This is the Desk AI agent\. */, "");
-    return !holdingTexts.has(body) &&
-      !/^We got your message\. The desk will answer here, [^.!?]*\bget an email when it does\.$/.test(body);
+    return !canned(m);
   }
+  function inThread(m) { return fromCustomer(m) || !canned(m); }   // his messages and every reply but an exact old holding line
   function hashKey(s) {   // short, stable key so 2000 read replies fit in storage
     var a = 0x811c9dc5, b = 0x9747b28c;
     for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; }
@@ -1036,7 +1046,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function msgLog() {
     if (!msgUi.box.open || document.visibilityState === "hidden") return;
     var changed = false;
-    conversation().forEach(function (m) {
+    conversation().filter(inThread).forEach(function (m) {
       var key = messageKey(m), row = msgUi.rows.get(key), at = Date.parse(m.at) || 0;
       var label = (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
       if (!row) {
@@ -1115,7 +1125,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         route: route(), order: null,
         needs: [],   // the attention section is gone from every page; the chat's "orders need you · View" pointed at it
         orders: rows().map(function (o) { return { ap: o.order, street: o.street || o.order, status: o.stage || "" }; }),
-        thread: conversation().map(function (m) { return { at: m.at, who: fromCustomer(m) ? "you" : "desk", order: m.order || null, text: m.text, id: m.key || "", re: m.re || "", pending: !!m.pending, handoff: !!m.handoff }; }),
+        thread: conversation().filter(inThread).map(function (m) { return { at: m.at, who: fromCustomer(m) ? "you" : "desk", order: m.order || null, text: m.text, id: m.key || "", re: m.re || "", pending: !!m.pending, handoff: !!m.handoff }; }),
         plan: B.usage || B.usage_bar ? {} : null,
         profile: typeof B.profile === "string" && !!B.profile.trim() && B.profile.length <= 2000,
         starters: [{ label: "What's waiting on me?" }, { label: "Price a new order" }].concat(newest() ? [{ label: "Where is " + newest() + "?" }] : [])
