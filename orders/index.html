@@ -259,7 +259,20 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
 (function () {
   "use strict";
   var API = "https://script.google.com/macros/s/AKfycbxyxyutBsWhDBuoghbN-ybCXooZPwO_MB0iqsrAarETBMjLEdV5GfyFd_tgh_PiEA4z_w/exec";
-  var Q = new URLSearchParams(location.search), T = Q.get("t") || "", DESK = Q.has("desk") || (function () { try { return localStorage.getItem("aap-desk-device") === "1"; } catch (e) { return false; } })(), viaScript = false, timer = null;
+  var Q = new URLSearchParams(location.search), T = Q.get("t") || "", viaScript = false, timer = null;
+  // A desk viewer: ?desk on this visit, this tab's desk visit, or this device's desk flag. A ?desk visit marks the tab, so the
+  // mark survives the jump to this device's saved page and every later page in the tab. deskSign() is null when a place a
+  // desk sign lives can't be read (unsure).
+  var DESK_TAB = "aap-desk-tab";
+  if (Q.has("desk")) try { sessionStorage.setItem(DESK_TAB, "1"); } catch (e) {}
+  function deskSign() {
+    if (Q.has("desk")) return true;
+    var sure = true;
+    try { if (sessionStorage.getItem(DESK_TAB) === "1") return true; } catch (e) { sure = false; }
+    try { if (localStorage.getItem("aap-desk-device") === "1") return true; } catch (e) { sure = false; }
+    return sure ? false : null;
+  }
+  var DESK = deskSign() === true;
   var SOLO = (location.hash || "").split("/")[0] === "#new";   // opened straight to New order: just the order page, no portal around it
   var FORM = /^https:\/\/appraisalpartners\.net\/form\/\?t=([A-Za-z0-9_-]{32,64})(?:&r=([a-f0-9]{64}))?$/, ID = /^[A-Za-z0-9_-]{10,}$/;
   var B = null, last = null, sentAt = 0, find = {}, status = {}, open = {}, drafts = {}, boxKey = "aap-board-outbox-" + T, agentInit = false, agentReady = false;
@@ -914,10 +927,11 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
 
   var seenKey = "", seenReplies = new Map(), legacySeenAt = 0, replies = [], unread = false, unreadCount = 0;
   var SEEN_KEEP = 2000;   // read-reply keys kept per board beyond those still on the page
-  // Only the board's own customer marks replies read. A desk viewer (?desk or this device's desk flag) reading a customer's
+  // Only the board's own customer marks replies read, and only on a sure sign that it is him: a customer board has loaded and
+  // there is no desk sign of any kind, every place one lives read. Unsure means no mark. A desk viewer reading a customer's
   // board changes nothing; on a practice board (the record's practice flag) it does.
-  var PRACTICE = false;
-  function marksRead() { return !DESK || PRACTICE; }
+  var PRACTICE = false, CUSTOMER = false;
+  function marksRead() { return PRACTICE || CUSTOMER && !DESK && deskSign() === false; }
   // The customer's own read mark comes from the server, so a reply he read on another device
   // or on his order's form stays read here. A reply is read when it is no newer than his mark (the board's, or its order's),
   // or this device keeps it read. A desk viewer of a customer's board sees only the customer's mark and never posts one.
@@ -1181,6 +1195,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       var f = r.form || {}, b = (f.house_prompts || {}).board || f.board;
       if (!b || typeof b !== "object") { gate(f.kind === "customer-board" ? "Your page is being set up. Check back in a few minutes." : "This link isn't an orders page."); return; }
       PRACTICE = f.practice === true || f.practice === 1 || f.practice === "1";
+      CUSTOMER = f.kind === "customer-board";
       takeServerSeen(r);
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
       postSeen();   // a reply read on this device before the server kept marks: the server learns it once
@@ -1224,7 +1239,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   if (!T) {   // appraisalpartners.net/orders with no link: this device's own page, or a way to get the link
     if (Q.has("signout")) try { localStorage.removeItem(SAVED); } catch (e) {}   // /orders/?signout: this device forgets the page
     var saved = store(SAVED);
-    if (/^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (location.hash || "#orders")); return; }
+    if (/^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (DESK ? "&desk" : "") + (location.hash || "#orders")); return; }
     $("gate").hidden = true; $("main").hidden = false;
     $("main").appendChild(h("section.top", h("h1", "Your orders page"),
       h("p", "Open it from the link in any email from the desk, or tap New order on your form."),
