@@ -324,7 +324,7 @@
             <p class="lt-time">Updated <span id="lt-updated"></span></p>
           </div>
           <div class="lt-delivery">
-            <span class="lt-label" id="lt-return-label">Turnaround</span>
+            <span class="lt-label" id="lt-return-label">Status</span>
             <p class="lt-value" id="lt-return"></p>
           </div>
         </div>
@@ -470,8 +470,8 @@
       put("lt-nexttext", flow.next);
       put("lt-actor", flow.actor);
       put("lt-updated", formatCentralTime(payload.updated_at));
-      put("lt-return-label", "Turnaround");
-      put("lt-return", "Reports come back within 1 to 2 working days.");
+      put("lt-return-label", "Status");
+      put("lt-return", "We start when you tap Start on your form.");
       byId("lt-fill").style.width = Math.round(((i + 1) / STAGES.length) * 100) + "%";
 
       const list = byId("lt-rail");

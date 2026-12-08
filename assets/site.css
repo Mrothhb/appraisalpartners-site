@@ -177,7 +177,7 @@ table.cvt tr:last-child td { border-bottom: 0; }
 .cockpit-title { font: 700 clamp(28px, 3vw, 42px)/1.14 var(--display); letter-spacing: -.025em; color: var(--bar); margin: 0 0 var(--s-4); text-wrap: balance; }
 .cockpit-title span { display: block; }
 .cockpit-title a { white-space: nowrap; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-/* First Class tones share one muted gold; Self-service retains primary blue. */
+/* Gold accent for the service link and card heading. */
 .cockpit-title a[href="#first-class"] {
   color: color-mix(in srgb, var(--first-class-gold) 70%, #000);
   text-decoration-color: currentColor;

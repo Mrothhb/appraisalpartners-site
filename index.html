@@ -400,9 +400,9 @@
 
   <main id="main" tabindex="-1">
     <p class="audience">UAD 3.6 report help for signing appraisers</p>
-    <h1>UAD 3.6 is here. <span class="line">We want to help.</span></h1>
-    <p class="lede">You inspect and make the final calls. We write the report, you review and sign. We only take what we can personally finish.</p>
-    <p class="deadline">UAD 3.6 is required for new UCDP submissions beginning <strong>November 2, 2026</strong>.</p>
+    <h1>Convert 2.6 to 3.6. <span class="line">Keep your calls.</span></h1>
+    <p class="lede">Send your finished 2.6. For $55, we carry your comps, adjustments, comments and value into a native UAD 3.6 report in TOTAL.</p>
+    <p class="deadline">The GSEs&rsquo; November 2, 2026 UAD 3.6 mandate stands, with a temporary exception that lets sellers submit new UAD 2.6 reports through May 19, 2027. UAD 3.6 is mandatory for initial submissions to UCDP from <strong>May 20, 2027</strong>.</p>
 
     <p><strong>Want to see it first?</strong> Send the makings of a report: an order, sketch, comps, photos and notes. Use a fake order, or swap the real details for placeholders. We&rsquo;ll send back a finished, editable UAD 3.6 to compare against your own. No charge and no obligation.</p>
     <div class="actions">
@@ -412,21 +412,31 @@
     <p class="fineprint">No live order, no client involved, and nothing you send is reused or sold. Matt reads every request himself before anything begins.</p>
     <p class="speed"><strong>You keep inspecting. We complete the report</strong> and return the editable file for your final review and signature. Ask anything about 3.6 along the way.</p>
 
-    <section>
-      <h2>Two ways to work with us.</h2>
+    <section id="services">
+      <h2>What we do and what it costs.</h2>
       <div class="scopes">
         <article>
-          <h3>$85 &middot; Build from scratch: we do it all</h3>
-          <p class="price">You send the order, inspection work &amp; comps</p>
-          <p>You get a final draft Matt and Tim would put their signatures on.</p>
+          <h3>Convert 2.6 to 3.6</h3>
+          <p class="price">$55</p>
+          <p>Send your finished 2.6. We carry your comps, adjustments, comments and value into a native UAD 3.6 report in TOTAL. <a href="convert.html">How conversion works &rarr;</a></p>
         </article>
         <article>
-          <h3>$55 &middot; Convert 2.6 to 3.6: your finished report</h3>
-          <p class="price">You send your finished report file</p>
-          <p>We carry it into UAD 3.6 for you to review and sign. <a href="convert.html">How conversion works &rarr;</a></p>
+          <h3>Build from scratch</h3>
+          <p class="price">$85</p>
+          <p>We do all the desk work. You inspect, select and send your comps, and run your business.</p>
         </article>
       </div>
-      <p class="turn"><strong>Reports come back within 1 to 2 working days.</strong></p>
+      <div class="answers">
+        <div>
+          <h3>Report parts</h3>
+          <p class="price">Grid and reconciliation $25 &middot; Setup pages $35 &middot; Underwriter-style check $15</p>
+        </div>
+        <div>
+          <h3>Reviews</h3>
+          <p>A certified appraiser can review your report before delivery. For the $15 underwriter-style check, we read your report the way an underwriter will and send you the list.</p>
+        </div>
+      </div>
+      <p class="turn"><strong>We start when you tap Start on your form, and keep you posted on your portal.</strong></p>
       <p class="fineprint"><strong>These are desk fees paid by the appraiser</strong>, separate from the appraisal fee you bill your own client.</p>
 
     </section>
@@ -460,7 +470,7 @@
               <p class="lt-time">Updated <span id="lt-updated"></span></p>
             </div>
             <div class="lt-delivery">
-              <span class="lt-label" id="lt-return-label">Turnaround</span>
+              <span class="lt-label" id="lt-return-label">Status</span>
               <p class="lt-value" id="lt-return"></p>
             </div>
           </div>
@@ -635,8 +645,8 @@
       put("lt-nexttext", flow.next);
       put("lt-actor", flow.actor);
       put("lt-updated", formatCentralTime(payload.updated_at));
-      put("lt-return-label", "Turnaround");
-      put("lt-return", "Reports come back within 1 to 2 working days.");
+      put("lt-return-label", "Status");
+      put("lt-return", "We start when you tap Start on your form.");
       byId("lt-fill").style.width = Math.round(((i + 1) / STAGES.length) * 100) + "%";
 
       const list = byId("lt-rail");
