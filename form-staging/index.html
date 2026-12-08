@@ -1142,25 +1142,25 @@ header .brand .dot { color: #6fe0d4; }
 #calls .memo .rv-item { margin: 0; padding: 12px 0; border-top: 1px solid #e6e9ee; }
 #calls .memo .rv-item b { display: block; font-size: 15px; color: #0b5cad; margin-bottom: 2px; }
 /* Staging trim (2026-12-08): these rules only hide or fold what is already there. */
-#post-box, #post-title, #files-footer, #returned-headline, #delivered-at, #legacy-approved { display: none; }
+#post-box, #post-title, #returned-headline, #delivered-at, #legacy-approved { display: none; }
 body.rv-change-on #post-open { display: none; }
 #main[hidden] ~ #order-details { display: none; }
 /* Not hide rules: the report card drops the wide breakout the removed PDF frame needed; the one new closing line gets a gap above it. */
 #report:not(.has-total) { width: auto; margin-left: 0; transform: none; }
 .rv-know-panel > .rv-know-keep { margin: var(--s-4) 0 0; }
 /* Polish: the one box takes the looks the old change box had (same values as the #post-send, #post-request .st, #post-request .lbl and #post-text rules above). */
-#feedback-send { width: 100%; background: var(--primary); color: #fff; }
-#feedback-send:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
-#feedback-send:active { background: var(--primary-active); border-color: var(--primary-active); color: #fff; }
-#feedback .lbl { display: block; margin-bottom: var(--s-2); font-size: 14px; font-weight: 600; }
-#feedback-text { width: 100%; min-height: calc(3 * 1.5em + 22px); resize: vertical; }
+section#feedback #feedback-send { width: 100%; background: var(--primary); color: #fff; }
+section#feedback #feedback-send:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+section#feedback #feedback-send:active { background: var(--primary-active); border-color: var(--primary-active); color: #fff; }
+section#feedback .lbl { display: block; margin-bottom: var(--s-2); font-size: 14px; font-weight: 600; }
+section#feedback #feedback-text { width: 100%; min-height: calc(3 * 1.5em + 22px); resize: vertical; }
 /* Messages card: a plain list, oldest first. Layout only; type and color come from the page and .note. */
-#feedback-list, #feedback-earlier-list { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
-#feedback li { margin: 0 0 var(--s-4); white-space: pre-wrap; overflow-wrap: anywhere; }
-#feedback li .note { display: block; margin: 0; }
+section#feedback #feedback-list, #feedback-earlier-list { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
+section#feedback li { margin: 0 0 var(--s-4); white-space: pre-wrap; overflow-wrap: anywhere; }
+section#feedback li .note { display: block; margin: 0; }
 /* Who wrote it, by the name's color: Desk blue, Matt, Tim and Dave dark, the customer the note grey. */
-#feedback li b.desk { color: var(--primary); }
-#feedback li b.staff { color: var(--ink); }
+section#feedback li b.desk { color: var(--primary); }
+section#feedback li b.staff { color: var(--ink); }
 #feedback-earlier { margin: 0 0 var(--s-4); }
 #feedback-earlier > summary { margin: 0 0 var(--s-3); }
 </style>
@@ -1303,7 +1303,7 @@ body.rv-change-on #post-open { display: none; }
   </section>
   <div class="card" id="returned-intro" hidden><p id="returned-headline"></p><p class="note" id="delivered-at" hidden></p><span id="total-dl" hidden></span><p class="note" id="legacy-approved" hidden></p></div>
   <div class="banner" id="notready" role="status" hidden></div>
-  <section class="card" id="feedback" aria-labelledby="messages-title" hidden>
+  <section class="card" id="feedback" data-feedback-card aria-labelledby="messages-title" hidden>
     <h2 id="messages-title">Messages</h2>
     <details id="feedback-earlier" hidden><summary>Earlier messages</summary><ul id="feedback-earlier-list"></ul></details>
     <ul id="feedback-list"></ul>
@@ -1328,6 +1328,7 @@ body.rv-change-on #post-open { display: none; }
 
 
         <li class="final"><span><b>Please note: Your report doesn’t begin until your work file is complete and ready.</b> Inspection, sketch and photos all in. Changes after that are revisions.</span></li>
+        <li class="time"><span><b>Within 24 hours, usually less than 8,</b> plus your review and any fixes.</span></li>
 
         <li class="rounds"><span><b>One change round, then we ship.</b> Send every change you need at once.<span id="rounds-price"> Anything after that you can edit in your TOTAL, or we do it as a revision ($18).</span></span></li>
         <li class="tip"><span><b>Best way:</b> line up several orders, tap Start on each, and step away.</span></li>
@@ -1369,6 +1370,7 @@ body.rv-change-on #post-open { display: none; }
     <p class="start-email" id="start-email" hidden>Questions? Email <a href="mailto:desk@aandap.com">desk@aandap.com</a></p>
 
 
+    <p class="terms-line reply-time" data-reply-time hidden>The desk replies within minutes, and most questions and issues are handled within a few minutes to an hour or two.</p>
     <button type="button" class="link-btn" id="save-calls" hidden>Save and finish later</button>
     <p class="sync-note" id="sync-note" role="status" hidden></p>
     <div id="banner" aria-live="polite"></div>
@@ -1376,6 +1378,12 @@ body.rv-change-on #post-open { display: none; }
   <div class="banner rounds" id="changes-closed-bottom" role="alert" hidden></div>
   </div>
 
+  <details class="card fold" data-feedback-fold hidden>
+    <summary>Questions or feedback</summary>
+    <div class="fold-body">
+      <div class="line"></div>
+    </div>
+  </details>
   <details class="card fold" id="order-details" hidden>
     <summary>Order details</summary>
     <div class="fold-body">
@@ -2308,10 +2316,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
 
     var lane = start.quote.lane, self = lane.indexOf("self-service") === 0;
-    $("chosen-quote").hidden = true;   // no due date, ready date, rush or turnaround line
+    $("chosen-quote").hidden = !startStage() || self;   // Start stage, as the live form: the turnaround line only. Other stages: no line
     $("chosen-note").textContent = self ? "To change your option, reply to desk@aandap.com." : "To change your service, reply to desk@aandap.com.";
     if (self) { $("chosen-lane").textContent = "Chosen: " + [laneTitle(lane), start.quote.price].filter(Boolean).join(" · "); return; }
     $("chosen-lane").textContent = "Chosen: " + (serviceName(lane) || lane);
+    $("chosen-quote").textContent = "Reviewed: 1 to 2 working days for most orders.";
   }
   var STANDARD_DAYS = 2;
   function workdays(from, n) {   // n working days after this day (Mon-Fri)
@@ -3266,6 +3275,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         var node = $(id), mark = document.createComment(id);
         node.before(mark); fold.appendChild(node); policyPlaces.push([mark,node]);
       });
+      var reply = $("action").querySelector("[data-reply-time]");
+      var mark = document.createComment("reply time"); reply.before(mark); fold.appendChild(reply); policyPlaces.push([mark,reply]);
     } else if (!active) {
       policyPlaces.splice(0).forEach(function (pair) { pair[0].replaceWith(pair[1]); });
     }
@@ -3455,6 +3466,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (r.price) table.appendChild(el("tr", null, [el("th", { scope: "row", text: r.label }), el("td", { text: r.price })]));
       });
       box.appendChild(table);
+      if (startStage()) {   // Start stage, as the live form
+      var turnLines = [];
+      if (options.some(function (o) { return !/^self-service/.test(o.id); })) turnLines.push("Reviewed: 1 to 2 working days for most orders.");
+      if (options.some(function (o) { return /^self-service/.test(o.id); })) turnLines.push("Self-service: within 24 hours, usually less than 8.");
+      turnLines.forEach(function (t) { box.appendChild(el("p", { cls: "note turn-time", text: t })); });
+      }
     }
     if (!startPage() && options.some(function (o) { return newTerms(o.terms); }))
       box.appendChild(el("p", { cls: "note", text: "Our mistakes are fixed free. Swapping comps you picked, or heavy rework from missing or wrong info, is quoted first." }));
@@ -4331,12 +4348,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     paintRounds();
     $("final-file").hidden = ["review", "regression"].indexOf((D.house_prompts || {}).lane) >= 0 || (D.stage || "open") !== "open";
     $("selfservice-timing").hidden = !selfLane() || (D.stage || "open") !== "open";
+    $("selfservice-timing").textContent = (startStage() ? "A report comes back within 24 hours, usually less than 8, plus your review and any fixes. " : "") + "Best way: line up several orders, tap Start on each, and step away.";   // Start stage: the live form's words
     var tb = $("testbanner"), bt = String(D.banner || "").trim().replace(/\s*·\s*\$[\d,.]+(?=\s*(?:·|$))/g, "");
     bt = bt.replace(/\s*·\s*(?:ready|due|within|rush|next[ -]?day)\b[^·]*/gi, "");   // no due, ready or rush text on any lane
     tb.hidden = !bt; tb.textContent = serviceText(bt, lane, true);
     var pay = $("payment");   // trim: the payment words join the one status line; the box moves into the order card below
     pay.textContent = "";
-    if (due) pay.appendChild(el("span", { id: "payment-words" }));
+    if (due && startStage()) $("payment").textContent = payLater() ? "Payment due." : "Payment due. Your file follows payment.";   // Start stage: the banner's own words, as the live form
+    else if (due) pay.appendChild(el("span", { id: "payment-words" }));
     (due && Array.isArray(O.pay_links) ? O.pay_links : []).forEach(function (p) {
       if (p && /^https:\/\/buy\.stripe\.com\/[^\s"'<>]+$/.test(String(p.url || "")))
         $("payment").appendChild(el("a", { cls: "pay-btn", href: p.url, target: !!INLINE && location.protocol === "file:" ? "_self" : "_blank", rel: "noopener", text: String(p.label || "") + " " + String(p.amount || "") }));
@@ -4388,7 +4407,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     fact("Property", O.property);
     if (live) fact("Client", O.client);
     }
-    box.appendChild(statusLine); if (live) $("start-gaps").after(pay); else box.appendChild(pay);
+    if (live) $("start-gaps").after(pay); else { box.appendChild(statusLine); box.appendChild(pay); }
     box.appendChild(el("p", { id: "quote", cls: "note", text: "" }));
     if (live) box.appendChild(accept);
     paintStatusLine();
@@ -4657,7 +4676,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var list = $("stage-list"); list.hidden = startPage() || !(s.missing || []).length; list.textContent = "";
     (s.missing || []).forEach(function (m) { list.appendChild(el("li", { text: cap(serviceText(m)) })); });
   }
-  $("stage-more").addEventListener("click", function () { var d = $("order-details"); d.open = true; (d.hidden ? $("order") : d).scrollIntoView({ behavior: "smooth", block: "start" }); });
+  $("stage-more").addEventListener("click", function () { var d = $("order-details"); if (d.hidden) d = $("order"); else d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); });
 
 
 
@@ -4854,6 +4873,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var show = selfLane() && stage === "open" && !inProduction() && !readOnly && !approved;
     document.body.classList.toggle("self-start", show);
     $("ready").hidden = !show;
+    $("ready").querySelector(".time").hidden = !startStage();   // the live form's item, on the Start stage only
     if (!show) return;
     ["help", "final-file", "selfservice-timing", "optional-line"].forEach(function (id) { $(id).hidden = true; });   // the To start card and the lock line say all of it
     var rows = readyRows(), open = rows.filter(function (r) { return !r.done; });
@@ -4901,7 +4921,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (stage === "open") {
       if (startReceived() && !state.go) return ["Start received", [], ""];
       if (inProduction()) {
-        if (D.progress && (D.progress.started_at || D.progress.step)) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review."], ""];
+        if (D.progress && (D.progress.started_at || D.progress.step)) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review." + (startStage() ? " Self-service: within 24 hours, usually less than 8." : "")], ""];
         return stillMissing().length ? ["What to do now", ["Add what’s missing below.", "Save your report in TOTAL.", "That’s it. We begin as soon as your saved file checks out. Later changes are revisions."], ""]
                        : ["Nothing to do right now", ["Your Start is in. We begin as soon as your saved file checks out. Later changes are revisions.", "We’ll email you when your report is ready to review."], ""];
       }
@@ -5015,6 +5035,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (selfLane()) p.appendChild(document.createTextNode(" and ")), p.appendChild(el("a", { href: SELF_NOTICE, target: "_blank", rel: "noopener noreferrer", text: "Self-service notice" }));
       p.appendChild(document.createTextNode("."));
     });
+    document.querySelectorAll("[data-reply-time]").forEach(function (p) { p.hidden = !startStage() || (D.house_prompts || {}).lane === "review"; });   // Start stage only, as the live form
     var accepted = acceptance();
     $("acceptance").hidden = !!startRecord() || !accepted;
     $("acceptance").textContent = accepted ? "Accepted " + new Date(accepted.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
@@ -5459,7 +5480,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       note.appendChild(el("span", { text: storageFailed && visible.length ? "Please keep this page open while your answers save." : storageDamaged ? "We couldn’t open the answers saved on this device." : held ? "Your answers are on this device. Review them before sending." : "Not sent yet, we’ll keep trying." }));
       var b = el("button", { type: "button", text: held ? "Review saved answers" : "Check again" }); b.addEventListener("click", retryNow); note.appendChild(b);
     }
-    if (outbox.some(function (i) { return i.kind === "feedback" && i.tries >= STUCK_AFTER; })) { $("feedback-note").textContent = "Not sent yet, we’ll keep trying."; }
+    if (outbox.some(function (i) { return i.kind === "feedback" && i.tries >= STUCK_AFTER; })) { $("feedback-note").textContent = "Not sent yet, we’ll keep trying."; feedbackFold().open = true; }
   }
   function conn(msg) { lastConn = msg; paintSync(); }
   // A stale draft is retained for explicit review, never silently discarded or rebased over another tab's save.
@@ -5522,7 +5543,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         messages.feedback = messages.request.concat(messages.feedback.filter(function (x) { return messages.request.indexOf(x) < 0; }));
         postOpened = true; $("post-box").hidden = false;
       }
-      if (messages.feedback.length) { $("feedback-text").value = messages.feedback.join("\n\n"); grow($("feedback-text")); }
+      if (messages.feedback.length) { $("feedback-text").value = messages.feedback.join("\n\n"); if (startStage()) feedbackFold().open = true; else grow($("feedback-text")); }
       if (held.length || typing) { edits++;
         // A recovered lane or turn may differ from the server draft we just read.
         if (laneOptions(F).length) refresh(F);
@@ -5537,18 +5558,51 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return typeof next === "string" && /^https:\/\/appraisalpartners\.net\/orders\/\?t=[A-Za-z0-9_-]{16,80}#new$/.test(next) ? next : "";
   }
   function feedbackSent() {
+    if (startStage()) {   // as the live form
+      var note = $("feedback-note"), next = newOrderLink();
+      if (!next) { note.textContent = "Sent ✓ We'll reply by email."; return; }
+      note.textContent = "Sent ✓ Replies show in your ";
+      note.append(el("a", { href: next.replace(/#new$/, "#orders"), text: "Orders page messages" }), ".");
+      return;
+    }
     $("feedback-note").textContent = "Sent ✓ The reply will show right here.";
+  }
+  // Start stage = production: the box sits in the live form's "Questions or feedback" fold, in the live form's place.
+  // The fold and the Messages card trade the id "feedback", so the code and style rules of each find the one in use.
+  function feedbackFold() { return document.querySelector("[data-feedback-fold]"); }
+  function feedbackHome() {
+    var live = startStage(), fold = feedbackFold(), card = document.querySelector("[data-feedback-card]");
+    var to = live ? fold : card, from = live ? card : fold;
+    if (to.id !== "feedback") {
+      from.hidden = true; from.removeAttribute("id"); to.id = "feedback";
+      var box = $("feedback-text"), line = to.querySelector(".line");
+      Array.from(box.closest(".line").children).forEach(function (n) { if (n.tagName !== "LABEL") line.appendChild(n); });
+      if (live) { box.rows = 2; box.setAttribute("aria-label", "Questions or feedback"); line.after($("feedback-send"), $("feedback-note"), $("feedback-list")); }
+      else { box.rows = 3; box.removeAttribute("aria-label"); line.after($("feedback-send"), $("post-error"), $("feedback-note")); $("feedback-empty").before($("feedback-list")); }
+      box.style.height = "";   // back to its own rows; it grows again as he types
+    }
+    return live;
   }
   function paintFeedback() {
     if (!state) return;
+    var live = feedbackHome();
     $("feedback").hidden = !online || readOnly;
-    var home = startStage() ? $("action") : $("notready");   // Start stage: Messages sits under the Start card
-    if (home.nextElementSibling !== $("feedback")) home.after($("feedback"));
-    $("files-footer").hidden = $("feedback").hidden;
+    if (!live && $("notready").nextElementSibling !== $("feedback")) $("notready").after($("feedback"));
+    $("files-footer").hidden = !live || $("feedback").hidden;   // the "Questions? Ask the desk on this form." link: Start stage only
     var next = newOrderLink();
     $("new-order").hidden = !next; if (next) $("new-order-link").href = next; else $("new-order-link").removeAttribute("href");
     $("feedback-send").disabled = $("feedback-text").disabled = feedbackBusy || readOnly || !online;
     $("feedback-send").textContent = feedbackBusy ? "Sending…" : "Send";
+    if (live) {   // the live form's list: his own messages, time and text
+      $("feedback-list").hidden = false;
+      $("feedback-list").textContent = "";
+      Object.keys(state.answers || {}).filter(function(k){return /^q_fb_[a-z0-9_]+$/.test(k);}).sort().forEach(function(k){
+        try { var entry = JSON.parse(state.answers[k]);
+          $("feedback-list").appendChild(el("li", {text: when(entry.at) + " · " + entry.text}));
+        } catch(e) {}
+      });
+      return;
+    }
     // The conversation, oldest first: his messages, the desk's replies, and desk notes that answer no message.
     var thread = [], me = ACTOR === "desk" ? String(O.client || "").trim().split(/\s+/)[0].replace(/[,;:]+$/, "") || "Customer" : "You";
     Object.keys(state.answers || {}).filter(function(k){return /^q_fb_[a-z0-9_]+$/.test(k);}).sort().forEach(function(k){
@@ -5587,8 +5641,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   $("feedback-text").addEventListener("input", function(){grow(this); $("post-error").hidden = true;});
   $("files-footer").querySelector("a").onclick = function (event) {
     event.preventDefault();
-    $("feedback-text").focus();
+    feedbackFold().open = true; $("feedback-text").focus();
   };
+  function unfoldFeedback() { if (location.hash === "#feedback") feedbackFold().open = true; }   // the tracker's "waiting on you" link points here
+  window.addEventListener("hashchange", unfoldFeedback); unfoldFeedback();
   lengthNote($("feedback-text"), FEEDBACK_MAX, true);
   var feedbackTalk = talkRow($("feedback-text"), true);
   if (feedbackTalk) $("feedback-text").closest(".line").appendChild(feedbackTalk);
@@ -5597,7 +5653,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var fileMax = 500 * 1024 * 1024, fileChunk = 8 * 1024 * 1024;
   var fileWords = {
     type: "We can’t take this kind of file. Send ZAP, ZTL, ZIP, PDF, photos, XML, CSV, Excel, Word, text or email files.",
-    size: "Over 500 MB. Tell the desk in Messages and we’ll help.", empty: "This file is empty. Choose the full file.",
+    get size() { return startStage() ? "Over 500 MB. Tell the desk below and we’ll help." : "Over 500 MB. Tell the desk in Messages and we’ll help."; }, empty: "This file is empty. Choose the full file.",
     folder: "That’s a folder. Choose the files inside it.", read: "Couldn’t read this file. Choose it again.",
     count: "Up to 30 files at a time. Add the rest after these finish.", network: "Sending stopped. Check your connection.",
     server: "Couldn’t send this one.", checking: "We’re checking your files."
@@ -5652,7 +5708,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         }
       } else if (r.state === "failed") {
         line.append(fileWords[r.error] + " ", fileButton("Try again", () => { r.state = "waiting"; pumpFiles(); }));
-        if (r.error === "server") line.append(" · still failing? Tell the desk in Messages.");
+        if (r.error === "server") line.append(startStage() ? " · still failing? Tell the desk below." : " · still failing? Tell the desk in Messages.");
       } else line.textContent = r.state === "refused" ? fileWords[r.error] : r.state === "waiting" ? "Waiting…" : "Sending… " + percent + "%";
       li.appendChild(line); return li;
     });
