@@ -1775,6 +1775,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       !!reportPathQuestion(form) && questions.every(function (q) { return q.id === "report_path"; });
   }
   function customerStart() { return !ACTOR && stage === "open" && isStartForm(F, D); }
+  function startStage() { return stage === "open" && isStartForm(F, D); }   // the Start stage in either view (customer or desk): it keeps the live form's look
   // A READY from an older page may be answers only. A fresh, verified Start tap is known in this page session.
   var explicitReady = null;
   function startReceived() {
@@ -4340,11 +4341,18 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var box = $("order"), callsBox = $("calls"), nowRow = $("now").closest(".now-row");
     box.textContent = "";
     var facts = $("order-facts");   // trim: order numbers, client and accepted date sit in the Order details fold at the bottom
-    facts.textContent = ""; $("order-details").hidden = false;
+    // Start stage: as the live form. No bottom fold; Prices and terms sits in the Start card, History is its own card.
+    var live = startStage(), fold = $("order-details"), foldBody = fold.querySelector(".fold-body"), accept = el("p", { id: "acceptance", cls: "note", hidden: true });
+    facts.textContent = ""; fold.hidden = live;
+    if (live === ($("history").parentNode === foldBody)) {
+      if (live) { $("start-email").after($("prices-terms")); $("changes-closed-bottom").before($("history")); }
+      else foldBody.append($("prices-terms"), $("history"));
+      $("history").className = live ? "card history" : "";
+    }
     function detail(k, v) { if (v) facts.appendChild(el("p", null, [el("b", { text: k + ": " }), v])); }
     detail("Order", [O.code, O.order_id].filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(" · "));
     detail("Client", O.client);
-    facts.appendChild(el("p", { id: "acceptance", cls: "note", hidden: true }));
+    if (!live) facts.appendChild(accept);
     var head = box.appendChild(el("div", { cls: "order-head" }));
     var returned = D.stage === "returned" && (D.house_prompts || {}).lane !== "review";
     callsBox.textContent = ""; callsBox.hidden = true;
@@ -4366,13 +4374,20 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     function fact(k, v, parent) { if (v) (parent || box).appendChild(el("div", { cls: "order-fact" }, [el("b", { text: k + ": " }), v])); }
     if (startPage()) {
       head.appendChild(el("h1", {text:reportPathQuestion() ? String(O.property || "").split(",")[0] : O.property}));
+      if (!reportPathQuestion()) {
+        head.appendChild(el("p",{cls:"order-meta",text:[O.code].filter(Boolean).join(" · ")}));
+        if (O.client) head.appendChild(el("details",null,[el("summary",{text:"Order details"}),el("p",{text:O.client})]));
+      }
       head.appendChild(nowRow);
     } else {
+    if (live) fact("Order", [O.code, O.order_id].filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(" · "), head);
     head.appendChild(nowRow);
     fact("Property", O.property);
+    if (live) fact("Client", O.client);
     }
-    box.appendChild(statusLine); box.appendChild(pay);
+    box.appendChild(statusLine); if (live) $("start-gaps").after(pay); else box.appendChild(pay);
     box.appendChild(el("p", { id: "quote", cls: "note", text: "" }));
+    if (live) box.appendChild(accept);
     paintStatusLine();
     if (!returned && !minimalCalls() && D.public_note && D.note_kind !== "not_ready" && !(startPage() && (stillMissing().includes(D.public_note.trim()) || laneOptions(F).some(function (o) { return o.label === D.public_note; })))) box.appendChild(rich(D.public_note, "note", false, lane));
   }
@@ -4639,7 +4654,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var list = $("stage-list"); list.hidden = startPage() || !(s.missing || []).length; list.textContent = "";
     (s.missing || []).forEach(function (m) { list.appendChild(el("li", { text: cap(serviceText(m)) })); });
   }
-  $("stage-more").addEventListener("click", function () { $("order-details").open = true; $("order-details").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  $("stage-more").addEventListener("click", function () { var d = $("order-details"); d.open = true; (d.hidden ? $("order") : d).scrollIntoView({ behavior: "smooth", block: "start" }); });
 
 
 
@@ -5524,7 +5539,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function paintFeedback() {
     if (!state) return;
     $("feedback").hidden = !online || readOnly;
-    var home = startPage() ? $("action") : $("notready");   // Start page: Messages sits under the Start card
+    var home = startStage() ? $("action") : $("notready");   // Start stage: Messages sits under the Start card
     if (home.nextElementSibling !== $("feedback")) home.after($("feedback"));
     $("files-footer").hidden = $("feedback").hidden;
     var next = newOrderLink();
