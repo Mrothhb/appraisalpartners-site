@@ -1158,6 +1158,9 @@ body.rv-change-on #post-open { display: none; }
 #feedback-list, #feedback-earlier-list { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
 #feedback li { margin: 0 0 var(--s-4); white-space: pre-wrap; overflow-wrap: anywhere; }
 #feedback li .note { display: block; margin: 0; }
+/* Who wrote it, by the name's color: Desk blue, Matt, Tim and Dave dark, the customer the note grey. */
+#feedback li b.desk { color: var(--primary); }
+#feedback li b.staff { color: var(--ink); }
 #feedback-earlier { margin: 0 0 var(--s-4); }
 #feedback-earlier > summary { margin: 0 0 var(--s-3); }
 </style>
@@ -5547,21 +5550,21 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("feedback-send").disabled = $("feedback-text").disabled = feedbackBusy || readOnly || !online;
     $("feedback-send").textContent = feedbackBusy ? "Sending…" : "Send";
     // The conversation, oldest first: his messages, the desk's replies, and desk notes that answer no message.
-    var thread = [];
+    var thread = [], me = ACTOR === "desk" ? String(O.client || "").trim().split(/\s+/)[0].replace(/[,;:]+$/, "") || "Customer" : "You";
     Object.keys(state.answers || {}).filter(function(k){return /^q_fb_[a-z0-9_]+$/.test(k);}).sort().forEach(function(k){
       try { var entry = JSON.parse(state.answers[k]);
-        if (entry && typeof entry.text === "string") thread.push({ who: "You", at: entry.at, text: entry.text });
+        if (entry && typeof entry.text === "string") thread.push({ who: me, at: entry.at, text: entry.text });
       } catch(e) {}
     });
-    deskEntries().forEach(function (e) { thread.push({ who: "Desk", at: e.at, text: e.text }); });
+    deskEntries().forEach(function (e) { var staff = { matt: "Matt", tim: "Tim", dave: "Dave" }[String(e.by || "").toLowerCase()]; thread.push({ who: staff || "Desk", kind: staff ? "staff" : "desk", at: e.at, text: e.text }); });
     // His change requests, and our answer to the latest one when the page has it.
-    (state.post_changes || []).forEach(function (p) { if (p && typeof p.text === "string") thread.push({ who: "You", at: p.at, text: p.text }); });
+    (state.post_changes || []).forEach(function (p) { if (p && typeof p.text === "string") thread.push({ who: me, at: p.at, text: p.text }); });
     var ch = changeState(), said = ch && !ch.request.pending && (ch.kind === "answered" ? changeWords(ch).filter(Boolean).join(" ") : ch.reason);
-    if (said) thread.push({ who: "Desk", at: (D.change_answer || {}).at || ch.at || ch.request.at, text: said });
+    if (said) thread.push({ who: "Desk", kind: "desk", at: (D.change_answer || {}).at || ch.at || ch.request.at, text: said });
     thread = thread.map(function (m, i) { return { m: m, i: i, t: Date.parse(m.at) || 0 }; })
       .sort(function (a, b) { return a.t - b.t || a.i - b.i; }).map(function (x) { return x.m; });
     var early = thread.slice(0, Math.max(0, thread.length - 5));   // the newest 5 show; the rest sit in the fold
-    function row(m) { return el("li", null, [el("span", { cls: "note" }, [el("b", { text: m.who }), when(m.at) ? " · " + when(m.at) : ""]), m.text]); }
+    function row(m) { return el("li", null, [el("span", { cls: "note" }, [el("b", { text: m.who, cls: m.kind || "" }), when(m.at) ? " · " + when(m.at) : ""]), m.text]); }
     $("feedback-earlier-list").textContent = ""; $("feedback-list").textContent = "";
     early.forEach(function (m) { $("feedback-earlier-list").appendChild(row(m)); });
     thread.slice(early.length).forEach(function (m) { $("feedback-list").appendChild(row(m)); });
