@@ -1308,7 +1308,6 @@ body.rv-change-on #post-open { display: none; }
 
 
         <li class="final"><span><b>Please note: Your report doesn’t begin until your work file is complete and ready.</b> Inspection, sketch and photos all in. Changes after that are revisions.</span></li>
-        <li class="time"><span><b>Within 24 hours, usually less than 8,</b> plus your review and any fixes.</span></li>
 
         <li class="rounds"><span><b>One change round, then we ship.</b> Send every change you need at once.<span id="rounds-price"> Anything after that you can edit in your TOTAL, or we do it as a revision ($18).</span></span></li>
         <li class="tip"><span><b>Best way:</b> line up several orders, tap Start on each, and step away.</span></li>
@@ -1316,7 +1315,7 @@ body.rv-change-on #post-open { display: none; }
     </div>
     <p class="status-help" id="help"></p>
     <p class="note" id="final-file" hidden><b>Your report doesn’t begin until your work file is complete and ready.</b> Inspection, sketch and photos all in. Changes after that are revisions.</p>
-    <p class="note" id="selfservice-timing" hidden>A report comes back within 24 hours, usually less than 8, plus your review and any fixes. Best way: line up several orders, tap Start on each, and step away.</p>
+    <p class="note" id="selfservice-timing" hidden>Best way: line up several orders, tap Start on each, and step away.</p>
     <p id="usage-lock" role="status" hidden></p>
     <p class="start-lock" id="start-missing" role="status" hidden></p>
     <p class="optional-line" id="optional-line" hidden>Everything else is optional.</p>
@@ -1352,7 +1351,6 @@ body.rv-change-on #post-open { display: none; }
     <p class="start-email" id="start-email" hidden>Questions? Email <a href="mailto:desk@aandap.com">desk@aandap.com</a></p>
 
 
-    <p class="terms-line reply-time" data-reply-time hidden>The desk replies within minutes, and most questions and issues are handled within a few minutes to an hour or two.</p>
     <button type="button" class="link-btn" id="save-calls" hidden>Save and finish later</button>
     <p class="sync-note" id="sync-note" role="status" hidden></p>
     <div id="banner" aria-live="polite"></div>
@@ -2299,11 +2297,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
 
     var lane = start.quote.lane, self = lane.indexOf("self-service") === 0;
-    $("chosen-quote").hidden = self;   // no due date, ready date or rush: the turnaround line only
+    $("chosen-quote").hidden = true;   // no due date, ready date, rush or turnaround line
     $("chosen-note").textContent = self ? "To change your option, reply to desk@aandap.com." : "To change your service, reply to desk@aandap.com.";
     if (self) { $("chosen-lane").textContent = "Chosen: " + [laneTitle(lane), start.quote.price].filter(Boolean).join(" · "); return; }
     $("chosen-lane").textContent = "Chosen: " + (serviceName(lane) || lane);
-    $("chosen-quote").textContent = "Reviewed: 1 to 2 working days for most orders.";
   }
   var STANDARD_DAYS = 2;
   function workdays(from, n) {   // n working days after this day (Mon-Fri)
@@ -3258,8 +3255,6 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         var node = $(id), mark = document.createComment(id);
         node.before(mark); fold.appendChild(node); policyPlaces.push([mark,node]);
       });
-      var reply = $("action").querySelector("[data-reply-time]");
-      var mark = document.createComment("reply time"); reply.before(mark); fold.appendChild(reply); policyPlaces.push([mark,reply]);
     } else if (!active) {
       policyPlaces.splice(0).forEach(function (pair) { pair[0].replaceWith(pair[1]); });
     }
@@ -3449,10 +3444,6 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (r.price) table.appendChild(el("tr", null, [el("th", { scope: "row", text: r.label }), el("td", { text: r.price })]));
       });
       box.appendChild(table);
-      var turnLines = [];
-      if (options.some(function (o) { return !/^self-service/.test(o.id); })) turnLines.push("Reviewed: 1 to 2 working days for most orders.");
-      if (options.some(function (o) { return /^self-service/.test(o.id); })) turnLines.push("Self-service: within 24 hours, usually less than 8.");
-      turnLines.forEach(function (t) { box.appendChild(el("p", { cls: "note turn-time", text: t })); });
     }
     if (!startPage() && options.some(function (o) { return newTerms(o.terms); }))
       box.appendChild(el("p", { cls: "note", text: "Our mistakes are fixed free. Swapping comps you picked, or heavy rework from missing or wrong info, is quoted first." }));
@@ -3684,7 +3675,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
                              "A change round: your corrections and adjustments to the report as built.",
                              "Other changes follow your order’s accepted scope, included revisions and terms."];
     cover.appendChild(el("div", null, closed ? [el("p", null, [el("b", { text: "Our mistakes are still fixed free." })]), el("p", { text: "Email desk@aandap.com." })]
-                                             : [el("p", null, [el("b", { text: "What a change round covers" })]), el("ul", null, covers.map(function (l) { return el("li", { text: l }); }))]));
+                                             : [el("details", null, [el("summary", null, [el("b", { text: "What a change round covers" })]), el("ul", null, covers.map(function (l) { return el("li", { text: l }); }))])]));
     var box = $("rounds-line"), t = roundsText("below");
     box.hidden = !show; box.className = "banner " + (closed ? "closed" : "rounds"); box.textContent = "";
     $("rounds-mini").hidden = true;
@@ -4910,7 +4901,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (stage === "open") {
       if (startReceived() && !state.go) return ["Start received", [], ""];
       if (inProduction()) {
-        if (D.progress && (D.progress.started_at || D.progress.step)) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review. Self-service: within 24 hours, usually less than 8."], ""];
+        if (D.progress && (D.progress.started_at || D.progress.step)) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review."], ""];
         return stillMissing().length ? ["What to do now", ["Add what’s missing below.", "Save your report in TOTAL.", "That’s it. We begin as soon as your saved file checks out. Later changes are revisions."], ""]
                        : ["Nothing to do right now", ["Your Start is in. We begin as soon as your saved file checks out. Later changes are revisions.", "We’ll email you when your report is ready to review."], ""];
       }
@@ -5024,7 +5015,6 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (selfLane()) p.appendChild(document.createTextNode(" and ")), p.appendChild(el("a", { href: SELF_NOTICE, target: "_blank", rel: "noopener noreferrer", text: "Self-service notice" }));
       p.appendChild(document.createTextNode("."));
     });
-    document.querySelectorAll("[data-reply-time]").forEach(function (p) { p.hidden = (D.house_prompts || {}).lane === "review"; });
     var accepted = acceptance();
     $("acceptance").hidden = !!startRecord() || !accepted;
     $("acceptance").textContent = accepted ? "Accepted " + new Date(accepted.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
