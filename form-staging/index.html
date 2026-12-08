@@ -976,7 +976,7 @@ details.pc-fold > .card:last-child {margin-bottom:var(--s-3);}
   line-height: 1.4;
   color: #7a4300;
 }
-.rv-know-panel > p, .rv-know-panel > ol { max-inline-size: 72ch; }
+.rv-know-panel > p, .rv-know-panel > ol, .rv-know-panel > ul { max-inline-size: 72ch; }
 .rv-know-panel > .rv-know-lender, .rv-know-panel > .rv-lender, #calls .memo .rv-know-panel > .rv-know-lender {
   margin: 0 0 var(--s-3);
   padding: var(--s-3) var(--s-4);
@@ -989,6 +989,9 @@ details.pc-fold > .card:last-child {margin-bottom:var(--s-3);}
 }
 .rv-know-panel > .rv-know-lender > b, .rv-know-panel > .rv-lender > b { display: block; font-size: 15px; font-weight: 700; color: #7a4300; }
 .rv-know-panel > .rv-know-carried, #calls .memo .rv-know-panel > .rv-know-carried { margin: 0 0 var(--s-4); font-size: 15px; line-height: 1.5; color: #1c1c1c; }
+.rv-know-panel > .rv-know-notes, #calls .memo .rv-know-panel > .rv-know-notes { margin: 0 0 var(--s-4); padding: 0 0 0 20px; list-style: disc; font-size: 15px; line-height: 1.5; color: #1c1c1c; }
+#calls .memo .rv-know-notes > li { margin: 0; padding: 0; font-size: 15px; line-height: 1.5; }
+#calls .memo .rv-know-notes > li::marker { color: inherit; }
 .rv-know-panel > .rv-list { margin-block: 0; }
 .rv-know-panel > .rv-know-list { margin: 0; padding: 0; list-style: none; }
 #calls .rv-know-list > li { margin: 0; padding: 10px 0 0; border-top: 1px solid #ecd3a8; }
@@ -4216,8 +4219,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return usable(all) ? all : done;
   }
   function reviewKnowPanel(level, titleId) {
+    var raw = (D.review || {}).notes, notes = (Array.isArray(raw) ? raw : []).filter(function (n) { return typeof n === "string" && n.trim(); }).slice(0, 8);
     return el("section", { cls: "rv-know-panel", "aria-labelledby": titleId }, [
       el(level, { cls: "rv-know-heading", id: titleId, text: "Things you should know" }),
+      notes.length ? el("ul", { cls: "rv-know-notes" }, notes.map(function (n) { return el("li", { text: n.trim() }); })) : null,
       el("p", { cls: "rv-know-sub", text: "What an underwriter or reviewer might question" })
     ]);
   }
