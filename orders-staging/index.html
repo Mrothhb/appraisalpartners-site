@@ -1,0 +1,1324 @@
+<!doctype html>
+<html lang="en" data-build="20261205names">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>desk · Orders</title>
+<link rel="icon" href="../assets/aap-favicon.png">
+<style>
+@font-face { font-family: "Open Sans"; font-style: normal; font-weight: 300 800; font-display: swap; src: url("../assets/open-sans.woff2") format("woff2"); }
+@font-face { font-family: "Schibsted Grotesk"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/schibsted-grotesk-700.ttf") format("truetype"); }
+:root {
+  --font: "Open Sans", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --display: "Schibsted Grotesk", var(--font);
+  --ink: #1c1c1c; --ink-2: #444444; --canvas: #f3f3f5; --field-off: #f4f5f5; --line: #e3e3e3; --line-2: #cccccc;
+  --primary: #0a6ec1; --primary-hover: #085ea6; --primary-active: #074f8c; --tint: #eaf3fb; --tint-line: #d5e6f5;
+  --success-ink: #236b1f; --success-bg: #ecf6e8; --success-line: #cfe6c7; --success-edge: #50a81e;
+  --warning-bg: #fdf3e1; --warning-edge: #e5a53a; --warning-ink: #7a4300; --warning-line: #f1dcb0;
+  --danger: #a72a2a; --danger-bg: #fdf3f3; --bar: #0d2a46; --bar-bg: linear-gradient(90deg, #016195, #0073ae 50%, #017dbd); --bar-h: 64px; --focus: #0a6ec1;
+  --r-1: 2px; --r-2: 4px; --r-3: 6px; --r-full: 999px;
+  --shadow-2: 0 24px 48px -28px rgba(13,42,70,.35), 0 1px 2px rgba(13,42,70,.10);
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+  --gutter: 24px; --dur: 150ms; --ease: cubic-bezier(.2,0,.2,1);
+  --go: #2b7e26; --go-hover: #236b1f;
+}
+@media (max-width: 720px) { :root { --gutter: 16px; } }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; background: #fff; color: var(--ink); font: 400 18px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3 { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+a { color: var(--primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--primary-hover); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-1); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 var(--gutter); }
+.col { max-width: 720px; margin: 0 auto; padding: 0 var(--gutter) 96px; }
+.meta { font-size: 16px; color: var(--ink-2); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 48px; padding: 0 var(--s-5); border: 1px solid var(--primary); border-radius: var(--r-2); background: var(--primary); color: #fff; font: 600 18px/1.2 var(--font); text-decoration: none; text-align: center; cursor: pointer; transition: background var(--dur) var(--ease); }
+.btn:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+.btn:active { background: var(--primary-active); }
+.btn.ghost { background: #fff; color: var(--primary); }
+.btn.ghost:hover { background: var(--tint); color: var(--primary-hover); }
+.btn svg { width: 20px; height: 20px; flex: none; }
+.acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.link-btn { padding: 0; min-height: 48px; border: 0; background: none; color: var(--primary); font: 600 16px/1.5 var(--font); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+.appbar { background: var(--bar-bg); color: #fff; min-height: var(--bar-h); }
+.appbar .wrap { display: flex; align-items: center; gap: var(--s-4); min-height: var(--bar-h); }
+/* Brand */
+.brand { display: flex; align-items: center; gap: var(--s-3); color: #fff; text-decoration: none; min-height: 48px; flex: none; }
+.brand img { width: auto; height: 33px; }
+.brand span { display: grid; }
+.brand b { font: 700 27px/1.05 var(--display); }
+.brand i { font: italic 400 11px/1.05 var(--font); color: #cfe0f0; letter-spacing: .3px; }
+@media (max-width: 600px) { .brand img { height: 26px; } .brand b { font-size: 22px; } }
+/* End brand */
+.nav { display: flex; gap: var(--s-2); margin-left: var(--s-10); }
+.nav a, .tabs a { color: #fff; text-decoration: none; font: 600 16px/1.2 var(--font); min-height: 48px; padding: 0 var(--s-4); display: inline-flex; align-items: center; white-space: nowrap; }
+.nav a:hover, .tabs a:hover { color: #fff; background: rgba(0,0,0,.12); }
+.nav a[aria-current], .tabs a[aria-current] { color: #fff; box-shadow: inset 0 -3px 0 #fff; }
+.appbar .right { margin-left: auto; display: flex; align-items: center; gap: var(--s-4); }
+.who { font: 700 16px/1.2 var(--font); white-space: nowrap; }
+.tabs { background: var(--bar-bg); border-top: 1px solid rgba(255,255,255,.12); }
+.tabs .wrap { display: flex; flex-wrap: wrap; }
+@media (min-width: 1200px) { .tabs { display: none; } }
+@media (max-width: 1199px) { .nav { display: none; } }
+
+.gate { max-width: 720px; margin: var(--s-8) auto; padding: 0 var(--gutter); color: var(--ink-2); }
+.top { padding: var(--s-6) 0 var(--s-4); }
+.top h1 { font: 700 30px/1.2 var(--display); letter-spacing: -.015em; color: var(--bar); margin: 0 0 var(--s-2); }
+.top p { max-width: 60ch; }
+.sec { padding: var(--s-6) 0; }
+.sec + .sec { border-top: 1px solid var(--line); }
+.sec > h2 { font: 700 18px/1.4 var(--font); color: var(--bar); margin: 0 0 var(--s-4); display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); flex-wrap: wrap; }
+.sec > h2 a { font-size: 16px; font-weight: 600; }
+.find { display: flex; align-items: center; gap: var(--s-2); border: 1px solid var(--line-2); border-radius: var(--r-2); padding: 0 var(--s-4); min-height: 48px; margin-bottom: var(--s-4); }
+.find input { flex: 1; border: 0; outline: 0; font: 400 18px/1.5 var(--font); min-width: 0; background: transparent; }
+.find svg { width: 20px; height: 20px; color: var(--ink-2); flex: none; }
+.empty { color: var(--ink-2); }
+
+#needs { scroll-margin-top: calc(var(--bar-h) + 16px); }
+.todo { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-4) var(--s-5); border: 2px solid var(--warning-line); border-left: 8px solid var(--warning-edge); border-radius: var(--r-2); background: var(--warning-bg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.todo + .todo { margin-top: var(--s-3); }
+.todo p { overflow-wrap: anywhere; }
+.todo p b { font: 700 20px/1.3 var(--display); color: var(--bar); display: block; }
+.todo .btn { flex: none; }
+
+.rows { display: grid; gap: var(--s-2); }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 2px var(--s-4); align-items: start;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-2); background: #fff; color: inherit; text-decoration: none; min-height: 48px;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.row:hover, .row:focus-within { background: var(--tint); border-color: var(--tint-line); cursor: pointer; }
+.row .street { grid-column: 1; grid-row: 1; font: 700 17px/1.3 var(--display); letter-spacing: -.01em; color: var(--bar); overflow-wrap: anywhere; }
+.row .street { text-decoration: none; }
+.row a.street::after { content: ""; position: absolute; inset: 0; }
+.row .meta { grid-column: 1; grid-row: 2; font: 400 14px/1.4 var(--font); color: var(--ink-2); overflow-wrap: anywhere; }
+.row .state { grid-column: 2; grid-row: 1; text-align: right; font: 600 15px/1.4 var(--font); color: var(--ink-2); white-space: nowrap; padding-top: 2px; }
+.row[data-tone="ready"] .state { color: var(--bar); font-weight: 700; }
+.row[data-tone="you"] .state { color: var(--warning-ink); font-weight: 700; }
+.row .act { grid-column: 2; grid-row: 2 / span 2; pointer-events: none; position: relative; z-index: 1; display: flex; justify-content: flex-end; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin-top: 2px; }
+.row .act .mini { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--primary); border-radius: var(--r-2); background: var(--primary); color: #fff; font: 600 15px/1.2 var(--font); text-decoration: none; cursor: pointer; }
+.row .act .mini:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.row .act .dl { font: 600 15px/1.4 var(--font); color: var(--primary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.row .act .dl:hover { color: var(--primary-hover); }
+@media (max-width: 600px) {
+  .row { grid-template-columns: minmax(0, 1fr) fit-content(40%); gap: 2px var(--s-3); padding: 10px 12px; }
+  .row .meta { grid-column: 1 / -1; }
+  .row .state { white-space: normal; font-size: 14px; }
+  .row .act { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; margin-top: var(--s-2); }
+}
+.foot-note { margin-top: var(--s-4); font-size: 15px; color: var(--ink-2); }
+
+
+.row .act > * { pointer-events: auto; }
+.row .state b { font-weight: inherit; }
+.back { display: inline-block; margin: var(--s-4) 0 0; font: 600 16px/1.5 var(--font); text-decoration: none; }
+.op h1 { font: 700 26px/1.2 var(--display); letter-spacing: -.015em; color: var(--bar); margin-top: var(--s-2); }
+.op .meta { font-size: 15px; color: var(--ink-2); margin-top: 2px; }
+.op .status { margin-top: var(--s-4); font: 400 18px/1.5 var(--font); }
+.op .status b { color: var(--bar); font-weight: 700; margin-right: var(--s-2); }
+.op .more { display: grid; gap: var(--s-3); margin-top: var(--s-3); }
+.op .acts { margin-top: var(--s-3); }
+.op h2 { margin-top: var(--s-6); font: 700 18px/1.4 var(--font); color: var(--bar); }
+.reply-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; vertical-align: middle; border-radius: 10px; background: #d92d20; color: #fff; font: 700 12px/1 var(--font); box-shadow: 0 0 0 2px #fff; }
+.msg-banner { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; margin: 0; padding: 10px 16px; background: #fdecec; color: #8f1f1f; font-weight: 600; border-bottom: 2px solid #d92d20; }
+.msg-banner[hidden] { display: none; }
+.msg-banner-btn { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 4px; background: #d92d20; color: #fff; font: 600 15px/1 var(--font); cursor: pointer; }
+.balance { color: var(--warning-ink); font-weight: 600; }
+details.hist summary { cursor: pointer; font-weight: 600; min-height: 48px; display: flex; align-items: center; gap: var(--s-2); list-style: none; }
+details.hist summary::-webkit-details-marker { display: none; }
+details.hist summary::before { content: "\25B8"; color: var(--ink-2); }
+details.hist[open] summary::before { content: "\25BE"; }
+details.hist .acts { padding: var(--s-2) 0; align-items: center; }
+
+.bar { height: 14px; border-radius: var(--r-full); background: var(--field-off); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+.inv { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); padding: var(--s-4) 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.inv .l b { font: 700 20px/1.3 var(--display); color: var(--bar); display: block; }
+.inv .l span { display: block; font-size: 16px; color: var(--ink-2); }
+.inv.due .l span.st { color: var(--warning-ink); font-weight: 600; }
+.inv .r { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+
+.help li { border-bottom: 1px solid var(--line); }
+.help summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; padding: var(--s-2) 0; font: 700 20px/1.3 var(--display); color: var(--primary); list-style: none; }
+.help summary::-webkit-details-marker { display: none; }
+.help ol { padding: 0 0 var(--s-4) var(--s-6); list-style: decimal; display: grid; gap: var(--s-1); }
+.help .more { padding: 0 0 var(--s-4); }
+
+footer.site { border-top: 1px solid var(--line); padding: var(--s-6) 0 96px; color: var(--ink-2); font-size: 16px; }
+footer.site .wrap { max-width: 720px; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+footer.site a { color: var(--ink-2); }
+
+.notice { margin: var(--s-6) 0 0; padding: var(--s-4) var(--s-5); border: 1px solid var(--warning-line); border-left: 4px solid var(--warning-edge); border-radius: var(--r-2); background: var(--warning-bg); color: var(--warning-ink); display: grid; gap: var(--s-2); }
+.notice q { quotes: "\201C" "\201D"; color: var(--ink); }
+.notice.start { color: var(--warning-ink); border-left-width: 6px; gap: var(--s-1); } .notice.start h2 { font: 700 18px/1.4 var(--font); }
+.status { font-size: 16px; color: var(--ink-2); }
+.status.bad { color: var(--warning-ink); font-weight: 600; }
+.rev { display: grid; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-2); }
+.rev label { display: grid; gap: var(--s-1); font-weight: 600; }
+.rev textarea, .rev input { width: 100%; min-height: 48px; padding: var(--s-3) var(--s-4); border: 1px solid var(--line-2); border-radius: var(--r-2); font: 400 18px/1.5 var(--font); }
+.rev textarea { min-height: 96px; resize: vertical; }
+.orow { border-bottom: 1px solid var(--line); }
+.orow .row { border-bottom: 0; }
+.orow .acts { padding: 0 0 var(--s-4); }
+.nav a.newbtn, .tabs a.newbtn { background: var(--go); color: #fff; border: 2px solid #fff; border-radius: var(--r-2); margin: 4px 0 4px var(--s-2); min-height: 48px; padding: 0 var(--s-5); font: 700 18px/1.2 var(--font); box-shadow: 0 2px 6px rgba(13,42,70,.35); }
+.nav a.newbtn:hover, .tabs a.newbtn:hover { background: var(--go-hover); color: #fff; }
+.nav a.newbtn[aria-current], .tabs a.newbtn[aria-current] { background: var(--go-hover); box-shadow: inset 0 -4px 0 #fff, 0 2px 6px rgba(13,42,70,.35); }
+.nav a.newbtn:focus-visible, .tabs a.newbtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.nav .msgbtn, .tabs .msgbtn { background: transparent; color: #fff; border: 2px solid #fff; border-radius: var(--r-2); margin: 4px 0 4px var(--s-2); min-height: 48px; padding: 0 var(--s-4); font: 700 16px/1.2 var(--font); white-space: nowrap; cursor: pointer; }
+.nav .msgbtn:hover, .tabs .msgbtn:hover { background: rgba(0,0,0,.12); }
+.nav .msgbtn:focus-visible, .tabs .msgbtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+dialog.msgbox { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: var(--s-5); border: 1px solid var(--line-2); border-radius: var(--r-3); box-shadow: var(--shadow-2); color: var(--ink); background: #fff; }
+dialog.msgbox[open] { display: grid; gap: var(--s-3); }
+dialog.msgbox:not([open]) { display: none; }
+dialog.msgbox::backdrop { background: rgba(13,42,70,.45); }
+.msgbox label { font-weight: 600; }
+.msgbox textarea { width: 100%; min-height: 120px; padding: var(--s-3) var(--s-4); border: 1px solid var(--line-2); border-radius: var(--r-2); font: 400 18px/1.5 var(--font); resize: vertical; }
+.msglog { display: grid; gap: var(--s-2); max-height: 40vh; overflow: auto; font-size: 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.talk { position: relative; display: inline-block; flex: none; width: 120px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: #fff; cursor: pointer; align-self: center; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.talk-base { position: absolute; left: 0; top: 12px; width: 120px; height: 29px; border-radius: 999px; background: radial-gradient(ellipse at 50% 38%, #0a5fa8 0%, #0a6ec1 52%, #1d83d4 80%, #0d72c4 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.22), inset 0 2px 4px rgba(13,42,70,.35), 0 3px 0 #08599e, 0 6px 6px -4px rgba(13,42,70,.55); }
+.talk-hl { position: absolute; bottom: 4px; width: 12px; height: 4px; border-radius: 50%; background: rgba(255,255,255,.4); }
+.talk-hl-l { left: 10px; transform: rotate(28deg); }
+.talk-hl-r { right: 10px; transform: rotate(-28deg); }
+.talk-cap { position: absolute; left: 8px; top: 8px; width: 104px; height: 25px; border-radius: 999px; display: grid; place-items: center; background: radial-gradient(80% 60% at 35% 25%, rgba(255,255,255,.2), rgba(255,255,255,0) 60%), linear-gradient(165deg, #2a8ad8 0%, #1279c9 40%, #0a6ec1 70%, #0966b5 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 0 #0858a0, 0 5px 0 #0d2a46, 0 6px 2px rgba(13,42,70,.35); transition: transform 80ms, box-shadow 80ms; }
+.talk:active .talk-cap { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 1px 0 #0858a0, 0 2px 0 #0d2a46, 0 3px 1px rgba(13,42,70,.35); }
+.talk-txt { font: 800 15px/1 var(--font); letter-spacing: .06em; color: #fff; text-shadow: 0 1px 1px rgba(13,42,70,.7); transform: translateY(1px) scaleY(.86); }
+.talk:hover .talk-base, .talk:hover .talk-cap { filter: brightness(1.06); }
+@media (prefers-reduced-motion: reduce) { .talk-cap { transition: none; } }
+.talk svg { width: 22px; height: 22px; flex: none; }
+.right .talk { margin-right: var(--s-2); }
+.right .talk:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (min-width: 1200px) { .appbar { position: sticky; top: 0; z-index: 20; } }
+@media (max-width: 600px) { .appbar .talk { display: none; } }
+html.aap-agent-unread .talk::after { content: ""; position: absolute; top: 4px; right: 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--warning-edge); box-shadow: 0 0 0 2px #fff; }
+.talk[hidden] { display: none; }
+.rowagent { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 48px; color: #005ea8; font: 600 16px/1.2 var(--font); text-decoration: none; white-space: nowrap; }
+.rowagent svg { width: 18px; height: 18px; flex: none; } a.rowagent:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rowagent.soon { color: var(--ink-2); cursor: default; }
+.orow > .rowagent { display: flex; width: max-content; margin: calc(-1 * var(--s-3)) 0 var(--s-2) auto; }
+.up { display: grid; gap: var(--s-3); }
+.drop { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-3) var(--s-4); border: 2px dashed #7fb0dc; border-radius: var(--r-2); background: var(--tint); }
+.drop.over { border-color: var(--primary); background: var(--tint); }
+.drop p { color: var(--ink-2); }
+.drop input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.uplist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.uplist li { display: grid; gap: var(--s-1); }
+.uplist .nm { font-weight: 600; overflow-wrap: anywhere; }
+.uplist .bar { height: 10px; }
+.uplist .bar[data-level="done"] i { background: var(--success-edge); }
+.uplist .st { font-size: 16px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); align-items: center; }
+.uplist .st.ok { color: var(--success-ink); font-weight: 600; }
+.uplist .st.bad { color: var(--warning-ink); font-weight: 600; }
+.link-btn { background: none; border: 0; padding: 0; min-height: 48px; color: var(--primary); font: 600 16px/1.2 var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.todo.files { flex-direction: column; align-items: stretch; }
+.orow .up { padding: 0 0 var(--s-4); }
+@media (max-width: 600px) {
+  .drop { border: 0; padding: 0; background: none; }
+  .drop p { display: none; }
+  .drop .btn { flex: 1 1 100%; }
+  .todo { flex-direction: column; align-items: stretch; gap: var(--s-3); }
+  .acts .btn { flex: 1 1 100%; }
+  .inv { flex-direction: column; align-items: stretch; }
+  .inv .r .btn { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, body.solo .aap-agent-launch { display: none !important; }
+.brand b .dot { display: inline; color: #6fe0d4; }
+.notice.start ol { margin: 4px 0 0; padding-left: 26px; list-style: decimal outside; }
+.notice.start ol li { display: list-item; margin: 3px 0; }
+.needs-you { margin-bottom: var(--s-4); }
+.needs-you a { display: inline-block; padding: 6px 0; color: inherit; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="icon-talk" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 8.5h8M8 11.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+<header class="appbar">
+  <div class="wrap">
+    <!-- Brand -->
+    <a class="brand" href="#orders" aria-label="desk, Appraisal Partners. Orders"><img src="../assets/aap-mark-light.svg" alt="" width="57" height="33"><span><b>desk<span class="dot">.</span></b><i>Appraisal Partners</i></span></a>
+    <!-- End brand -->
+    <span class="who" id="preview-tag" role="status" aria-live="polite">Preview</span>
+    <nav class="nav" id="nav" aria-label="Orders pages"></nav>
+    <div class="right"><span class="who" id="who"></span></div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Orders pages, phone"><div class="wrap" id="tabs"></div></nav>
+<p class="msg-banner" id="msg-banner" role="status" hidden><span id="msg-banner-text"></span> <button type="button" class="msg-banner-btn" id="msg-banner-btn">Read it</button></p>
+<p class="gate" id="gate" aria-live="polite">Loading…</p>
+<main class="col" id="main" hidden></main>
+<footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
+
+<script>
+// Preview copy: reading works as on the live page; every write is off and shows "Preview only".
+function previewOnly() { var tag = document.getElementById("preview-tag"); if (tag) tag.textContent = "Preview only"; }
+(() => {
+  // Nothing but a read leaves the page, whatever code asks.
+  const realFetch = window.fetch;
+  window.fetch = function (input, init) {
+    const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+    if (method !== "GET" && method !== "HEAD") { previewOnly(); return Promise.reject(new Error("Preview only")); }
+    return realFetch.apply(this, arguments);
+  };
+  const xhrOpen = XMLHttpRequest.prototype.open, xhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method) { this.previewWrite = !/^(?:GET|HEAD)$/i.test(String(method)); return xhrOpen.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function () { if (this.previewWrite) { previewOnly(); this.abort(); return; } return xhrSend.apply(this, arguments); };
+  try { navigator.sendBeacon = function () { previewOnly(); return false; }; } catch (e) {}
+  HTMLFormElement.prototype.submit = function () { previewOnly(); };
+  window.addEventListener("submit", function (event) { event.preventDefault(); }, true);
+  // This copy reads what the live page keeps on this device and never changes it: no saved page, draft, queued message or read mark.
+  var kept = null; try { kept = window.localStorage; } catch (e) {}
+  ["setItem", "removeItem", "clear"].forEach(function (name) {
+    var real = Storage.prototype[name];
+    Storage.prototype[name] = function () { if (this === kept) return; return real.apply(this, arguments); };
+  });
+})();
+</script>
+<script src="../assets/page-version.js"></script>
+<script>
+(function () {
+  "use strict";
+  var API = "https://script.google.com/macros/s/AKfycbxyxyutBsWhDBuoghbN-ybCXooZPwO_MB0iqsrAarETBMjLEdV5GfyFd_tgh_PiEA4z_w/exec";
+  var Q = new URLSearchParams(location.search), T = Q.get("t") || "", viaScript = false, timer = null;
+  // A desk viewer: ?desk on this visit, this tab's desk visit, or this device's desk flag. A ?desk visit marks the tab, so the
+  // mark survives the jump to this device's saved page and every later page in the tab. deskSign() is null when a place a
+  // desk sign lives can't be read (unsure).
+  var DESK_TAB = "aap-desk-tab";
+  if (Q.has("desk")) try { sessionStorage.setItem(DESK_TAB, "1"); } catch (e) {}
+  function deskSign() {
+    if (Q.has("desk")) return true;
+    var sure = true;
+    try { if (sessionStorage.getItem(DESK_TAB) === "1") return true; } catch (e) { sure = false; }
+    try { if (localStorage.getItem("aap-desk-device") === "1") return true; } catch (e) { sure = false; }
+    return sure ? false : null;
+  }
+  var DESK = deskSign() === true;
+  var SOLO = (location.hash || "").split("/")[0] === "#new";   // opened straight to New order: just the order page, no portal around it
+  var FORM = /^https:\/\/appraisalpartners\.net\/form\/\?t=([A-Za-z0-9_-]{32,64})(?:&r=([a-f0-9]{64}))?$/, ID = /^[A-Za-z0-9_-]{10,}$/;
+  var B = null, last = null, sentAt = 0, find = {}, status = {}, open = {}, drafts = {}, boxKey = "aap-board-outbox-" + T, agentInit = false, agentReady = false;
+  function $(id) { return document.getElementById(id); }
+  function h(spec, props) {
+    var m = /^([a-z0-9]+)((?:\.[a-z0-9-]+)*)$/.exec(spec), n = document.createElement(m[1]);
+    if (m[2]) n.className = m[2].slice(1).replace(/\./g, " ");
+    var kids = Array.prototype.slice.call(arguments, 2);
+    if (props && (typeof props !== "object" || props.nodeType)) { kids.unshift(props); props = null; }
+    for (var k in props || {}) { if (props[k] == null || props[k] === false) continue; if (k === "text") n.textContent = props[k]; else n.setAttribute(k, props[k]); }
+    kids.forEach(function (c) { if (c != null && c !== false && c !== "") n.appendChild(c.nodeType ? c : document.createTextNode(String(c))); });
+    return n;
+  }
+  function gate(msg) { $("gate").textContent = msg; $("gate").hidden = false; $("main").hidden = $("foot").hidden = true; }
+
+  function jsonp(t) {
+    return new Promise(function (resolve, reject) {
+      var cb = "aap" + Date.now() + "_" + Math.floor(Math.random() * 1e6), s = document.createElement("script");
+      var timeout = setTimeout(function () { end(null); }, 20000);
+      function end(r) {
+        clearTimeout(timeout); s.remove();
+        if (r) delete window[cb]; else window[cb] = function () { delete window[cb]; };
+        if (r && r.ok) resolve(r); else reject({ code: r && r.error });
+      }
+      window[cb] = end;
+      s.onerror = function () { end(null); };
+      s.src = API + "?t=" + encodeURIComponent(t) + "&client=2&callback=" + cb;
+      document.head.appendChild(s);
+    });
+  }
+  function read(t) {
+    t = t || T;
+    if (viaScript) return jsonp(t);
+    return fetch(API + "?t=" + encodeURIComponent(t) + "&client=2", { credentials: "omit", cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (r && r.ok) return r; throw { code: (r && r.error) || "bad_reply" }; },
+            function () { viaScript = true; return jsonp(t); });
+  }
+  function post(doc) {
+    previewOnly(); return Promise.reject(new Error("Preview only"));
+    return fetch(API, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: doc });
+  }
+
+  function when(iso, withDay) {
+    var d = new Date(iso); if (isNaN(d)) return "";
+    var o = { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" };
+    if (withDay) { o.weekday = "short"; o.month = "short"; o.day = "numeric"; }
+    try { return d.toLocaleString("en-US", o); } catch (e) { return d.toLocaleString(); }
+  }
+  function day(iso) {
+    var d = /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? new Date(iso + "T12:00:00") : new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", year: "numeric" });
+  }
+  var SENT = "Sent.";
+
+  function rows() { return (B.orders || []).slice(); }
+  function delivered() { return (B.delivered || []).slice(); }
+  function byCode(code) { return rows().concat(delivered()).filter(function (o) { return o.order === code; })[0]; }
+  function formOf(o) { return o && FORM.test(o.form || "") ? o.form : ""; }
+  function needsOf(code) { return (B.needs || []).filter(function (n) { return n.order === code; }); }
+  var ORDER_AGENT = false;
+  function messaging() { return Array.isArray(B.messages); }
+  function out(a) { if (!a.getAttribute("href").startsWith("#")) { a.target = "_blank"; a.rel = "noopener noreferrer"; } return a; }
+  const orderStatuses = new Map();
+  function addStatus(keys, label, action, tone) {
+    const status = { label, action, tone };
+    keys.forEach(key => orderStatuses.set(key, status));
+  }
+  addStatus(["Preparing your form", "Checking files"], "Preparing your form", "", "neutral");
+  addStatus(["Ready to start", "Questions", "start", "answer"], "Ready to start", "Start", "ready");
+  addStatus(["Files missing", "files"], "We're missing items we need from you!", "Add files", "you");
+  addStatus(["Starting", "Building", "Checking", "Changes"], "In progress", "Add files", "neutral");
+  addStatus(["Needs more"], "We're missing items we need from you!", "Send", "you");
+  addStatus(["Your review", "review"], "Ready for your review", "Approve", "you");
+  addStatus(["Delivering", "Approved"], "Approved", "Pay", "neutral");
+  addStatus(["Delivered"], "", "Download", "neutral");
+  addStatus(["updating"], "Updating", "Pay", "neutral");
+  // Certified stage words read the same as the older word for the same step.
+  [["Received", "Preparing your form"], ["Quote ready", "Ready to start"], ["In progress", "Starting"], ["Ready for your review", "Your review"]]
+    .forEach(([word, same]) => orderStatuses.set(word, orderStatuses.get(same)));
+
+  function orderStatus(o, done) {
+    if (done) return orderStatuses.get("Delivered");
+    const need = needsOf(o.order).find(n => ["start", "files", "answer", "review"].includes(n.kind));
+    const key = o.stage || (need && need.kind);
+    return orderStatuses.get(key === "Delivered" ? "updating" : key) || orderStatuses.get("updating");
+  }
+
+  function balanceDue(o) {
+    return o.payment_due || needsOf(o.order).some(n => n.kind === "pay");
+  }
+
+  function statusActions(o, state, face) {
+    let action = state.action;
+    if (action === "Download") {
+      if (!balanceDue(o)) return downloads(o, face);
+      action = "Pay";
+    } else if (action === "Pay" && !balanceDue(o)) return [];
+    if (action === "Add files") return canUpload(o) ? [uploader(o, face)] : [];
+    return action && formOf(o) ? [h(face ? "a.mini" : "a.btn", { href: formOf(o) }, action)] : [];
+  }
+
+  function bar() {
+    var NAV = [["#orders", "Orders"], ["#billing", "Billing"], ["#help", "Help"]], page = route();
+    setTitle();
+    [$("nav"), $("tabs")].forEach(function (host) {
+      host.textContent = "";
+      NAV.forEach(function (n) { var a = h("a", { href: n[0] }, n[1]); if (n[0] === "#" + page) a.setAttribute("aria-current", "page"); host.appendChild(a); });
+      var nw = h("a.newbtn", { href: "#new" }, "Start New Order"); if (page === "new") nw.setAttribute("aria-current", "page"); host.appendChild(nw);
+      host.appendChild(msgButton("button.msgbtn"));
+    });
+    if (!document.querySelector(".right .talk")) $("who").before(talk());
+    $("who").textContent = B.person || "";
+  }
+
+  function talk() {
+    var b = h("button.talk", { type: "button", hidden: !agentReady, "aria-label": "Open the agent chat" }, h("span.talk-base", { "aria-hidden": "true" }),
+      h("span.talk-hl.talk-hl-l", { "aria-hidden": "true" }), h("span.talk-hl.talk-hl-r", { "aria-hidden": "true" }), h("span.talk-cap", h("span.talk-txt", "AGENT")));
+    b.addEventListener("click", function () { var A = window.AAPAgent; if (A && typeof A.open === "function") A.open(); });
+    return b;
+  }
+  function rowAgent(o) {
+    var link = formOf(o);
+    if (!link) return null;
+    // The Report Agent lives on the report's review page (the form card), so the row offers it only while that order has a
+    // review waiting; no "coming soon" placeholder elsewhere.
+    if (!needsOf(o.order).some(function (n) { return n.kind === "review"; })) return null;
+    return h("a.rowagent", { href: link }, svgUse("icon-talk"), "Report Agent");
+  }
+  function showTalk() { document.querySelectorAll(".talk").forEach(function (b) { b.hidden = !agentReady; }); }
+
+  var UP_TYPES = /\.(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/i, UP_MAX = 500 * 1024 * 1024, CHUNK = 8 * 1024 * 1024;
+  var UP_ACCEPT = ".zap,.ztl,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.docx,.txt,.eml";
+  var ups = {}, upQueue = [], upBusy = false, upN = 0;
+  function canUpload(o) { return !!(o && o.files && o.files.how === "drive" && ID.test(o.files.id || "")); }
+  function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(n >= 104857600 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function uploader(o, compact) {
+    if (!canUpload(o)) return h("div.up", { "data-up": o.order }, msgButton("button.btn.ghost", o.order));
+    var input = h("input", { type: "file", multiple: "multiple", accept: UP_ACCEPT, tabindex: "-1", "aria-hidden": "true" });
+    var choose = h(compact ? "button.mini" : "button.btn.ghost", { type: "button" }, compact ? "Add files" : "Choose files");
+    choose.addEventListener("click", function () { input.click(); });
+    input.addEventListener("change", function () { addFiles(o.order, input.files); input.value = ""; });
+    if (compact) {
+      input.hidden = true;
+      return h("div.up", { "data-up": o.order }, choose, input, upList(o.order));
+    }
+    var drop = h("div.drop", h("p", "Drop files here, or"), choose, input);
+    drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+    drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer && e.dataTransfer.files.length) addFiles(o.order, e.dataTransfer.files); });
+    return h("div.up", { "data-up": o.order }, drop, upList(o.order));
+  }
+  function upList(order) {
+    var list = h("ul.uplist", { "aria-live": "polite" });
+    (ups[order] || []).forEach(function (it) {
+      var pct = it.size ? Math.floor(100 * it.sent / it.size) : 0, st;
+      if (it.state === "received") st = h("p.st.ok", "Received " + when(it.at));
+      else if (it.state === "refused") st = h("p.st.bad", it.note);
+      else if (it.state === "failed") {
+        var again = h("button.link-btn", { type: "button" }, "Try again");
+        again.addEventListener("click", function () { it.state = "waiting"; it.note = ""; upQueue.push(it); paintUps(order); pump(); });
+        st = h("p.st.bad", it.note, " ", again, it.email ? msgButton("button.link-btn", order) : null);
+      } else st = h("p.st", it.state === "waiting" ? "Waiting…" : "Sending… " + pct + "%");
+      list.appendChild(h("li", { "data-item": it.id }, h("span.nm", it.name + " · " + size(it.size)),
+        it.state === "refused" ? null : h("div.bar", { "data-level": it.state === "received" ? "done" : "" }, h("i", { style: "width:" + (it.state === "received" ? 100 : pct) + "%" })), st));
+    });
+    return list;
+  }
+  function paintUps(order) {
+    document.querySelectorAll(".up").forEach(function (u) { if (u.getAttribute("data-up") === order) { var old = u.querySelector(".uplist"); if (old) old.replaceWith(upList(order)); } });
+  }
+  function bump(it) {
+    if (it.progress) it.progress();
+    var pct = Math.floor(100 * it.sent / it.size);
+    document.querySelectorAll("[data-item]").forEach(function (li) {
+      if (li.getAttribute("data-item") !== it.id) return;
+      var bar = li.querySelector(".bar i"), st = li.querySelector(".st"); if (bar) bar.style.width = pct + "%"; if (st) st.textContent = "Sending… " + pct + "%";
+    });
+  }
+  function addFiles(order, files) {
+    Array.prototype.forEach.call(files, function (f) {
+      var it = { id: "up" + (++upN), order: order, file: f, name: f.name, size: f.size, sent: 0, done: 0, state: "waiting", url: "" };
+      if (!UP_TYPES.test(f.name)) { it.state = "refused"; it.note = "We can't take this kind of file. Send ZAP, ZTL, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel, Word, text or email files."; }
+      else if (f.size > UP_MAX) { it.state = "refused"; it.note = "This file is over 500 MB."; }
+      else if (!f.size) { it.state = "refused"; it.note = "This file is empty."; }
+      else upQueue.push(it);
+      (ups[order] = ups[order] || []).push(it);
+    });
+    paintUps(order); pump();
+  }
+  function pump() {
+    if (upBusy || !upQueue.length) return;
+    var it = upQueue.shift(); upBusy = true; it.state = "sending"; paintUps(it.order);
+    (it.url ? Promise.resolve(it.url) : opening(it)).then(function (url) { it.url = url; return pieces(it); }).then(function () {
+      it.state = "received"; it.at = new Date(Date.now()).toISOString();
+    }, function (e) {
+      it.state = "failed"; it.note = (e && e.note) || "Sending stopped."; it.email = !!(e && e.email); if (e && e.restart) { it.url = ""; it.sent = it.done = 0; }
+    }).then(function () { upBusy = false; paintUps(it.order); pump(); });
+  }
+  function opening(it) {
+    previewOnly(); return Promise.reject({ note: "Preview only" });
+    return fetch(API, { method: "POST", credentials: "omit", headers: { "Content-Type": "text/plain;charset=utf-8" },
+                        body: JSON.stringify({ t: T, upload: { order: it.order, name: it.name, size: it.size }, origin: location.origin }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r && r.ok && /^https:\/\/www\.googleapis\.com\/upload\//.test(r.url || "")) return r.url;
+        var e = (r && r.error) || "";
+        throw e === "type" ? { note: "We can't take this kind of file." } : e === "size" ? { note: "This file is over 500 MB.", email: true }
+          : e === "folder" || e === "unknown" ? { note: "We can't take files here for this order right now.", email: true } : { note: "Couldn't start sending.", email: true };
+      }, function (e) { throw e && e.note ? e : { note: "Couldn't reach us. Check your connection.", email: true }; });
+  }
+  function pieces(it) {
+    return new Promise(function (resolve, reject) {
+      var tries = 0;
+      function landed(x) { var r = /bytes=0-(\d+)/.exec(x.getResponseHeader("Range") || ""); return r ? +r[1] + 1 : null; }
+      function send(from) {
+        var to = Math.min(it.size, from + CHUNK), x = new XMLHttpRequest();
+        x.open("PUT", it.url);
+        x.setRequestHeader("Content-Range", "bytes " + from + "-" + (to - 1) + "/" + it.size);
+        x.upload.onprogress = function (e) { it.sent = from + e.loaded; bump(it); };
+        x.onload = function () {
+          if (x.status === 200 || x.status === 201) { it.sent = it.done = it.size; return resolve(); }
+          if (x.status === 308) { tries = 0; it.done = landed(x) == null ? to : landed(x); it.sent = it.done; bump(it); return send(it.done); }
+          if (x.status === 404 || x.status === 410) return reject({ note: "Sending stopped.", restart: true });
+          again();
+        };
+        x.onerror = again;
+        x.send(it.file.slice(from, to));
+      }
+      function ask() {
+        var x = new XMLHttpRequest();
+        x.open("PUT", it.url);
+        x.setRequestHeader("Content-Range", "bytes */" + it.size);
+        x.onload = function () {
+          if (x.status === 200 || x.status === 201) { it.sent = it.done = it.size; return resolve(); }
+          if (x.status === 308) { var at = landed(x); it.done = at == null ? 0 : at; it.sent = it.done; return send(it.done); }
+          if (x.status === 404 || x.status === 410) return reject({ note: "Sending stopped.", restart: true });
+          again();
+        };
+        x.onerror = again;
+        x.send();
+      }
+      function again() { if (++tries > 6) return reject({ note: "Sending stopped. Check your connection." }); setTimeout(ask, Math.min(15000, 1000 * tries * tries)); }
+      if (it.done) ask(); else send(0);
+    });
+  }
+  window.addEventListener("beforeunload", function (e) { if (upBusy || upQueue.length || Object.keys(newUps).some(function (k) { return newUps[k].sent < newUps[k].size; })) { e.preventDefault(); e.returnValue = ""; } });
+
+  function route() {   // Orders is the first page; old #home and #delivered links open it
+    var p = (location.hash || "").slice(1).split("/")[0];
+    return ["billing", "help", "new"].indexOf(p) >= 0 ? p : "orders";
+  }
+  function setTitle() {
+    document.title = "desk · " + ({ new: "New order", help: "Help", billing: "Billing" }[route()] || "Orders");
+  }
+  setTitle();
+  function svgUse(id) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.setAttribute("aria-hidden", "true"); s.appendChild(u); return s; }
+  function findBox(page) {
+    var input = h("input", { type: "text", placeholder: "Find by address or order number", "aria-label": "Find by address or order number", value: find[page] || "" });
+    input.addEventListener("input", function () { find[page] = input.value; paintList(page); });
+    return h("label.find", svgUse("icon-search"), input);
+  }
+  function match(o, page) { var q = (find[page] || "").trim().toLowerCase(); return !q || [o.street, o.address, o.order, o.city].join(" ").toLowerCase().indexOf(q) >= 0; }
+  function serviceId(value) {
+    var s = String(value || "").trim().toLowerCase().replace(/ · /g, ", ");
+    if (/^(self[ -]service([ ,].*)?|a&ap auto-pilot.*|total auto-pilot.*)$/.test(s))
+      return /convert|conversion/.test(s) ? "self-service-conversion" : "self-service";
+    if (/^(partial-conversion|partial.*(?:convert|conversion).*|full, conversion|convert (my )?2\.6 to 3\.6|reviewed, convert 2\.6 to 3\.6)$/.test(s)) return "partial-conversion";
+    if (/^(partial-we-set|partial, we set.*|full( report build)?|(?:reviewed, build from scratch, )?we set comp order and weights)$/.test(s)) return "partial-we-set";
+    if (/^(partial(, your comps)?|(?:reviewed, )?build from scratch|(?:reviewed, build from scratch, )?you set comp order and weights)$/.test(s)) return "partial";
+    return s === "self-service-conversion" ? s : "";
+  }
+  function laneName(o) {
+    var id = serviceId(o.lane_id || o.laneId) || serviceId(o.lane) || serviceId(o.laneName || o.lane_name);
+    if (!id) return "";
+    if (id.indexOf("self-service") === 0) return "Self-service · " + (id === "self-service" ? "Build from scratch" : "Convert 2.6 to 3.6");
+    if (id === "partial-conversion") return "Reviewed · Convert 2.6 to 3.6";
+    var both = (B.lanes || []).some(function (l) { return serviceId(l.id) === "partial-we-set"; });
+    var specified = /you set comp order and weights$/i.test(o.laneName || o.lane_name || o.lane || "");
+    return "Reviewed · Build from scratch" + (id === "partial-we-set" ? " · We set comp order and weights" : both || specified ? " · You set comp order and weights" : "");
+  }
+  function cardTitle(o, done) {
+    var link = (!done && formOf(o)) || "#orders/" + o.order;
+    var a = h("a.street", { href: link, "aria-label": "Open order " + o.order + (o.street ? ", " + o.street : "") }, o.street || o.order);
+    a.addEventListener("keydown", function (e) {
+      if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) a.click(); }
+    });
+    return a;
+  }
+  function versions(o) {
+    return o.versions && o.versions.length ? o.versions : [{ n: 1, at: o.delivered_at, total_file: o.total_file }];
+  }
+  function deliveryLabel(o) {
+    var v = versions(o)[0], date = day(v.at || o.delivered_at);
+    var year = new Date(Date.now()).toLocaleDateString("en-US", { timeZone: "America/Chicago", year: "numeric" });
+    return [(v.kind === "updated" && Number(v.n) > 1 ? "Updated" : "Delivered"), date.replace(", " + year, "")].filter(Boolean).join(" ");
+  }
+  function downloads(o, face) {
+    var tf = o.total_file || versions(o)[0].total_file, links = [];
+    if (tf && ID.test(tf.id || "")) links.push(download("Download TOTAL file", tf.id));
+    if (ID.test(o.pdf || "")) links.push(download("Download report PDF", o.pdf, true));
+    if (face) links.forEach(function (a) { a.className = "dl"; });
+    return links;
+  }
+  function orderRow(o, done) {
+    var state = orderStatus(o, done), actions = h("div.act");
+    actions.append(...statusActions(o, state, true));
+    return h("article.row", { "data-tone": state.tone }, cardTitle(o, done), h("p.meta", [o.city, o.order].filter(Boolean).join(" · ")),
+      h("p.state", h("b", done ? deliveryLabel(o) : state.label)), actions.children.length ? actions : null);
+  }
+  function paintList(page) {   // one list: open orders, then delivered, each newest first as the board sends them
+    var host = $("list"); if (!host) return;
+    host.textContent = "";
+    var open = rows(), done = delivered();
+    open.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o)); });
+    done.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o, true)); });
+    if (!host.children.length) host.appendChild(h("p.empty", open.length + done.length ? "No order matches that." : "No open orders, and nothing delivered in the last 30 days."));
+  }
+  // One summary above the list: every order that is waiting on the customer, and what it needs.
+  function needWord(o, done) {
+    var state = orderStatus(o, done);
+    if (!done && state.tone === "ready") return "Start";
+    if (!done && state.tone === "you") return state.action === "Approve" ? "Review" : "Add the missing items";
+    return (done || state.action === "Pay") && balanceDue(o) ? "Pay" : "";
+  }
+  function needsYou() {
+    var lines = [];
+    rows().forEach(function (o) { var w = needWord(o); if (w) lines.push({ o: o, word: w }); });
+    delivered().forEach(function (o) { var w = needWord(o, true); if (w) lines.push({ o: o, word: w }); });
+    if (!lines.length) return null;
+    function link(l, alone) {
+      var word = alone ? { Start: "Start it", Review: "Review it", Pay: "Pay for it" }[l.word] || l.word : l.word;
+      return h("a", { href: formOf(l.o) || "#orders/" + l.o.order }, (l.o.street || l.o.order) + " · " + word);
+    }
+    if (lines.length === 1) return h("div.msg-banner.needs-you", h("p", "1 order needs you: ", link(lines[0], true)));
+    var list = h("ul"); lines.forEach(function (l) { list.appendChild(h("li", link(l))); });
+    return h("div.msg-banner.needs-you", h("div", h("p", lines.length + " orders need you"), list));
+  }
+  function orders() {
+    var o = byCode(location.hash.split("/")[1]);
+    if (o) return orderPage(o, delivered().some(function (d) { return d.order === o.order; }));
+    var sent = newSent.length ? h("div.todo", h("p", h("b", newSent.length === 1 ? "Your new order is with the desk." : newSent.length + " new orders are with the desk."),
+      " It shows under Orders when the desk opens it.")) : null;
+    return h("div", h("section.top", h("h1", "Orders"), sent),
+      h("section.sec", { style: "padding-top:0" }, needsYou(), findBox("orders"), h("div.rows", { id: "list" })));
+  }
+  function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.google.com/uc?export=download&id=" + id }, label)); }
+  function statusLine(key) { var s = status[key]; return s ? h(s.bad ? "p.status.bad" : "p.status", s.text) : null; }
+  function blurRev() { var active = document.activeElement; if (active && active.closest && active.closest("#main .rev") && active.blur) active.blur(); }
+  function sendFrom(key, order, text, done) {
+    blurRev();
+    status[key] = { text: "Sending…" }; paintPage();
+    send({ order: order, text: text, id: (status[key] || {}).id || "" }).then(function (r) {
+      status[key] = r.ok ? { text: SENT } : { text: r.error || "Not sent yet.", bad: true, id: r.id, done: done };
+      if (r.ok && done) done();
+      paintPage();
+    });
+  }
+  function settle() {
+    Object.keys(status).forEach(function (key) {
+      var s = status[key];
+      if (s && s.bad && s.id && confirmed(s.id)) { status[key] = { text: SENT }; if (s.done) s.done(); }
+    });
+  }
+  function revisionForm(o) {
+    var d = drafts[o.order] || (drafts[o.order] = { text: "" });
+    var text = h("textarea", { rows: "4", "aria-label": "What the lender or client asks for" });
+    text.value = d.text;
+    text.addEventListener("input", function () { d.text = text.value; });
+    var go = h("button.btn", { type: "button" }, "Send revision"), cancel = h("button.btn.ghost", { type: "button" }, "Cancel");
+    go.addEventListener("click", function () {
+      d.text = text.value;
+      var words = d.text.trim(); if (!words) { text.focus(); return; }
+      var msg = "Revision request: " + words;
+      if (msg.length > 3000) { blurRev(); status["rev-" + o.order] = { text: "Please shorten this by " + (msg.length - 3000) + " characters. Your words are kept.", bad: true }; paintPage(); return; }
+      var sent = { text: d.text };
+      sendFrom("rev-" + o.order, o.order, msg, function () {
+        var now = drafts[o.order];
+        if (!now || now.text === sent.text) { open[o.order] = false; delete drafts[o.order]; }
+      });
+    });
+    cancel.addEventListener("click", function () { open[o.order] = false; delete drafts[o.order]; status["rev-" + o.order] = null; paintPage(); });
+    return h("div.rev", h("label", "What the lender or client asks for", text),
+      o.files ? h("div", h("p", { style: "font-weight:600;margin-bottom:8px" }, "Add the lender's letter"), uploader(o)) : null, h("div.acts", go, cancel));
+  }
+  function orderPage(o, done) {
+    var state = orderStatus(o, done), link = formOf(o);
+    var page = h("section.op", h("a.back", { href: "#orders" }, "‹ Orders"), h("h1", o.street || o.order),
+      h("p.meta", [o.city, o.order, laneName(o)].filter(Boolean).join(" · ")), h("p.status", h("b", done ? deliveryLabel(o) : state.label)));
+    if (state.label === "Preparing your form") return page;
+    var acts = h("div.acts"), more = h("div.more"), history = versions(o), latest = history[0], earlier = history.slice(1);
+    var pay = balanceDue(o);
+    acts.append(...statusActions(o, state, false));
+    if (done && messaging() && link && !pay) {
+      var rev = h("button.btn.ghost", { type: "button", "aria-expanded": String(!!open[o.order]) }, "Send a revision");
+      rev.addEventListener("click", function () { open[o.order] = !open[o.order]; paintPage(); });
+      acts.appendChild(rev);
+    }
+    if (acts.childElementCount) page.appendChild(acts);
+    if (done) more.appendChild(h("p.meta", h("b", "Version " + latest.n + " · Latest · " + day(latest.at))));
+    if (open[o.order]) more.appendChild(revisionForm(o));
+    var sent = statusLine("rev-" + o.order); if (sent) more.appendChild(sent);
+    if (done && (o.total_file || latest.total_file)) more.appendChild(h("p.meta", out(h("a", { href: "../total-file.html" }, "Where does the TOTAL file go?"))));
+    if (earlier.length) {
+      var d = h("details.hist", h("summary", "Earlier versions (" + earlier.length + ")"));
+      earlier.forEach(function (v) {
+        var r = h("div.acts", h("span.meta", "Version " + v.n + " · " + day(v.at)));
+        if (!pay && v.total_file && ID.test(v.total_file.id || "")) r.appendChild(download("Download TOTAL file", v.total_file.id, true));
+        d.appendChild(r);
+      });
+      more.appendChild(d);
+    }
+    if (more.childElementCount) page.appendChild(more);
+    if (canUpload(o) && state.action !== "Add files") page.append(h("h2", "Files"), uploader(o));
+    page.appendChild(msgButton("button.link-btn", o.order));
+    return page;
+  }
+  function billing() {
+    var main = h("div");
+    main.appendChild(h("section.top", h("h1", "Billing")));
+    main.appendChild(h("section.sec", h("h2", "Invoices"), h("p", "Invoices come by email for now."),
+      h("p.meta", { style: "margin-top:16px" }, "Questions: ", msgButton("button.link-btn"))));
+    return main;
+  }
+  function help() {
+    var TOPICS = [
+      ["Where does the delivered TOTAL file go?", ["Open your TOTAL folder, or tap Download TOTAL file under Orders.", "Find the file named with the order number and address.", "Open it in TOTAL, review, then sign."], "../total-file.html"],
+      ["Fix a signing error", ["Open the report in TOTAL.", "Remove the signature.", "Make the fix.", "Run the error check.", "Sign again."]],
+      ["Export comps from your MLS", ["In your MLS, select the comps.", "Choose Export, CSV format.", "Save the file and add it to the order's files with Add files."]],
+      ["Unsign, fix, re-sign after a lender revision", ["Send the lender's conditions with Send a revision under Orders.", "Wait for the corrected report in your TOTAL folder.", "Open it, review the changes, then sign and deliver to your client."]]
+    ];
+    var list = h("ul.help");
+    TOPICS.forEach(function (t) {
+      var ol = h("ol"); t[1].forEach(function (s) { ol.appendChild(h("li", s)); });
+      list.appendChild(h("li", h("details", h("summary", t[0]), ol, t[2] ? h("p.more", out(h("a", { href: t[2] }, "Step by step, with pictures"))) : null)));
+    });
+    return h("div", h("section.top", h("h1", "Help with reports and orders"),
+        h("div.acts", { style: "margin-top:12px" }, out(h("a.btn", { href: "../total-file.html" }, "Where your TOTAL file goes"))),
+        h("p.meta", { style: "margin-top:12px" }, msgButton("button.link-btn"))),
+      h("section.sec", list));
+  }
+  function notice() {
+    var failed = outbox().filter(function (i) { return !i.sent && i.failed; });
+    if (!failed.length) return null;
+    var box = h("div.notice", { role: "status" }, h("p", h("b", failed.length === 1 ? "1 message not sent yet. " : failed.length + " messages not sent yet. "), kept()));
+    failed.forEach(function (i) {
+      var again = h("button.link-btn", { type: "button" }, "Try again"), drop = h("button.link-btn", { type: "button" }, "Discard");
+      again.addEventListener("click", function () { flush(); });
+      drop.addEventListener("click", function () { if (!confirm("Discard this message? It has not been sent.")) return; keep(outbox().filter(function (x) { return x.key !== i.key; })); paintPage(); agentSync(); });
+      box.appendChild(h("p", h("q", i.text.length > 80 ? i.text.slice(0, 80) + "…" : i.text), " ", again, " · ", drop));
+    });
+    return box;
+  }
+  function paintPage() {
+    var page = route(), main = $("main"), y = window.scrollY, active = document.activeElement;
+    if (page !== "new") SOLO = false;
+    document.body.classList.toggle("solo", SOLO);
+    if (active && active.closest && active.closest("#main .find")) return paintList(page);
+    if (active && active.closest && active.closest("#main .rev")) return;
+    if (page === "new" && newMounted && main.querySelector(".aap-new-root")) return;
+    main.textContent = "";
+    var n = notice(); if (n) main.appendChild(n);
+    main.appendChild(({ orders: orders, billing: billing, help: help, new: newOrderPage })[page]());
+    if (page === "orders") paintList(page);
+    window.scrollTo(0, y);
+  }
+
+  var newScript = null, newState = "", newMounted = false, newRoot = null, newDone = false, newSent = [], newUps = {};
+  var newDraftKey = "aap-board-newdraft-" + T, newDraftMem = null, newRid = "", newMine = null, newBlank = false;
+  try { localStorage.removeItem("aap-board-neworder-" + T); } catch (e) {}
+  function newOrderOk() { return Array.isArray(B.lanes) && B.lanes.length > 0 && !!B.new_order_files && B.new_order_files.how === "drive" && ID.test(B.new_order_files.id || ""); }
+  function emailOrder() { return h("p", "For help submitting your order and files, ", msgButton("button.link-btn")); }
+  function startNotice() {   // the same amber box as the upload form's, for an office that orders by email
+    return h("section.notice.start", h("h2", "What to expect"), h("ol", h("li", "Send your files."), h("li", "We check them and price your order."), h("li", "Your order shows \"Ready to start\" on your Orders page."), h("li", "Open it, check the price, and tap Start."), h("li", "We tell you when it\u2019s ready for your review.")));
+  }
+  function newOrderPage() {
+    if (!newOrderOk()) return h("div", h("section.top", h("h1", "New order"), emailOrder(), startNotice()));
+    if (newMounted && newRoot) return newRoot;
+    var root = newRoot = h("div.neworder");
+    loadNewOrder(function (ok) {
+      if (newRoot !== root) return;
+      var A = window.AAPNewOrder;
+      try { if (!ok || !A || typeof A.mount !== "function") throw 0; A.mount(root, newOrderCtx()); newMounted = true; newDone = false; }
+      catch (e) { newMounted = false; newRoot = null; root.textContent = ""; root.appendChild(h("section.top", h("h1", "New order"), emailOrder(), startNotice())); }
+    });
+    return root;
+  }
+  function loadNewOrder(done) {
+    if (window.AAPNewOrder) return done(true);
+    if (newState === "failed") return done(false);
+    if (!newScript) {
+      newScript = document.createElement("script"); newScript.src = "../orders/neworder.js?v=20261206steps3"; newScript.defer = true; newState = "loading";
+      newScript.addEventListener("load", function () { newState = "loaded"; });
+      newScript.addEventListener("error", function () { newState = "failed"; });
+      document.head.appendChild(newScript);
+    }
+    newScript.addEventListener("load", function () { done(true); });
+    newScript.addEventListener("error", function () { done(false); });
+  }
+  function leaveNewOrder() {
+    if (!newMounted || route() === "new" || !newDone) return;
+    dropNewOrder();
+  }
+  function dropNewOrder() {
+    newMounted = false; newRoot = null; newDone = false;
+    try { window.AAPNewOrder.unmount(); } catch (e) {}
+  }
+  function newOrderCtx() {
+    var d = newBlank ? null : newDraft();
+    newBlank = false; newMine = d; newRid = d && RID.test(d.rid || "") ? d.rid : "";
+    return { office: { name: B.office || "", person: B.person || "" }, lanes: B.lanes, property_types: B.property_types, addons: Array.isArray(B.addons) ? B.addons : [],
+             payment: B.payment || { card_fee_pct: 3, ach_fee: 0, due: "on delivery" },
+             draft: d, saveDraft: saveDraft, startOver: startOver,
+             createOrder: createOrder, uploadFile: uploadFile,
+             afterCreate: function (rid) { newSent.push({ id: rid, at: new Date(Date.now()).toISOString() }); dropDraft(rid); newRid = ""; newMine = null; newDone = true; sentAt = Date.now(); soon(); } };
+  }
+  var NEW_ERR = { lane: "That choice isn't on your list any more. Reload the page and try again.", type: "One of these files is a kind we can't take.",
+                  size: "A file is over 500 MB. Choose a smaller file.", folder: "We can't take new orders here right now. Send us a message for help.",
+                  too_large: "Please shorten your notes.", busy: "We're busy for a moment. Try again." };
+  var RID = /^[A-Za-z0-9_-]{16,80}$/;
+  function newDraft(d) {
+    if (d === undefined) {
+      var raw, v = null;
+      try { raw = localStorage.getItem(newDraftKey); } catch (e) { return newDraftMem; }
+      try { v = raw ? JSON.parse(raw) : null; } catch (e) {}
+      return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+    }
+    newDraftMem = d;
+    if (d) store(newDraftKey, JSON.stringify(d)); else try { localStorage.removeItem(newDraftKey); } catch (e) {}
+  }
+  function dropDraft(rid) {
+    var d = newDraft();
+    if (d && (d.rid || "") === (rid || "")) newDraft(null);
+  }
+  function saveDraft(d) {
+    var files = ((d && d.files) || []).slice(0, 30).map(function (f) { return { name: String(f.name || ""), size: Number(f.size) || 0 }; });
+    var keep = { lane: String((d && d.lane) || ""), addons: ((d && d.addons) || []).map(String), due: String((d && d.due) || ""), notes: String((d && d.notes) || "").slice(0, 3000), files: files };
+    if (newRid) keep.rid = newRid;
+    newMine = keep; newDraft(keep);
+  }
+  function startOver() {
+    if (newRid && !window.confirm("Start over with a blank order? Files you already sent are with us.")) return;
+    dropDraft(newRid); newRid = ""; newMine = null; newBlank = true;
+    var old = newRoot; dropNewOrder();
+    if (old && old.parentNode) old.parentNode.replaceChild(newOrderPage(), old);
+  }
+  function createOrder(o) {
+    previewOnly(); return Promise.resolve({ ok: false, error: "Preview only" });
+    var files = ((o && o.files) || []).map(function (f) { return { name: String(f.name || ""), size: Number(f.size) || 0 }; });
+    var orderRoot = newRoot, previousHelp = orderRoot && orderRoot.querySelector("[data-folder-help]");
+    if (previousHelp) previousHelp.remove();
+    var want = { lane: o && o.lane, addons: (o && o.addons) || [], notes: String((o && o.notes) || ""), client_due: String((o && o.client_due) || ""), files: files };
+    var rid = newRid || "no_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12);
+    if (!newRid) { newRid = rid; newMine = Object.assign({}, newMine || {}, { rid: rid }); newDraft(newMine); }
+    return fetch(API, { method: "POST", credentials: "omit", headers: { "Content-Type": "text/plain;charset=utf-8" },
+                        body: JSON.stringify({ t: T, new_order: Object.assign({ request_id: rid }, want), origin: location.origin }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r && r.ok && r.request_id === rid && Array.isArray(r.uploads)) return { ok: true, request_id: rid, uploads: r.uploads };
+        if (r && r.error === "folder" && orderRoot) {
+          var alert = orderRoot.querySelector("form > .aap-new-error[role=alert]");
+          if (alert) {
+            var help = msgButton("button.link-btn");
+            help.setAttribute("data-folder-help", "");
+            alert.after(help);
+          }
+        }
+        var name = r && typeof r.name === "string" ? r.name.split(/[\\/]/).pop() : "";   // the file the server refused, by name
+        if (name && r.error === "type") return { ok: false, error: "“" + name + "” is a kind we can't take. Send ZAP, ZTL, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel (.xlsx), Word (.docx), text or email files." };
+        if (name && r.error === "size") return { ok: false, error: "“" + name + "” is over 500 MB. Choose a smaller file." };
+        return { ok: false, error: NEW_ERR[r && r.error] || "Your order wasn't received. Try again." };
+      }, function () { return { ok: false, error: "Couldn't reach us. Check your connection and try again." }; });
+  }
+  function uploadFile(url, file, onProgress) {
+    previewOnly(); return Promise.resolve({ ok: false, error: "Preview only" });
+    if (!/^https:\/\/www\.googleapis\.com\/upload\//.test(url || "") || !file) return Promise.resolve({ ok: false, error: "That file can't be sent here." });
+    var it = newUps[url] || (newUps[url] = { id: "no" + (++upN), url: url, file: file, name: file.name, size: file.size, sent: 0, done: 0 });
+    it.progress = function () { if (typeof onProgress === "function") onProgress({ loaded: it.sent, total: it.size }); };
+    return pieces(it).then(function () { it.progress(); return { ok: true }; }, function (e) { return { ok: false, error: (e && e.note) || "Sending stopped." }; });
+  }
+
+  var SAVED = "aap-orders-token";
+  function forget() { if (store(SAVED) === T) try { localStorage.removeItem(SAVED); } catch (e) {} }
+  function store(key, value) {
+    try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); return true; }
+    catch (e) { return value === undefined ? null : false; }
+  }
+  var box = null, boxStored = true;
+  function outbox() {
+    var raw = boxStored ? store(boxKey) : null, v = null;
+    try { v = raw === null ? null : JSON.parse(raw); } catch (e) {}
+    if (Array.isArray(v)) box = v;
+    return (box || []).slice();
+  }
+  function keep(items) { box = items.slice(); boxStored = store(boxKey, JSON.stringify(box)); return boxStored; }
+  function kept() { return boxStored ? "It's kept here and will send." : "Keep this page open; it will send."; }
+  function entries(r) {
+    var all = [], answers = (r.saved && r.saved.answers) || {};
+    Object.keys(answers).forEach(function (k) {
+      if (!/^q_fb_[a-z0-9_]+$/.test(k)) return;
+      try { var e = JSON.parse(answers[k]); if (e && e.text) all.push({ at: e.at, who: "customer", text: e.text, key: k, order: "" }); } catch (x) {}
+    });
+    ((r.form && r.form.log) || []).forEach(function (e) {
+      if (e && e.what === "reply" && e.text) all.push({ at: e.at, who: e.who || "desk", text: e.text, order: "", re: e.re || "", id: e.id, by: e.by, ack: acknowledgement(e), placeholder: e.placeholder, handoff: !!e.handoff });
+    });
+    return all;
+  }
+  function conversation() {
+    var all = entries(last).concat(B.messages || []), keys = {};
+    all.forEach(function (m) { if (m.key) keys[m.key] = true; });
+    outbox().forEach(function (i) { if (!keys[i.key]) all.push({ at: i.at, who: "customer", text: i.text, key: i.key, order: i.order || "", pending: !i.sent }); });
+    return all.sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
+  }
+  const sending = new Map();
+  function deliver(item) {
+    if (sending.has(item.key)) return sending.get(item.key);
+    var doc = JSON.stringify({ t: item.t, r: item.r, actor: DESK ? "desk" : "", status: "DRAFT", answers: (function () { var a = {}; a[item.key] = item.value; return a; })(),
+                               changes: [], send: false, feedback: true, request_id: item.rid });
+    function landed(r) { return !!r && ((r.saved || {}).answers || {})[item.key] === item.value; }
+    var look = item.order || item.failed ? read(item.t) : Promise.resolve(null);
+    var delivery = look.then(function (seen) {
+      return landed(seen) ? seen : post(doc).catch(function () {}).then(function () { return read(item.t); });
+    }).then(function (r) {
+      if (!landed(r)) throw {};
+      var all = outbox(); all.forEach(function (i) { if (i.key === item.key) { i.sent = new Date(Date.now()).toISOString(); delete i.failed; } }); keep(all);
+      return r;
+    }).finally(function () { sending.delete(item.key); });
+    sending.set(item.key, delivery);
+    return delivery;
+  }
+  function failed(item) { var all = outbox(); all.forEach(function (i) { if (i.key === item.key) i.failed = (i.failed || 0) + 1; }); keep(all); }
+  function flush() {
+    return Promise.resolve();   // preview: a message queued by the live page stays queued for the live page
+    var pending = outbox().filter(function (i) { return !i.sent; });
+    return pending.reduce(function (p, item) {
+      return p.then(function () { return deliver(item); }).then(function (r) { if (r && item.t === T) last = r; }, function () { failed(item); });
+    }, Promise.resolve()).then(function () {
+      var all = outbox(), keys = {};
+      entries(last).concat(B.messages || []).forEach(function (m) { if (m.key) keys[m.key] = true; });
+      keep(all.filter(function (i) { return !i.sent || !keys[i.key] && Date.now() - Date.parse(i.sent) < 864e5; }));
+      if (B) { syncReplies(); settle(); paintPage(); agentSync(); }
+    });
+  }
+  function known(id, text) {
+    return outbox().concat(entries(last || {}), (B && B.messages) || []).filter(function (m) { return m.key === id && m.text === text; })[0] || null;
+  }
+  function confirmed(id) {
+    return outbox().some(function (i) { return i.key === id && i.sent; }) || entries(last || {}).concat((B && B.messages) || []).some(function (m) { return m.key === id; });
+  }
+  function send(msg) {
+    previewOnly(); return Promise.resolve({ ok: false, error: "Preview only" });
+    var text = String((msg && msg.text) || "").trim();
+    if (!B) return Promise.resolve({ ok: false, error: "Messages are not on for this page." });   // a general message goes with chat off too
+    if (!text) return Promise.resolve({ ok: false, error: "Type your message first." });
+    var id = msg.id ? String(msg.id) : "", queued = outbox();
+    var legacy = msg.order && queued.find(i => i.order === msg.order && i.text === text && (!i.sent || i.key === id));
+    if (msg.order && !legacy) text = msg.order + ": " + text;
+    if (text.length > 3000) return Promise.resolve({ ok: false, error: "Please shorten this message." });
+    var was = legacy || (id ? known(id, text) : null);
+    if (was && (was.sent || !was.rid)) return Promise.resolve({ ok: true, id: was.key });
+    var item = was || queued.find(i => !i.sent && !i.order && i.text === text);
+    if (item) { sentAt = Date.now(); soon(); return settled(item); }
+    var at = new Date(Date.now()).toISOString();
+    item = { key: "q_fb_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12), at: at, text: text,
+                 from: B.person || "", order: "", street: "General", t: T, r: "",
+                 rid: "rq_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10) };
+    item.value = JSON.stringify({ at: at, text: text, from: item.from });
+    var all = outbox(); all.push(item); keep(all);
+    sentAt = Date.now(); soon(); agentSync();
+    return settled(item);
+  }
+  function settled(item) {
+    return deliver(item).then(function (r) { if (r && item.t === T) last = r; syncReplies(); paintPage(); agentSync(); return { ok: true, id: item.key }; }, function (e) {
+      failed(item); paintPage(); agentSync();
+      return { ok: false, id: item.key, error: e && e.code === "unknown" ? "This page has closed. Open your latest Orders link." : "Not sent yet. " + kept() };
+    });
+  }
+
+  var seenKey = "", seenReplies = new Map(), legacySeenAt = 0, replies = [], unread = false, unreadCount = 0;
+  var SEEN_KEEP = 2000;   // read-reply keys kept per board beyond those still on the page
+  // Only the board's own customer marks replies read, and only on a sure sign that it is him: a customer board has loaded,
+  // the link carries no recipient tag (r) and there is no desk sign of any kind, every place one lives read. Unsure means no
+  // mark. A desk viewer or a tagged link reading a customer's board changes nothing; on a practice board (the record's
+  // practice flag) it does.
+  var PRACTICE = false, CUSTOMER = false, TAGGED = Q.has("r");
+  // Intended: on a practice board a desk view or a tagged link marks replies read too (the house rule for practice boards).
+  function marksRead() { return PRACTICE || CUSTOMER && !DESK && !TAGGED && deskSign() === false; }
+  // The customer's own read mark comes from the server, so a reply he read on another device
+  // or on his order's form stays read here. A reply is read when it is no newer than his mark (the board's, or its order's),
+  // or this device keeps it read. A desk viewer of a customer's board sees only the customer's mark and never posts one.
+  var serverSeen = null, seenServer = false, seenPosted = { t: 0, at: 0 }, SEEN_ID = /^[A-Za-z0-9_.:@-]{1,120}$/;
+  function takeServerSeen(r) {
+    var own = Date.parse(r.seen_at), orders = {}, any = Number.isFinite(own), so = r.seen_orders;
+    if (so && typeof so === "object") Object.keys(so).forEach(function (k) {
+      var t = Date.parse(so[k]); if (/^AP-[0-9]{4,6}$/.test(k) && Number.isFinite(t)) { orders[k] = t; any = true; }
+    });
+    if (any) seenServer = true;   // this backend keeps marks: a post it has not shown yet may be asked again
+    serverSeen = any ? { at: Number.isFinite(own) ? own : 0, orders: orders } : null;
+  }
+  function serverRead(m) {
+    var at = Date.parse(m.at);
+    return !!serverSeen && Number.isFinite(at) && at <= Math.max(serverSeen.at, (m.order && serverSeen.orders[m.order]) || 0);
+  }
+  function seenUpTo() {   // the newest reply time with every reply up to and at it read
+    var list = replies.map(function (m) { return { t: Date.parse(m.at), m: m }; }).filter(function (x) { return Number.isFinite(x.t); })
+      .sort(function (a, b) { return a.t - b.t; }), upto = null, i = 0;
+    for (; i < list.length && isSeen(list[i].m); i++) upto = list[i];
+    while (upto && i < list.length && upto.t === list[i].t) upto = list.filter(function (x) { return x.t < list[i].t; }).pop() || null;
+    return upto;
+  }
+  function postSeen() {   // his mark moves forward on the server; never from a desk viewer of a customer's board
+    return;   // preview: no read mark is sent
+    if (!marksRead() || !T) return;
+    var upto = seenUpTo();
+    if (!upto || upto.t <= (serverSeen ? serverSeen.at : 0)) return;
+    if (upto.t < seenPosted.t || upto.t === seenPosted.t && !(seenServer && Date.now() - seenPosted.at > 120000)) return;
+    seenPosted = { t: upto.t, at: Date.now() };
+    var id = typeof upto.m.id === "string" && SEEN_ID.test(upto.m.id) ? upto.m.id : "";
+    try { post(JSON.stringify({ t: T, r: TAGGED ? Q.get("r") : undefined, actor: DESK ? "desk" : "", seen: { upto_at: new Date(upto.t).toISOString(), upto_id: id, surface: "orders" } })).catch(function () {}); } catch (e) {}   // a tag always rides the post
+  }
+  var msgUi = null;   // Send us a message: one plain box on the General-message path above (send with no order)
+  function fromCustomer(m) {
+    return [m.who, m.by].some(tag => String(tag || "").trim().toLowerCase() === "customer");
+  }
+  function acknowledgement(m) {
+    return m.ack || m.acknowledgement || m.acknowledgment ||
+      [m.what, m.kind, m.type, m.who, m.by].some(tag => /^(ack|acknowledgement|acknowledgment)$/i.test(tag || ""));
+  }
+  function normalizeReplyText(text) {
+    return String(text || "").replace(/\s+/g, " ").trim();
+  }
+  // The old automatic holding and ack lines, word for word: each alone, or with the AI line first or last. Only a whole
+  // message that is exactly one of them is hidden; a real answer that starts the same way always shows.
+  const holdingTexts = new Set([
+    "Got it, thanks.",
+    "Got it, thanks. We'll reply here shortly.",
+    "Checking with the team.",
+    "Good question. The desk is getting you a full answer. It shows here, usually within 10 minutes.",
+    "Good question. The desk is getting you a full answer. It shows here by 7 AM Central."
+  ].map(normalizeReplyText).reduce(function (all, t) {
+    return all.concat([t, "This is the Desk AI agent. " + t, t + " This is the Desk AI agent."]);
+  }, []));
+  function canned(m) {   // a whole message that is exactly an old holding line (the desk's one names this office); its id never decides
+    var text = normalizeReplyText(m.text), first = String((B && B.person) || "").trim().split(/\s+/)[0];
+    return holdingTexts.has(text) ||
+      (!!first && text === "Thanks, " + first + ". I'm checking with the team and will reply here shortly.");
+  }
+  function isReply(m) {
+    if (fromCustomer(m) || m.placeholder || /^hold-/.test(m.id || "") || acknowledgement(m)) return false;
+    return !canned(m);
+  }
+  function inThread(m) { return fromCustomer(m) || !canned(m); }   // his messages and every reply but an exact old holding line
+  function hashKey(s) {   // short, stable key so 2000 read replies fit in storage
+    var a = 0x811c9dc5, b = 0x9747b28c;
+    for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; }
+    return (a >>> 0).toString(36) + "." + (b >>> 0).toString(36);
+  }
+  function replyKey(m, noId) {
+    // the read key of a desk reply. With its id when it has one (two same-worded replies in one minute stay
+    // apart); isSeen also accepts the id-less key, so a reply read before the mirror carried ids is not re-lit.
+    var id = !noId && typeof m.id === "string" ? m.id : "";
+    return "d:" + hashKey(JSON.stringify(id ? [m.order || "", Date.parse(m.at) || String(m.at || ""), String(m.text || ""), id]
+                                            : [m.order || "", Date.parse(m.at) || String(m.at || ""), String(m.text || "")]));
+  }
+  function messageKey(m) {   // the row key in the open box (unchanged)
+    if (typeof m.id === "string" && m.id) return "id:" + m.id;
+    if (m.who === "customer" && m.key) return "key:" + m.key;
+    return JSON.stringify([m.who || m.by, m.order || "", m.at, m.text]);
+  }
+  function readSeen() {
+    var raw = store(seenKey);
+    if (!raw) return;
+    try {
+      var data = JSON.parse(raw);
+      if (typeof data === "number") legacySeenAt = data;
+      else if (Array.isArray(data) || (data && Array.isArray(data.rows))) {
+        legacySeenAt = 0;
+        (Array.isArray(data) ? data : data.rows).forEach(function (row) {
+          if (Array.isArray(row) && typeof row[0] === "string" && Number.isFinite(row[1])) seenReplies.set(row[0], row[1]);
+        });
+      }
+    } catch (e) {}
+  }
+  function saveSeen() {
+    return;   // preview: no read mark is saved
+    if (!seenKey || !marksRead()) return;
+    readSeen();   // include replies opened in another tab before this write
+    var rows = Array.from(seenReplies).sort(function (a, b) { return b[1] - a[1]; });
+    if (rows.length > SEEN_KEEP) {   // drop only keys of replies no longer on the page, oldest first
+      var shown = new Set();
+      replies.forEach(function (m) { shown.add(replyKey(m)); shown.add(replyKey(m, true)); });
+      var kept = 0;
+      rows = rows.filter(function (row) {
+        if (shown.has(row[0]) || kept < SEEN_KEEP) { kept += shown.has(row[0]) ? 0 : 1; return true; }
+        seenReplies.delete(row[0]); return false;
+      });
+    }
+    store(seenKey, JSON.stringify({ rows: rows }));
+    legacySeenAt = 0;
+  }
+  function isSeen(m) {
+    if (serverRead(m)) return true;
+    if (!marksRead()) return false;   // a desk viewer of a customer's board: the customer's own mark only
+    if (seenReplies.has(replyKey(m)) || seenReplies.has(replyKey(m, true))) return true;
+    // previous read keys
+    if (seenReplies.has(messageKey(m))) return true;
+    if (seenReplies.has(JSON.stringify([m.who || m.by, m.order || "", m.at, m.text]))) return true;
+    return false;
+  }
+  function markButton(button) {
+    var dot = button.querySelector(".reply-dot");
+    if (!unread) { if (dot) dot.remove(); return; }
+    if (!dot) dot = button.appendChild(h("span.reply-dot", { role: "img" }));
+    dot.textContent = String(unreadCount);
+    dot.setAttribute("aria-label", unreadCount === 1 ? "1 new reply" : unreadCount + " new replies");
+  }
+  function syncDots() {
+    unreadCount = replies.filter(function (m) { return !isSeen(m); }).length;
+    unread = unreadCount > 0;
+    document.querySelectorAll("[data-message]").forEach(markButton);
+    var banner = document.getElementById("msg-banner");
+    if (banner) {
+      banner.hidden = !unread;
+      document.getElementById("msg-banner-text").textContent = unreadCount === 1 ? "You have a new message from the desk." : "You have " + unreadCount + " new messages from the desk.";
+    }
+  }
+  function syncReplies() {
+    replies = entries(last).concat(B.messages || []).filter(isReply);
+    if (legacySeenAt) {
+      replies.forEach(function (m) {
+        var at = Date.parse(m.at);
+        if (at <= legacySeenAt) seenReplies.set(replyKey(m), at);
+      });
+      saveSeen();
+      legacySeenAt = 0;
+    }
+    if (msgUi && msgUi.box.open && document.visibilityState !== "hidden") msgLog();
+    else syncDots();
+  }
+  window.addEventListener("storage", function (e) {
+    if (seenKey && e.key === seenKey) { readSeen(); syncDots(); }
+  });
+  var bannerBtn = document.getElementById("msg-banner-btn");
+  if (bannerBtn) bannerBtn.addEventListener("click", function () { openMsg(""); });
+  function msgButton(spec, order) {
+    var b = h(spec, { type: "button", "data-message": "" }, "Send us a message");
+    markButton(b); b.addEventListener("click", function () { openMsg(order || ""); }); return b;
+  }
+  function msgLog() {
+    if (!msgUi.box.open || document.visibilityState === "hidden") return;
+    var changed = false;
+    conversation().filter(inThread).forEach(function (m) {
+      var key = messageKey(m), row = msgUi.rows.get(key), at = Date.parse(m.at) || 0;
+      var label = (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
+      if (!row) {
+        row = h("p", h("b", label), "\n" + m.text);
+        row.dataset.at = at;
+        var next = msgUi.log.lastElementChild;
+        while (next && Number(next.dataset.at) > at) next = next.previousElementSibling;
+        msgUi.log.insertBefore(row, next ? next.nextSibling : msgUi.log.firstChild);
+        msgUi.rows.set(key, row);
+      } else {
+        if (row.firstChild.textContent !== label) row.firstChild.textContent = label;
+        if (row.lastChild.data !== "\n" + m.text) row.lastChild.data = "\n" + m.text;
+      }
+      if (isReply(m) && !isSeen(m) && marksRead()) {   // every reply shown in the open box is read, whichever way it opened
+        seenReplies.set(replyKey(m), at);
+        changed = true;
+      }
+    });
+    msgUi.log.hidden = !msgUi.log.children.length;
+    if (changed) saveSeen();
+    syncDots(); postSeen();
+  }
+  function msgClosed() { if (!msgUi.busy) { msgUi.text.value = ""; msgUi.state.textContent = ""; } }
+  function msgDone(words, order) {   // confirmed, by this Send or later by the page's own retry (settle): one message, never a second copy
+    if (msgUi.order !== order) return;
+    msgUi.id = ""; status.general = null;
+    if (msgUi.text.value.trim() === words) msgUi.text.value = "";
+    msgUi.state.className = "status"; msgUi.state.textContent = "Sent. We'll reply here."; msgLog();
+  }
+  function openMsg(order) {
+    if (!msgUi) {
+      var text = h("textarea", { id: "msg-text", rows: "5" }), state = h("p.status", { role: "status", "aria-live": "polite" });
+      var go = h("button.btn", { type: "button" }, "Send"), cancel = h("button.btn.ghost", { type: "button" }, "Cancel");
+      msgUi = { box: h("dialog.msgbox", { "aria-labelledby": "msg-label" }), log: h("div.msglog"), text: text, state: state, go: go, busy: false, id: "" };
+      msgUi.box.append(msgUi.log, h("label", { id: "msg-label", for: "msg-text" }, "Send us a message"), text, state, h("div.acts", go, cancel));
+      go.addEventListener("click", function () {
+        var words = text.value.trim(), order = msgUi.order;
+        if (msgUi.busy) return;
+        if (!words) { text.focus(); return; }
+        msgUi.busy = go.disabled = true; state.className = "status"; state.textContent = "Sending…";
+        send({ order: order, text: words, id: msgUi.id }).then(function (r) {
+          msgUi.busy = go.disabled = false;
+          if (msgUi.order !== order) return;
+          if (r.ok) return msgDone(words, order);
+          msgUi.id = r.id || "";
+          status.general = r.id ? { text: r.error, bad: true, id: r.id, done: function () { msgDone(words, order); } } : null;
+          state.className = "status bad"; state.textContent = r.error || "Not sent yet."; msgLog();
+        });
+      });
+      cancel.addEventListener("click", function () { if (typeof msgUi.box.close === "function") msgUi.box.close(); else { msgUi.box.removeAttribute("open"); msgClosed(); } });
+      msgUi.box.addEventListener("close", msgClosed);
+      document.body.appendChild(msgUi.box);
+    }
+    if (!msgUi.box.open) {
+      if (msgUi.order !== order) { msgUi.id = ""; msgUi.text.value = ""; msgUi.state.textContent = ""; }
+      msgUi.order = order;
+      $("msg-label").textContent = order ? "Send us a message · " + order : "Send us a message";
+      msgUi.rows = new Map();
+      msgUi.log.textContent = "";
+      if (typeof msgUi.box.showModal === "function") msgUi.box.showModal();
+      else { msgUi.box.setAttribute("open", ""); msgUi.box.scrollIntoView(); }
+    }
+    msgLog(); msgUi.text.focus();
+  }
+
+  function newest() {   // the newest open order, for the fourth starter chip
+    return rows().map(function (o) { return o.order || ""; }).sort(function (a, b) { return (Number(b.replace(/\D/g, "")) || 0) - (Number(a.replace(/\D/g, "")) || 0); })[0] || "";
+  }
+  function agentSync() {
+    var A = window.AAPAgent;
+    if (!B || !messaging() || !A || typeof A.init !== "function" || typeof A.update !== "function") return;
+    try {
+      if (!agentInit) { A.init({ chat: last && last.chat, send: send, office: { name: B.office || "", person: B.person || "" } }); agentInit = true; agentReady = typeof A.open === "function"; showTalk(); }
+      A.update({
+        chat: last && last.chat,
+        route: route(), order: null,
+        needs: [],   // the attention section is gone from every page; the chat's "orders need you · View" pointed at it
+        orders: rows().map(function (o) { return { ap: o.order, street: o.street || o.order, status: o.stage || "" }; }),
+        thread: conversation().filter(inThread).map(function (m) { return { at: m.at, who: fromCustomer(m) ? "you" : "desk", order: m.order || null, text: m.text, id: m.key || "", re: m.re || "", pending: !!m.pending, handoff: !!m.handoff }; }),
+        plan: B.usage || B.usage_bar ? {} : null,
+        profile: typeof B.profile === "string" && !!B.profile.trim() && B.profile.length <= 2000,
+        starters: [{ label: "What's waiting on me?" }, { label: "Price a new order" }].concat(newest() ? [{ label: "Where is " + newest() + "?" }] : [])
+      });
+    } catch (e) {}
+  }
+
+  function paint() {
+    bar(); paintPage();
+    var stale = Date.now() - Date.parse(B.as_of) > 20 * 60000, line = $("foot-line");
+    line.textContent = "";
+    line.appendChild(h("span", ["Private to your office.", "The desk answers 7 AM to 9 PM Central, every day.",
+      B.as_of ? "Updated " + when(B.as_of) + " Central" + (stale ? ", updating…" : "") : ""].filter(Boolean).join(" · ") + " · ", h("a", { href: "#help" }, "Help")));
+    $("gate").hidden = true; $("main").hidden = $("foot").hidden = false;
+    agentSync();
+  }
+  function load() {
+    return read().then(function (r) {
+      var f = r.form || {}, b = (f.house_prompts || {}).board || f.board;
+      if (!b || typeof b !== "object") { gate(f.kind === "customer-board" ? "Your page is being set up. Check back in a few minutes." : "This link isn't an orders page."); return; }
+      PRACTICE = f.practice === true || f.practice === 1 || f.practice === "1";
+      CUSTOMER = f.kind === "customer-board";
+      takeServerSeen(r);
+      var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
+      postSeen();   // a reply read on this device before the server kept marks: the server learns it once
+      if (!DESK && !TAGGED) store(SAVED, T);   // this device opens /orders straight to this page next time (never from a tagged link)
+    }, function (e) {
+      if (e && e.code === "unknown") { forget(); gate("This link has closed. Open your latest portal link from the desk."); }
+      else if (!B) gate("Couldn't load your orders. Check your connection and try again.");
+    });
+  }
+  function opened() {
+    return;   // preview: opening this copy records nothing
+    if (DESK) return;
+    try { post(JSON.stringify({ t: T, opened: { source: "web", device: /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent || "") ? "phone" : "desktop" } })).catch(function () {}); } catch (e) {}
+  }
+  function soon() {
+    clearTimeout(timer);
+    timer = setTimeout(function () { if (document.visibilityState !== "hidden") load().then(flush); soon(); }, Date.now() - sentAt < 30 * 60000 ? 30000 : 60000);
+  }
+  function showRoute() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    leaveNewOrder();
+    if (B) { bar(); paintPage(); agentSync(); if (!toUpload()) window.scrollTo(0, 0); }
+  }
+  window.addEventListener("hashchange", showRoute);
+  function toUpload() {
+    var ap = (location.hash.split("/")[1] || ""), u = /^AP-[0-9]{4,6}$/.test(ap) ? document.querySelector('.up[data-up="' + ap + '"]') : null;
+    if (!location.hash.startsWith("#home/") || !u) return false;
+    u.scrollIntoView({ block: "center" }); var b = u.querySelector("button"); if (b) b.focus({ preventScroll: true });
+    return true;
+  }
+  window.addEventListener("load", agentSync);
+  if ("IntersectionObserver" in window) new IntersectionObserver(function (e) {
+    document.documentElement.classList.toggle("aap-agent-scrolled", !e[0].isIntersecting);
+  }).observe(document.querySelector(".appbar"));
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") load().then(flush); });
+  if (window.watchPageVersion) watchPageVersion(function () {
+    return outbox().some(item => !item.sent) || newDraft() || newMine ||
+      Object.values(drafts).some(draft => draft.text) || (msgUi && (msgUi.busy || msgUi.text.value)) ||
+      upBusy || upQueue.length || Object.values(ups).some(items => items.some(item => item.state === "failed")) ||
+      Object.values(newUps).some(item => item.done < item.size);
+  });
+  if (!T) {   // appraisalpartners.net/orders with no link: this device's own page, or a way to get the link
+    if (Q.has("signout")) try { localStorage.removeItem(SAVED); } catch (e) {}   // /orders/?signout: this device forgets the page
+    var saved = store(SAVED);
+    // A link with a recipient tag (r) never jumps to the saved page; a desk sign jumps only with &desk, which the page keeps.
+    if (!TAGGED && /^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (DESK ? "&desk" : "") + (location.hash || "#orders")); return; }
+    $("gate").hidden = true; $("main").hidden = false;
+    $("main").appendChild(h("section.top", h("h1", "Your orders page"),
+      h("p", "Open it from the link in any email from the desk, or tap New order on your form."),
+      h("p.meta", { style: "margin-top:16px" }, "New to Appraisal Partners? ", h("a", { href: "../start.html" }, "Start here"), ".")));
+    return;
+  }
+  // A retired link opens nothing, and this device forgets it.
+  if (["1lfq8as.xk0d67"].indexOf(hashKey(T)) >= 0) {
+    try { if (localStorage.getItem(SAVED) === T) localStorage.removeItem(SAVED); } catch (e) {}
+    gate("This link isn't an orders page.");
+    return;
+  }
+  // Scope read state without copying a private board link into another storage key.
+  var initSeen = window.crypto && crypto.subtle ? crypto.subtle.digest("SHA-256", new TextEncoder().encode(T)).then(function (buf) {
+    seenKey = "aap-board-seen-" + Array.from(new Uint8Array(buf), function (n) { return n.toString(16).padStart(2, "0"); }).join("");
+    readSeen();
+  }).catch(function () {}) : Promise.resolve();
+  initSeen.then(load).then(function () { opened(); if (B && messaging()) flush(); }).then(soon);
+})();
+</script>
+</body>
+</html>
