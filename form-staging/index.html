@@ -5524,6 +5524,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function paintFeedback() {
     if (!state) return;
     $("feedback").hidden = !online || readOnly;
+    var home = startPage() ? $("action") : $("notready");   // Start page: Messages sits under the Start card
+    if (home.nextElementSibling !== $("feedback")) home.after($("feedback"));
     $("files-footer").hidden = $("feedback").hidden;
     var next = newOrderLink();
     $("new-order").hidden = !next; if (next) $("new-order-link").href = next; else $("new-order-link").removeAttribute("href");
