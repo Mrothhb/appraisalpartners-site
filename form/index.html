@@ -943,6 +943,61 @@ details.pc-fold > .card:last-child {margin-bottom:var(--s-3);}
 .rv-actions { display: flex; flex-direction: column; gap: var(--s-2); }
 .rv-actions .st, .rv-actions .pdf-btn { width: 100%; }
 #rv-approve { background: var(--success); color: #fff; border-color: var(--success); }
+
+/* Review items: their own panel, set apart from the intro and the buttons. */
+.rv-know-panel {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block: var(--s-4);
+  padding: var(--s-4) var(--s-4) var(--s-5);
+  border: 1px solid #c26a00;
+  border-inline-start-width: 6px;
+  border-radius: var(--r-3);
+  background: #fdf3e1;
+  color: #1c1c1c;
+  overflow-wrap: anywhere;
+}
+#rv-card > .rv-know-panel { margin-block-start: 0; }
+.rv-know-panel > .rv-know-heading, #calls .rv-know-panel > .rv-know-heading {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  font: 800 21px/1.3 var(--display);
+  color: #7a4300;
+}
+.rv-know-panel > .rv-know-sub, #calls .memo .rv-know-panel > .rv-know-sub {
+  margin: 2px 0 var(--s-4);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #7a4300;
+}
+.rv-know-panel > p, .rv-know-panel > ol { max-inline-size: 72ch; }
+.rv-know-panel > .rv-know-lender, .rv-know-panel > .rv-lender, #calls .memo .rv-know-panel > .rv-know-lender {
+  margin: 0 0 var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  background: #ffffff;
+  border-radius: var(--r-2);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #1c1c1c;
+}
+.rv-know-panel > .rv-know-lender > b, .rv-know-panel > .rv-lender > b { display: block; font-size: 15px; font-weight: 700; color: #7a4300; }
+.rv-know-panel > .rv-know-carried, #calls .memo .rv-know-panel > .rv-know-carried { margin: 0 0 var(--s-4); font-size: 15px; line-height: 1.5; color: #1c1c1c; }
+.rv-know-panel > .rv-list { margin-block: 0; }
+.rv-know-panel > .rv-know-list { margin: 0; padding: 0; list-style: none; }
+#calls .rv-know-list > li { margin: 0; padding: 10px 0 0; border-top: 1px solid #ecd3a8; }
+#calls .rv-know-list > li + li { margin-top: 10px; }
+#calls .rv-know-list > li > b, .rv-know-panel > .rv-list > li > b { color: #7a4300; }
+@media (forced-colors: active) {
+  .rv-know-panel { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .rv-know-panel > .rv-know-heading, .rv-know-panel > p, .rv-know-panel b { color: CanvasText; }
+}
 /* Chat UX 2026-11-14: the Report Agent floats (agent.js); two one-line hints reach it where the question comes up */
 #agent-open { display: block; margin-top: var(--s-3); min-height: 44px; text-align: left; }
 .agent-hint { margin: 0 0 var(--s-2); font-size: 15px; color: var(--ink-2, #5f5f5f); }
@@ -4114,13 +4169,47 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var all = $("approve-all-btn"), done = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "DONE"; })[0];
     return usable(all) ? all : done;
   }
+  function reviewKnowPanel(level, titleId) {
+    return el("section", { cls: "rv-know-panel", "aria-labelledby": titleId }, [
+      el(level, { cls: "rv-know-heading", id: titleId, text: "Things you should know" }),
+      el("p", { cls: "rv-know-sub", text: "What an underwriter or reviewer might question" })
+    ]);
+  }
+
+  // The current review is not delivered yet (read from the record, so it holds before the stage is set).
+  function reviewOpen() {
+    var hp = D.house_prompts || {}, r = D.review;
+    return !D.delivered_at || D.signoff === true && !!r && (hp.approve_ships === false || !(D.deliveries || []).some(function (d) { return d && d.review_id === r.id; }));
+  }
+  var reviewListSlot = null;   // where the list sat before it moved into the panel
   function paintReviewItems() {
-    var items = reviewItems(), card = $("rv-card");
+    var items = reviewItems(), card = $("rv-card"), list = $("rv-list");
     card.hidden = !items.length;
-    $("rv-list").textContent = "";
+    list.textContent = "";
+    var know = !card.hidden && reviewOpen(), lender = $("rv-lender").parentNode;
+    if (!know && reviewListSlot) {   // back to the plain card: lender line and list where they were
+      lender.parentNode.replaceWith(lender);
+      reviewListSlot.replaceWith(list);
+      reviewListSlot = null;
+    }
     if (card.hidden) return;
+    if (know && !reviewListSlot) {
+      var panel = reviewKnowPanel("h2", "rv-know-card-title");
+      reviewListSlot = document.createTextNode("");
+      list.replaceWith(reviewListSlot);
+      lender.replaceWith(panel);
+      panel.appendChild(lender);
+      panel.appendChild(list);
+    }
+
     $("rv-lender").textContent = D.review.lender_line;
-    items.forEach(function (it) { $("rv-list").appendChild(el("li", null, [el("b", { text: it.label + ": " }), it.text])); });
+    var carried = card.querySelector(".rv-know-carried");
+    if (carried) carried.remove();
+    if (know && items.some(function (it) { return it.label === "Your call" || it.label === "Your comps"; })) {
+      var file = /conversion$/.test(orderServiceId() || "") ? "your original file" : "your file";
+      list.before(el("p", { cls: "rv-know-carried", text: "Items marked Your call or Your comps came from " + file + " or your calls; we carried them unchanged, and a reviewer, lender or underwriter may flag them." }));
+    }
+    items.forEach(function (it) { list.appendChild(el("li", null, [el("b", { text: it.label + ": " }), it.text])); });
     var url = String(D.report_pdf || D.review.pdf || ""), pdf = $("rv-pdf");
     pdf.hidden = !/^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(url);
     if (!pdf.hidden) pdf.href = url;
@@ -4185,7 +4274,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     callsBox.textContent = ""; callsBox.hidden = true;
     callsBox.setAttribute("aria-label", D.signoff === true ? "For your review" : "Our calls");
     if (returned && D.signoff === true) {
-      var memo = rich(D.note_kind !== "not_ready" ? D.public_note : "", "memo", true, lane);
+      var memo = rich(D.note_kind !== "not_ready" ? D.public_note : "", "memo", true, lane, reviewOpen());
       callsBox.hidden = !memo.children.length;
       if (!callsBox.hidden) {
         if (typeof (D.house_prompts || {}).approve_ships !== "boolean") callsBox.appendChild(el("h2", { text: "For your review" }));
@@ -4219,17 +4308,46 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
 
 
-  function rich(text, cls, documentNote, lane) {       // sign-off prose joins until a blank line, bullet or section label
+  function rich(text, cls, documentNote, lane, reviewMemo) {
     var box = el("div", { cls: "rich" + (cls ? " " + cls : "") }), list = null, first = true, paragraph = null;
     var at = box, fixes = el("div", { cls: "fold-body" }), fixed = 0;
+    var knowPanel = null, knowList = null, knowCount = 0, lastLender = null, lastCarried = null;
     orderNote(text, lane).split(/\r?\n/).forEach(function (line) {
       line = line.trim();
       if (!line) { list = null; paragraph = null; return; }
+      if (reviewMemo && at === (knowPanel || box)) {
+        var bare = line.replace(/^[-•]\s+/, "");
+        var lender = bare.match(/^((?:\d+\.\s+)?A lender will ask about this first:)\s*(.*)$/i);
+        var carried = /^Items marked Your call or Your comps came from your /i.test(bare);
+        var item = bare.match(/^((?:\d+\.\s+)?(?:Our call|Your call|Your comps|Not in your file):)(.*)$/i);
+        if (lender || carried || item) {
+          if (!knowPanel) at = knowPanel = box.appendChild(reviewKnowPanel("h3", "rv-know-memo-title"));
+          list = null;
+          paragraph = null;
+          first = false;
+          var top = (lastLender || knowPanel.querySelector(".rv-know-sub")).nextSibling;
+          if (item) {
+            paragraph = el("li", null, [el("b", { text: item[1] }), item[2]]);
+            // At most 10 items; a continuation of an item past 10 goes with it.
+            if (++knowCount <= 10) {
+              if (!knowList) knowList = knowPanel.appendChild(el("ol", { cls: "rv-know-list", role: "list" }));
+              knowList.appendChild(paragraph);
+            }
+          } else if (lender) {   // the lender's question always leads the panel, in its own order
+            paragraph = lastLender = knowPanel.insertBefore(el("p", { cls: "rv-know-lender" }, [el("b", { text: lender[1] }), " " + lender[2]]), top);
+          } else {
+            paragraph = lastCarried = knowPanel.insertBefore(el("p", { cls: "rv-know-carried", text: bare }), lastCarried ? lastCarried.nextSibling : top);
+          }
+          if (bare !== line) paragraph = null;   // a bullet line ends where it ends, as before
+          return;
+        }
+        if (knowPanel) knowList = null;   // other text keeps its place between items
+      }
       var bullet = /^[-•]\s+/.test(line);
       if (bullet) { paragraph = null; if (!list) list = at.appendChild(el("ul")); list.appendChild(el("li", { text: line.replace(/^[-•]\s+/, "") })); if (at === fixes) fixed++; }
       else if (documentNote) {
         list = null;
-        if (line.length <= 40 && /:$/.test(line)) { at = /^needs you:$/i.test(line) ? box : fixes; at.appendChild(el("p", { cls: "lead", text: line })); paragraph = null; }
+        if (line.length <= 40 && /:$/.test(line)) { at = /^needs you:$/i.test(line) ? knowPanel || box : fixes; at.appendChild(el("p", { cls: "lead", text: line })); paragraph = null; }
         else if (paragraph) paragraph.appendChild(document.createTextNode(" " + line));
         else { var lab = line.match(/^((?:\d+\.\s+)?(?:Our call|Your call|Your comps|Not in your file|A lender will ask about this first)):\s*(.*)$/i);
           paragraph = at.appendChild(lab ? el("p", { cls: "rv-item" }, [el("b", { text: lab[1] + ":" }), " " + lab[2]]) : el("p", { text: line })); }
@@ -4241,6 +4359,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       }
       first = false;
     });
+    if (knowPanel) {
+      var items = knowPanel.querySelectorAll(".rv-know-list > li > b"), mark = lastLender || knowPanel.querySelector(".rv-know-sub");
+      if (!knowPanel.querySelector(".rv-know-carried") && Array.prototype.some.call(items, function (b) { return /(?:Your call|Your comps):$/i.test(b.textContent); }))
+        knowPanel.insertBefore(el("p", { cls: "rv-know-carried", text: "Items marked Your call or Your comps came from " + (/conversion$/.test(lane || "") ? "your original file" : "your file") +
+          " or your calls; we carried them unchanged, and a reviewer, lender or underwriter may flag them." }), mark.nextSibling);
+      // Text after the last item goes back under the panel, in order.
+      for (var last = knowPanel.lastChild; last && !last.matches(".rv-know-list, .rv-know-lender, .rv-know-carried"); last = knowPanel.lastChild)
+        knowPanel.after(last);
+    }
     if (fixes.children.length) box.appendChild(el("details", { cls: "card fold" }, [el("summary", { text: "See what we fixed (" + fixed + ")" }), fixes]));
     return box;
   }
