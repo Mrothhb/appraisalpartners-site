@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Confirm your choice - Appraisal Partners</title>
+<style>
+  body { margin: 0; background: #f4f6f8; color: #1c1c1c; font: 20px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 32px 20px 48px; }
+  .card { background: #fff; border-radius: 14px; padding: 28px 24px; box-shadow: 0 1px 4px rgba(13, 42, 70, .12); }
+  .brand { font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: #0d2a46; margin: 0 0 18px; font-weight: 600; }
+  .street { font-size: 16px; color: #5f5f5f; margin: 0 0 6px; }
+  h1 { font-size: 24px; line-height: 1.35; margin: 0 0 22px; font-weight: 600; }
+  button { display: block; width: 100%; min-height: 60px; border: 0; border-radius: 10px; background: #0b6fc1; color: #fff;
+           font: 600 21px/1.3 inherit; font-family: inherit; padding: 14px 16px; cursor: pointer; }
+  button:disabled { background: #7aa9d6; cursor: default; }
+  .note { font-size: 16px; color: #5f5f5f; margin: 18px 0 0; }
+  .done { font-size: 24px; font-weight: 600; margin: 0 0 10px; color: #0d2a46; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <p class="brand">Appraisal Partners</p>
+    <div id="busy"><p class="note">One moment...</p></div>
+    <div id="ask" hidden>
+      <p class="street" id="street"></p>
+      <h1 id="question"></h1>
+      <button id="confirm" type="button"></button>
+      <p class="note">Not right? Just reply to our email.</p>
+    </div>
+    <div id="said" hidden>
+      <p class="done" id="saidLine"></p>
+      <p class="note" id="saidNote"></p>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  // The order form's own backend. Opening this page records nothing; only the Confirm button does.
+  var API = "https://script.google.com/macros/s/AKfycbxyxyutBsWhDBuoghbN-ybCXooZPwO_MB0iqsrAarETBMjLEdV5GfyFd_tgh_PiEA4z_w/exec";
+  var token = new URLSearchParams(location.search).get("a") || "";
+  var $ = function (id) { return document.getElementById(id); };
+  function show(which) { ["busy", "ask", "said"].forEach(function (id) { $(id).hidden = id !== which; }); }
+  function say(line, note) { $("saidLine").textContent = line; $("saidNote").textContent = note || ""; show("said"); }
+  // A browser signed in to several Google accounts breaks a <script> read (Google's cookies redirect it), so it reads
+  // with a cookie-free fetch first and falls back to the script read only where fetch fails, as the order form does.
+  var viaScript = false;
+  function preview(done) {
+    var settled = false;
+    function once(value) { if (!settled) { settled = true; done(value); } }
+    if (viaScript) return jsonp(once);
+    var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+    fetch(API + "?a=" + encodeURIComponent(token), { credentials: "omit", cache: "no-store", signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { clearTimeout(timer); once(r); },
+            function () {
+              clearTimeout(timer);
+              if (ctl && ctl.signal.aborted) return once(null);   // only slow: the next check tries fetch again
+              viaScript = true; jsonp(once);                     // fetch itself failed (a preflighting pane): script reads
+            });
+  }
+  var seq = 0;
+  function jsonp(done) {
+    var name = "tapcb" + (++seq) + "_" + Date.now(), s = document.createElement("script"), ended = false;
+    var timer = setTimeout(function () { finish(null); }, 20000);
+    function finish(value) {
+      if (ended) return; ended = true; clearTimeout(timer);
+      window[name] = function () { try { delete window[name]; } catch (e) { window[name] = undefined; } };   // a late reply clears itself
+      if (s.parentNode) s.parentNode.removeChild(s);
+      done(value);
+    }
+    window[name] = function (value) { finish(value); };
+    s.onerror = function () { finish(null); };
+    s.src = API + "?a=" + encodeURIComponent(token) + "&callback=" + name;
+    document.head.appendChild(s);
+  }
+  var NO_LONGER = "This button no longer works.";
+  var REPLY = "Please reply to our email, or open your form from it.";
+  function render(p) {
+    if (!p || !p.ok && (p.error === "storage_error" || p.error === "busy"))
+      return say("We couldn't reach our desk just now.", "Please try again in a minute, or reply to our email.");
+    if (!p.ok) return say(NO_LONGER, REPLY);
+    if (p.state === "recorded") return say("Already done: " + p.label + ".", "Thank you. We have it.");
+    if (p.state === "expired") return say("This button has expired.", REPLY);
+    $("street").textContent = p.street || "";
+    $("question").textContent = p.question || "Please confirm your choice.";
+    $("confirm").textContent = "Confirm: " + p.label;
+    show("ask");
+  }
+  $("confirm").addEventListener("click", function () {
+    var button = $("confirm"), label = button.textContent.replace(/^Confirm: /, "");
+    button.disabled = true; button.textContent = "Saving...";
+    fetch(API, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({ tap: token }) })
+      .catch(function () {}).then(function () { check(0); });
+    function check(n) {
+      preview(function (p) {
+        if (p && p.ok && p.state === "recorded") return say("Got it: " + label + ".", "Thank you. We'll take it from here.");
+        if (n < 5) return setTimeout(function () { check(n + 1); }, 1500);
+        say("We couldn't confirm that just now.", "Please reply to our email so we have it.");
+      });
+    }
+  });
+  if (!/^tp1\.[A-Za-z0-9_-]{20,3000}\.[A-Za-z0-9_-]{43}$/.test(token)) return say(NO_LONGER, REPLY);
+  preview(render);
+})();
+</script>
+</body>
+</html>
