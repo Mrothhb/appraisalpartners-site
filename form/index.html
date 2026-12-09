@@ -1134,6 +1134,15 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
 #start-card .contact { font-size:18px; }
 #start-card #start-card-time { font-size:16px; color:#454545; }
 #start-card [hidden] { display:none; }
+/* Before Start: one large notice that nothing begins until Start */
+#prestart { z-index: 30; background: rgba(13,42,70,.72); }
+#prestart .pop-box { box-sizing: border-box; max-width: 520px; padding: 28px 22px 22px; border: 4px solid var(--warning-edge); background: var(--warning-bg); text-align: center; }
+#prestart-mark { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; background: var(--warning-edge); color: #fff; font: 900 40px/1 var(--font); }
+#prestart h2 { display: block; margin: 0 0 12px; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none; color: var(--warning-ink); font: 800 30px/1.15 var(--font); }
+#prestart p { margin: 0 0 22px; color: var(--warning-ink); font: 600 21px/1.4 var(--font); }
+#prestart b { font-weight: 900; }
+#prestart button { width: 100%; min-height: 60px; border: 0; border-radius: var(--r-2); background: var(--warning-ink); color: #fff; font: 800 22px/1 var(--font); cursor: pointer; }
+#prestart button:focus-visible { outline: 3px solid #262626; outline-offset: 3px; }
 
 /* header lockup: desk, Appraisal Partners */
 header > div { flex-direction: column; align-items: flex-start; gap: 0; }
@@ -1411,6 +1420,14 @@ section#feedback li b.staff { color: var(--ink); }
     <p class="pop-title" id="pop-title">Not ready yet</p>
     <div class="pop-why" id="pop-why"></div>
     <button type="button" class="pop-ok" id="pop-ok">OK, I'll fix it</button>
+  </div>
+</div>
+<div class="pop" id="prestart" role="dialog" aria-modal="true" aria-labelledby="prestart-title" aria-describedby="prestart-body" hidden>
+  <div class="pop-box">
+    <span id="prestart-mark" aria-hidden="true">!</span>
+    <h2 id="prestart-title">Your report has not started yet</h2>
+    <p id="prestart-body">It starts only when you tap <b>Start</b> and choose your service.</p>
+    <button type="button" id="prestart-ok">Got it</button>
   </div>
 </div>
 
@@ -3294,6 +3311,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     document.body.classList.toggle("start-page", active);
     priceFold(active);
     var starting = active && !startReceived() && !inProduction() && !readOnly;
+    prestart(starting && !pendingStart && !ticket);
     var offer = laneOptions(F).find(function (o) { return o.id === D.selected_lane; });
     var start = displayStart();
     var summary = $("choice-summary");
@@ -5093,6 +5111,28 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("pop-why").textContent = ""; $("pop-why").appendChild(rich(text)); popKind = kind; p.hidden = false; wrap.inert = true; $("pop-ok").focus();
   }
   $("pop-ok").addEventListener("click", function () { pop(false); });
+  // Before Start: shown once per page load; it closes on Got it, Escape, or once the order starts.
+  var prestartDone = false;
+  function prestart(show) {
+    var m = $("prestart");
+    if (show && !prestartDone && m.hidden) { m.hidden = false; document.querySelector(".wrap").inert = true; $("prestart-ok").focus(); }
+    else if (!show) closePrestart(false);
+  }
+  function closePrestart(jump) {
+    var m = $("prestart");
+    if (m.hidden) return;
+    m.hidden = true; prestartDone = true;
+    if (!document.querySelector(".pop:not([hidden])")) document.querySelector(".wrap").inert = false;
+    if (!jump) return;
+    var target = !$("lane-picker").hidden ? $("lane-picker") : $("action"), first = target.querySelector("button:not([disabled]):not([hidden])");
+    target.scrollIntoView({ block: "start" });
+    if (first) first.focus({ preventScroll: true });
+  }
+  $("prestart-ok").addEventListener("click", function () { closePrestart(true); });
+  $("prestart").addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { e.preventDefault(); closePrestart(true); }
+    else if (e.key === "Tab") { e.preventDefault(); $("prestart-ok").focus(); }
+  });
 
 
 
