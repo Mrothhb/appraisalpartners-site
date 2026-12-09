@@ -11,13 +11,17 @@
   main { max-width: 520px; margin: 0 auto; padding: 32px 20px 48px; }
   .card { background: #fff; border-radius: 14px; padding: 28px 24px; box-shadow: 0 1px 4px rgba(13, 42, 70, .12); }
   .brand { font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: #0d2a46; margin: 0 0 18px; font-weight: 600; }
-  .street { font-size: 16px; color: #5f5f5f; margin: 0 0 6px; }
-  h1 { font-size: 24px; line-height: 1.35; margin: 0 0 22px; font-weight: 600; }
-  button { display: block; width: 100%; min-height: 60px; border: 0; border-radius: 10px; background: #0b6fc1; color: #fff;
-           font: 600 21px/1.3 inherit; font-family: inherit; padding: 14px 16px; cursor: pointer; }
+  .street { font-size: 17px; color: #5f5f5f; margin: 0 0 6px; }
+  h1 { font-size: 25px; line-height: 1.35; margin: 0 0 14px; font-weight: 600; }
+  .offer { font-size: 21px; font-weight: 600; color: #0d2a46; margin: 0 0 14px; }
+  .terms { font-size: 17px; color: #3c3c3c; margin: 0 0 20px; }
+  .terms a { color: #0b6fc1; }
+  button { display: block; width: 100%; min-height: 64px; border: 0; border-radius: 10px; background: #0b6fc1; color: #fff;
+           font-family: inherit; font-size: 22px; font-weight: 600; line-height: 1.3; padding: 14px 16px; cursor: pointer;
+           -webkit-appearance: none; appearance: none; }
   button:disabled { background: #7aa9d6; cursor: default; }
-  .note { font-size: 16px; color: #5f5f5f; margin: 18px 0 0; }
-  .done { font-size: 24px; font-weight: 600; margin: 0 0 10px; color: #0d2a46; }
+  .note { font-size: 17px; color: #5f5f5f; margin: 18px 0 0; }
+  .done { font-size: 25px; font-weight: 600; margin: 0 0 10px; color: #0d2a46; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -29,6 +33,8 @@
     <div id="ask" hidden>
       <p class="street" id="street"></p>
       <h1 id="question"></h1>
+      <p class="offer" id="offer" hidden></p>
+      <p class="terms" id="terms" hidden></p>
       <button id="confirm" type="button"></button>
       <p class="note">Not right? Just reply to our email.</p>
     </div>
@@ -41,7 +47,7 @@
 <script>
 (function () {
   "use strict";
-  // The order form's own backend. Opening this page records nothing; only the Confirm button does.
+  // The order form's own backend. Opening this page records nothing; only the button does.
   var API = "https://script.google.com/macros/s/AKfycbxyxyutBsWhDBuoghbN-ybCXooZPwO_MB0iqsrAarETBMjLEdV5GfyFd_tgh_PiEA4z_w/exec";
   var token = new URLSearchParams(location.search).get("a") || "";
   var $ = function (id) { return document.getElementById(id); };
@@ -81,27 +87,65 @@
   }
   var NO_LONGER = "This button no longer works.";
   var REPLY = "Please reply to our email, or open your form from it.";
+  var FORM = "Please open your form from our email.";
+  // A Start the form could not make, in the form's own words where it has them.
+  var WHY = {
+    calls_open: ["Almost there.", "Please open your form from our email to make your calls, then tap Start there."],
+    answers_required: ["Almost there.", "Please open your form from our email to answer one more thing."],
+    comps: ["Almost there.", "Please open your form from our email to look over the note on your comps."],
+    permission: ["We need your client's OK before we start.", "We'll email you."],
+    usage: ["You're in line.", "We start this one when your other two finish."],
+    quote_changed: ["Your price changed.", FORM],
+    start_required: ["Almost there.", FORM],
+    held: ["Matt looks at this one first.", "We'll email you today."],
+    form: ["There's something to answer first.", FORM],
+    changed: ["Your price or options changed.", FORM],
+    choose: ["Please choose your option on your form.", FORM],
+    not_open: ["This order is already under way.", "Thank you."],
+    desk: ["This is our desk's own link.", "It only starts orders from a customer's own email."],
+    invalid: [NO_LONGER, REPLY]
+  };
+  WHY.matt_hold = WHY.held; WHY.lane_required = WHY.choose; WHY.stage = WHY.not_open;   // the form's own note words
+  function why(reason) { var w = WHY[reason] || ["Almost there.", FORM]; say(w[0], w[1]); }
   function render(p) {
     if (!p || !p.ok && (p.error === "storage_error" || p.error === "busy"))
       return say("We couldn't reach our desk just now.", "Please try again in a minute, or reply to our email.");
     if (!p.ok) return say(NO_LONGER, REPLY);
-    if (p.state === "recorded") return say("Already done: " + p.label + ".", "Thank you. We have it.");
     if (p.state === "expired") return say("This button has expired.", REPLY);
     $("street").textContent = p.street || "";
+    if (p.kind === "start") {
+      if (p.state === "started") return say("Your order is started.", "Nothing more to do. We'll email you when it's ready.");
+      if (p.state === "refused" || p.state === "blocked") return why(p.reason);
+      $("question").textContent = "Ready to start?";
+      $("offer").textContent = [p.option, p.price].filter(Boolean).join(" · ");
+      $("offer").hidden = false;
+      var terms = $("terms"), link = document.createElement("a");
+      terms.textContent = "By tapping Start production you accept the price above and ";
+      link.textContent = "our terms"; link.href = /^https:\/\/appraisalpartners\.net\/terms[a-z0-9.-]*\.html$/.test(p.terms_url || "") ? p.terms_url : "https://appraisalpartners.net/";
+      link.target = "_blank"; link.rel = "noopener";
+      terms.appendChild(link); terms.appendChild(document.createTextNode("."));
+      terms.hidden = false;
+      $("confirm").textContent = "Start production";
+      $("confirm").dataset.kind = "start";
+      return show("ask");
+    }
+    if (p.state === "recorded") return say("Already done: " + p.label + ".", "Thank you. We have it.");
     $("question").textContent = p.question || "Please confirm your choice.";
     $("confirm").textContent = "Confirm: " + p.label;
     show("ask");
   }
   $("confirm").addEventListener("click", function () {
-    var button = $("confirm"), label = button.textContent.replace(/^Confirm: /, "");
-    button.disabled = true; button.textContent = "Saving...";
+    var button = $("confirm"), start = button.dataset.kind === "start", label = button.textContent.replace(/^Confirm: /, "");
+    button.disabled = true; button.textContent = start ? "Starting..." : "Saving...";
     fetch(API, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({ tap: token }) })
       .catch(function () {}).then(function () { check(0); });
     function check(n) {
       preview(function (p) {
-        if (p && p.ok && p.state === "recorded") return say("Got it: " + label + ".", "Thank you. We'll take it from here.");
-        if (n < 5) return setTimeout(function () { check(n + 1); }, 1500);
-        say("We couldn't confirm that just now.", "Please reply to our email so we have it.");
+        if (p && p.ok && start && p.state === "started") return say("Got it. We're starting.", "Nothing more to do. We'll email you when it's ready.");
+        if (p && p.ok && start && (p.state === "refused" || p.state === "blocked")) return why(p.reason);
+        if (p && p.ok && !start && p.state === "recorded") return say("Got it: " + label + ".", "Thank you. We'll take it from here.");
+        if (n < (start ? 9 : 5)) return setTimeout(function () { check(n + 1); }, start ? 2000 : 1500);
+        say("We couldn't confirm that just now.", start ? "Please open your form from our email and tap Start there." : "Please reply to our email so we have it.");
       });
     }
   });
