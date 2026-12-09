@@ -578,7 +578,8 @@ details.history { padding: 0; overflow: hidden; font-size: 17px; color: var(--in
 #files-list li { padding: var(--s-2) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #files-list progress { display: block; width: 100%; height: 6px; margin: var(--s-2) 0; accent-color: var(--primary); }
 #files-list [data-state="received"], #files-have { color: var(--success-ink); font-weight: 600; }
-#files-list [data-state="failed"], #files-list [data-state="refused"] { color: var(--danger); }
+#files-list [data-state="failed"], #files-list [data-state="refused"], #files-failed { color: var(--danger); }
+#files-failed { font-weight: 600; }
 #post-box #files-card { margin: var(--s-4) 0; }
 @media (pointer: coarse), (pointer: none) {
   #files-drop { border: 0; padding: 0; text-align: left; }
@@ -1272,10 +1273,11 @@ section#feedback li b.staff { color: var(--ink); }
     <h2 id="files-heading"></h2>
     <p id="files-ask"></p>
     <div id="files-drop"><span>Drop files here, or </span><button id="files-choose" type="button">Choose files</button>
-      <input id="files-input" type="file" multiple hidden accept=".zap,.ztl,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.docx,.txt,.eml"></div>
+      <input id="files-input" type="file" multiple hidden accept=".zap,.ztl,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.xls,.docx,.doc,.txt,.eml"></div>
     <p class="note" id="files-preview" hidden>Open your form in a browser to add files.</p>
     <p class="note">ZAP, ZTL, ZIP, PDF, photos, XML, CSV, Excel, Word, text, email. Up to 500 MB each.</p>
     <ul id="files-list" aria-live="polite"></ul>
+    <p id="files-failed" role="alert" hidden>That didn’t go through. Please try again, or email it to <a href="mailto:desk@aandap.com">desk@aandap.com</a>.</p>
     <p class="note" id="files-keep" hidden>Keep this page open until it says Received.</p>
     <p id="files-have" hidden>The desk has it. Nothing to email.</p>
     <p class="note" id="files-read-error" hidden>Couldn’t load your files. <button type="button" class="link-inline">Try again</button></p>
@@ -1708,22 +1710,25 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function quoteChanged() {
     var h = state.history.filter(function (h) { return h.quote; }).pop() || acceptance(), a = h && (h.quote || h.accepted);
     return !!a && (a.price !== (O.price || "") || a.ready_by !== (O.ready_by || "") ||
-      a.lane !== (D.selected_lane || (D.house_prompts || {}).lane || "desk") || (!!D.terms && a.terms !== D.terms));
+      a.lane !== (D.selected_lane || (D.house_prompts || {}).lane || "desk") || (!!D.terms && a.terms !== D.terms)) && !startStands(a);
   }
   function permitsOff() { return (D.house_prompts || {}).client_permits !== true; }
   function permissionHeld() { return (D.house_prompts || {}).lane !== "review" && !permitsOff() && ["No", "Not sure"].indexOf(state.answers.q_client_permits) >= 0; }
   function permissionPending() { return permissionHeld() || typeof CHECKLIST !== "undefined" && CHECKLIST.client_permits && (D.house_prompts || {}).lane !== "review" && !permitsOff() && !state.history.some(function (h) { return h.event === "client_permits"; }); }
   function sameQuote(a, b) { return !!a && !!b && ["lane", "price", "ready_by", "terms"].every(function (k) { return a[k] === b[k]; }); }
   function currentQuote() { return { price: O.price || "", ready_by: O.ready_by || "", lane: D.selected_lane || (D.house_prompts || {}).lane || "desk", terms: D.terms }; }
+  function priceCents(p) { var m = /^\s*\$?\s*([\d,]+)(?:\.(\d{1,2}))?\s*$/.exec(String(p || "")); return m ? Number(m[1].replace(/,/g, "")) * 100 + Number((m[2] || "").padEnd(2, "0")) : NaN; }
+  function quoteStands(a, b) { return sameQuote(a, b) || !!a && !!b && ["lane", "ready_by", "terms"].every(function (k) { return a[k] === b[k]; }) && priceCents(b.price) < priceCents(a.price); }
+  function startStands(q) { return !!launchRecord() || !!state && !!state.go && quoteStands(q, currentQuote()); }
 
 
   var MOVED = "The price or terms changed. Review it, then tap Start again.";
-  function quoteMoved() { return !!state && stage === "open" && !!state.go && state.go.by !== "desk" && !pendingStart && !sameQuote(state.go, currentQuote()); }
+  function quoteMoved() { return !!state && stage === "open" && !!state.go && state.go.by !== "desk" && !pendingStart && !launchRecord() && !quoteStands(state.go, currentQuote()); }
   function movedQuote() { var lane = currentQuote().lane; return "Now: " + [serviceName(lane) ? laneTitle(lane) : "", O.price].filter(Boolean).join(" · "); }
   function customerReady() {
     var submission = state.customer_submission;
     return !permissionPending() && stage === "open" && state.status === "READY" && savedStatus === "READY" &&
-      !!submission && submission.by !== "desk" && submission.status === "READY" && sameQuote(submission.quote, currentQuote()) && !quoteChanged() && !(Date.parse(askedAt(D)) > Date.parse(submission.at));
+      !!submission && submission.by !== "desk" && submission.status === "READY" && (sameQuote(submission.quote, currentQuote()) || startStands(submission.quote)) && !quoteChanged() && !(Date.parse(askedAt(D)) > Date.parse(submission.at));
   }
 
 
@@ -1736,7 +1741,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function checkedAt() { return fileChecks()[0] || ""; }
   function filesChecked() { return customerReady() && !!checkedAt(); }
   function newGaps() { var c = D.comp_check || {}; if (state.go && D.start_reconfirm && D.start_reconfirm !== state.go.comp_check_id) return true; return !!state.go && (c.gaps || []).some(function (g) { return Array.isArray(state.go.comp_gaps) ? state.go.comp_gaps.indexOf(g) < 0 : c.id !== (state.go.comp_check_id || (compSaid() || {}).id); }); }
-  function realProduction() { return stage === "open" && !!state && (!!state.go && state.go.by !== "desk" && !newGaps() && sameQuote(state.go, currentQuote()) || !!launchRecord()); }
+  function realProduction() { return stage === "open" && !!state && (!!state.go && state.go.by !== "desk" && !newGaps() && quoteStands(state.go, currentQuote()) || !!launchRecord()); }
   function startWord() { return customerStart() ? "Start" : asked() && !startOptions() ? "Send answers" : WORD.READY; }   // the button that starts this page
   function answersStart() {   // a Start page whose start is Send answers (a questions round) and where nothing has started yet
     return !ACTOR && stage === "open" && !readOnly && startWord() === "Send answers" && !D.questions_only && ["review", "regression"].indexOf((D.house_prompts || {}).lane) < 0 &&
@@ -5252,7 +5257,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (received) statusBtns.forEach(function (b) {
       if (b.dataset.s === "READY") { b.textContent = "Start received"; b.disabled = true; }
     });
-    if (startPage()) statusBtns.forEach(function (b) { if (b.dataset.s === "READY") { b.textContent = "Start"; if (received || requiredMissing().length) b.hidden = true; } });
+    if (startPage()) statusBtns.forEach(function (b) { if (b.dataset.s === "READY") { b.textContent = "Start"; if (received || launchRecord() || requiredMissing().length) b.hidden = true; } });
     musts.forEach(function (m) { if (left.indexOf(m) < 0) m.node.classList.remove("need"); });
     var shown = !approved && !readOnly && !(customerReturned() && (!signoff() || !reviewReady() || signedOff()));   // the status bar's own rule (paintStatus)
     var allBtn = $("approve-all-btn"), done = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "DONE"; })[0];
@@ -5294,7 +5299,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var OUTBOX_KEY = "aap-outbox-" + T, outbox = [], lastConn = "", replayFailed = "";
   var storageFailed = false, storageDamaged = false, confirmedActions = {}, PAGE_ID = newId();
   var BACKOFF = [1500, 3000, 6000, 12000, 24000, 30000], STUCK_AFTER = 4;
-  var VERB = { save: "Save", start: "Start", go: "Start", feedback: "message", request: "change request", approve: "Approve" };
+  var VERB = { save: "Save", start: "Start", go: "Start", feedback: "message", request: "change request", approve: "Approve", upload: "file" };
 
 
   var FAILURE_KEY = "aap-tap-failure-" + T + "-", failures = {}, failureBusy = false, failureTimer = null;
@@ -5306,7 +5311,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
           var f;
           try { f = JSON.parse(localStorage.getItem(key)); } catch (e) { storageFailed = true; continue; }
           if (f && /^[A-Za-z0-9_-]{16,80}$/.test(f.id) && VERB[f.action])
-            failures[f.id] = { id: f.id, action: f.action, reason: failureReason(f.reason) };
+            failures[f.id] = { id: f.id, action: f.action, reason: failureReason(f.reason), name: f.name, size: f.size };
         }
       }
     } catch (e) { storageFailed = true; }
@@ -5315,15 +5320,20 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function failureReason(reason) {
     var allowed = ["unconfirmed", "conflict", "busy", "storage_error", "reload_required", "request_reused", "bad_request",
       "too_large", "review_changed", "quote_changed", "stage", "approved", "start_required", "answers_required",
-      "lane_required", "matt_hold", "comps", "usage", "permission", "unknown", "changed", "use_change_request", "damaged", "review", "calls_open"];
+      "lane_required", "matt_hold", "comps", "usage", "permission", "unknown", "changed", "use_change_request", "damaged", "review", "calls_open",
+      "type", "size", "empty", "network", "read", "server"];
     return allowed.indexOf(reason) >= 0 ? reason : "unconfirmed";
   }
-  function noteFailure(item, reason) {
+  function noteFailure(item, reason, file) {
     if (!item || !/^[A-Za-z0-9_-]{16,80}$/.test(item.id) || !VERB[item.kind]) return;
-    var f = failures[item.id] || { id: item.id, action: item.kind, reason: failureReason(reason) };
+    var f = failures[item.id] || Object.assign({ id: item.id, action: item.kind, reason: failureReason(reason) }, file || {});
     failures[item.id] = f;
     try { localStorage.setItem(FAILURE_KEY + item.id, JSON.stringify(f)); } catch (e) { storageFailed = true; }
     flushFailures();
+  }
+  function noteFileFailure(r) {
+    if (filePreview || !r || !/^[a-f0-9]{24}$/.test(r.key || "")) return;
+    noteFailure({ id: "upload_" + r.key, kind: "upload" }, r.error, { name: String(r.name || "").slice(0, 150), size: r.size || 0 });
   }
   function flushFailures() {
     if (failureBusy || !T || !API || !Object.keys(failures).length) return;
@@ -5635,8 +5645,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     type: "We can’t take this kind of file. Send ZAP, ZTL, ZIP, PDF, photos, XML, CSV, Excel, Word, text or email files.",
     get size() { return startStage() ? "Over 500 MB. Tell the desk below and we’ll help." : "Over 500 MB. Tell the desk in Messages and we’ll help."; }, empty: "This file is empty. Choose the full file.",
     folder: "That’s a folder. Choose the files inside it.", read: "Couldn’t read this file. Choose it again.",
-    count: "Up to 30 files at a time. Add the rest after these finish.", network: "Sending stopped. Check your connection.",
-    server: "Couldn’t send this one.", checking: "We’re checking your files."
+    count: "Up to 30 files at a time. Add the rest after these finish.",
+    network: "That didn’t go through. Please try again, or email it to desk@aandap.com.",
+    server: "That didn’t go through. Please try again, or email it to desk@aandap.com.", checking: "We’re checking your files."
   };
   function fileTime(at) {
     return new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase().replace(/\s+/g, " ");
@@ -5688,13 +5699,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         }
       } else if (r.state === "failed") {
         line.append(fileWords[r.error] + " ", fileButton("Try again", () => { r.state = "waiting"; pumpFiles(); }));
-        if (r.error === "server") line.append(startStage() ? " · still failing? Tell the desk below." : " · still failing? Tell the desk in Messages.");
       } else line.textContent = r.state === "refused" ? fileWords[r.error] : r.state === "waiting" ? "Waiting…" : "Sending… " + percent + "%";
       li.appendChild(line); return li;
     });
     $("files-list").replaceChildren(...nodes);
     $("files-keep").hidden = !fileSending;
-    $("files-have").hidden = fileSending || fileRows.some(r => r.state === "waiting") || !fileRows.some(r => r.at);
+    var failed = fileRows.some(r => r.state === "failed");
+    $("files-failed").hidden = !failed;
+    $("files-have").hidden = failed || fileSending || fileRows.some(r => r.state === "waiting") || !fileRows.some(r => r.at);
   }
   function receiveFile(info) {
     var r = fileRows.find(row => row.key === info.key);
@@ -5734,11 +5746,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     items.forEach(function (item, n) {
       var f = item.file, name = item.name || (f && f.name) || "File";
       var error = n >= slots ? "count" : item.folder ? "folder" : !f ? "read" :
-        !/^.+\.(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/i.test(name) ? "type" :
+        !/^.+\.(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx?|docx?|txt|eml)$/i.test(name) ? "type" :
         f.size > fileMax ? "size" : !f.size ? "empty" : "";
       var key = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2,"0")).join("");
       if (!batch && items.length > 1) batch = key;
       fileRows.push({ key: key, batch: batch, name: name, size: f ? f.size : 0, file: error ? null : f, sent: 0, state: error ? "refused" : "waiting", error: error });
+      if (["type", "size", "empty"].indexOf(error) >= 0) noteFileFailure(fileRows[fileRows.length - 1]);
     });
     paintFileRows(); pumpFiles();
   }
@@ -5756,12 +5769,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     }) : Array.from(d.files, file => ({ file })));
   };
   async function openFileSession(r) {
-    var res;
+    var res, answer, stop = new AbortController(), timer = setTimeout(() => stop.abort(), 120000);
     try {
-      res = await fetch(API, { method: "POST", credentials: "omit", headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ t: T, batch: r.batch, upload: { key: r.key, name: r.name, size: r.size }, origin: location.origin }) });
-    } catch (_) { throw "network"; }
-    var answer = await res.json();
+      try {
+        res = await fetch(API, { method: "POST", credentials: "omit", headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: stop.signal,
+          body: JSON.stringify({ t: T, batch: r.batch, upload: { key: r.key, name: r.name, size: r.size }, origin: location.origin }) });
+      } catch (_) { throw "network"; }
+      try { answer = await res.json(); } catch (_) { throw stop.signal.aborted ? "network" : "server"; }
+    } finally { clearTimeout(timer); }
     if (answer.ok && answer.received && answer.received.key === r.key) { receiveFile(answer.received); return; }
     if (!answer.ok || !/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/.test(answer.url || "")) throw (["type","size"].includes(answer.error) ? answer.error : "server");
     r.url = answer.url;
@@ -5820,7 +5835,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (!r) return;
     fileSending = true; r.state = "sending"; paintFileRows();
     try { if (!filesActive()) throw "server"; await sendFile(r); }
-    catch (e) { r.error = fileWords[e] ? e : "server"; r.state = ["size","type","read"].includes(r.error) ? "refused" : "failed"; }
+    catch (e) { r.error = fileWords[e] ? e : "server"; r.state = ["size","type","read"].includes(r.error) ? "refused" : "failed"; noteFileFailure(r); }
     finally { fileSending = false; paintFileRows(); pumpFiles(); }
   }
   window.addEventListener("beforeunload", function (e) {
