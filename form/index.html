@@ -1736,7 +1736,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function checkedAt() { return fileChecks()[0] || ""; }
   function filesChecked() { return customerReady() && !!checkedAt(); }
   function newGaps() { var c = D.comp_check || {}; if (state.go && D.start_reconfirm && D.start_reconfirm !== state.go.comp_check_id) return true; return !!state.go && (c.gaps || []).some(function (g) { return Array.isArray(state.go.comp_gaps) ? state.go.comp_gaps.indexOf(g) < 0 : c.id !== (state.go.comp_check_id || (compSaid() || {}).id); }); }
-  function realProduction() { return stage === "open" && !!state && !!state.go && state.go.by !== "desk" && !newGaps() && sameQuote(state.go, currentQuote()); }
+  function realProduction() { return stage === "open" && !!state && (!!state.go && state.go.by !== "desk" && !newGaps() && sameQuote(state.go, currentQuote()) || !!launchRecord()); }
+  function launchRecord() { var l = D.launch; return l && typeof l === "object" && typeof l.at === "string" && l.at ? l : null; }   // the desk's launch (backend "launched"): in progress, whoever started it
   function isStartForm(form, view) {
     var questions = view.questions || [], lane = (view.house_prompts || {}).lane;
     if ((form.stage || "open") !== "open" || form.questions_only || lane === "review" || lane === "regression") return false;
@@ -2180,13 +2181,27 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var filed = [];
   function askedAt(f) { var e = (f.log || []).filter(function (x) { return x.what === "questions"; }).pop(); return e ? e.at : ""; }
   function laneOptions(f) { return (f.stage || "open") === "open" && Array.isArray(f.lane_options) ? f.lane_options : []; }
+  // Opt-in, from the order's data: a required choice line at the top of the offers' start card whose "lanes" names an
+  // offer for each of its "options", in order, is the order's one service picker. It names every offer on the form, each
+  // a self-service offer whose start card asks the same line. His tap picks that offer at its own price, as an offer card
+  // does, and no offer cards show. Anything else is a plain question, as before.
+  function serviceLine(f) {
+    var offers = Array.isArray(f.lane_options) ? f.lane_options : [], first = function (o) { return (((o && o.call_sections) || [])[0] || {}).lines || []; };
+    var line = [].concat.apply([], offers.map(first)).filter(function (l) { return l && Array.isArray(l.lanes); })[0];
+    return line && line.kind === "choice" && line.required === true && Array.isArray(line.options) && line.options.length === line.lanes.length &&
+      offers.every(function (o) { return !!o && /^self-service/.test(o.id) && line.lanes.indexOf(o.id) >= 0 && first(o).some(function (l) { return l && l.key === line.key; }); }) &&
+      line.lanes.every(function (id) { return offers.some(function (o) { return o && o.id === id; }); }) ? line : null;
+  }
+  function serviceLane(line, answers) { return line.lanes[line.options.indexOf(String(callValueIn(answers, line.key)))] || ""; }   // the offer his answer names
+  function serviceAsked() { var line = serviceLine(F); return !!line && !serviceLane(line, state.answers); }   // the service question is still open
   function laneForm(f, answers) {
-    var options = laneOptions(f), pick = options.length === 1 ? options[0] : options.filter(function (o) { return o.id === answers.q_service_option; })[0];
+    var service = serviceLine(f), options = laneOptions(f), pick = options.length === 1 ? options[0] : options.filter(function (o) { return o.id === (service ? serviceLane(service, answers) : answers.q_service_option); })[0];
     if (!options.length) return f;
     var quoted = pick && answers.q_rush === true && pick.next_day && typeof pick.next_day === "object" ? pick.next_day : pick;
-    var hp = Object.assign({}, f.house_prompts || {}, pick && pick.house_prompts || {}, { lane: pick && /^self-service(?:-conversion)?$/.test(pick.id) ? "self-service" : "desk" });
+    var shown = pick || service && options.filter(function (o) { return o.id === service.lanes[0]; })[0];   // before his pick: the question's own start card, no lane or price yet
+    var hp = Object.assign({}, f.house_prompts || {}, shown && shown.house_prompts || {}, { lane: shown && (/^self-service(?:-conversion)?$/.test(shown.id) || service && service.lanes.indexOf(shown.id) >= 0) ? "self-service" : "desk" });
     delete hp.start_options;
-    return Object.assign({}, f, pick && /^self-service/.test(pick.id) ? Object.fromEntries(["call_sections","file_calls","prefill","adjustment_rows","grid_missing","roster_text","subject","comps"].filter(function(k){return k in pick;}).map(function(k){return [k,pick[k]];})) : {}, { order: Object.assign({}, f.order, { price: pick ? quoted.price : "", ready_by: pick ? quoted.ready_by : "" }),
+    return Object.assign({}, f, shown && /^self-service/.test(shown.id) ? Object.fromEntries(["call_sections","file_calls","prefill","adjustment_rows","grid_missing","roster_text","subject","comps"].filter(function(k){return k in shown;}).map(function(k){return [k,shown[k]];})) : {}, { order: Object.assign({}, f.order, { price: pick ? quoted.price : "", ready_by: pick ? quoted.ready_by : "" }),
       house_prompts: hp, selected_lane: pick ? pick.id : "", terms: pick ? pick.terms : "", terms_url: "",
       questions: pick ? (pick.questions || []).length ? pick.questions : f.questions || [] : [], public_note: pick ? pick.public_note || "" : "" });
   }
@@ -2200,6 +2215,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     fha: "FHA report", "fha-report": "FHA report", revision: "Revision request", "revision-request": "Revision request", "grid-and-reconciliation": "Grid and reconciliation",
     "setup-pages": "Setup pages", "underwriter-style-check": "Underwriter-style check" };
   function serviceName(id) {
+    var service = serviceLine(F), i = service ? service.lanes.indexOf(id) : -1;   // the service question's own words for its offers
+    var asked = i < 0 ? "" : String(service.options[i]).replace(/\s*·?\s*\$[\d,]+(?:\.\d+)?\s*$/, "").trim();
+    if (asked) return asked;
     if (id === "partial" && ((F.lane_options || []).some(o => o.id === "partial-we-set" || o.id === "full") || (D.house_prompts || {}).comp_order_weights))
       return reviewedBuild + youSet;
     if (Object.prototype.hasOwnProperty.call(laneNames, id)) return laneNames[id];
@@ -2260,13 +2278,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function laneTitle(id, caption) {
     var name = serviceName(id);
     var amounts = name && caption ? caption.match(/\+?\$[\d,]+(?:\.\d+)?/g) : null;
-    var prefix = selfOnly() && laneLetters[id] ? laneLetters[id] + " · " : "";
+    var prefix = selfOnly() && laneLetters[id] && !serviceLine(F) ? laneLetters[id] + " · " : "";
     return prefix + (name || captionText(caption || id)) + (amounts ? " · " + amounts.join(" · ") : "");
   }
   function day(s) { var d = /^\d{4}-\d{2}-\d{2}$/.test(s || "") ? new Date(s + "T12:00:00") : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : s || ""; }
   function startRecord(record = state) {
     return (record.customer_submissions || []).concat(record.customer_submission || []).filter(function (s) {
-      return s.by !== "desk" && s.status === "READY" && s.quote && laneNames[s.quote.lane];
+      return s.by !== "desk" && s.status === "READY" && s.quote && (laneNames[s.quote.lane] || (serviceLine(F) || { lanes: [] }).lanes.indexOf(s.quote.lane) >= 0);
     })[0];
   }
   function paintChosen() {
@@ -2377,7 +2395,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return line.options === "comps" ? (D.comps||[]).map(function(c,i){return /^(sold|closed|settled)/i.test(c.status||"Sold") ? String(i+1) : null;}).filter(Boolean) : line.options;
   }
   function callSection(section, host, target) {
-    var card=target || (section.slot === "start" ? $("start-calls") : host.appendChild(el("section",{cls:"card fixed-calls"},[el("h2",{text:sectionTitle(section)})])));
+    var service = serviceLine(F), card=target || (section.slot === "start" ? $("start-calls") : host.appendChild(el("section",{cls:"card fixed-calls"},[el("h2",{text:sectionTitle(section)})])));
     card.hidden=false;
     if(sectionNote(section))card.appendChild(el("p",{cls:"note",text:sectionNote(section)}));
     section.lines.forEach(function(line){
@@ -2390,6 +2408,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       var input=line.kind === "check" ? check(line.key,label) : line.kind === "date" ? callDate(line,label) : options ? choice(line.key,label,options) : text(line.key,label,{multi:line.kind === "multi",short:!!line.numeric});
       if (line.map_row && line.stepper && options && options.length) callStepper(line, input);   // no buttons yet: no stepper either
       if (line.map_row && line.fill_button) callFillControl(line, input);
+      if (service && line.key === service.key) serviceTaps(service, input);   // the order's one service picker
       if(line.key === "calls_ok") {var original=controls.calls_ok.set;controls.calls_ok.set=function(v){original(v === true && ans("calls_checked_at") === (D.accepted_at||""));};}
       var help=callHelp(line), lbl=help && line.kind !== "check" && input.querySelector(".lbl");
       if(lbl)lbl.after(help);
@@ -2413,6 +2432,23 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     callLines.push(function(){card.hidden=!!section.when&&!callActive(section.when) || ssLane() && !target && section.slot !== "start" && ![].some.call(card.querySelectorAll(".call-line"), function (w) { return !w.hidden; });});   // no row to show: no card
   }
   function paintCallLines(){callLines.forEach(function(f){f();});}
+  function serviceTaps(line, input) {   // the service question: each button shows its offer's own price; his tap picks that offer
+    var amount = /\$[\d,]+(?:\.\d+)?/;
+    input.querySelectorAll("button.tap").forEach(function (b) {
+      var offer = laneOptions(F).filter(function (o) { return o.id === line.lanes[line.options.indexOf(b.value)]; })[0];
+      if (offer && offer.price) b.textContent = amount.test(b.value) ? b.value.replace(amount, offer.price) : b.value + " " + offer.price;
+    });
+    input.addEventListener("click", function (e) {   // after the button's own tap saved his answer
+      if (!e.target.closest || !e.target.closest("button.tap") || startRecord()) return;
+      var lane = serviceLane(line, state.answers);
+      put("q_service_option", lane);
+      if (lane === (D.selected_lane || "")) return;   // one offer, or the same one again
+      var was = answersFrom({}), mine = {};   // as an offer card's tap: the old offer's untouched defaults go; what he touched stays
+      Object.keys(state.answers).forEach(function (k) { if (own[k] || !(k in was) || state.answers[k] !== was[k]) mine[k] = state.answers[k]; });
+      D = laneForm(F, state.answers); state.answers = answersFrom(mine);
+      refresh(F); changed();
+    });
+  }
   function callDate(line, label) {   // a date picker: taps, no typing
     var box = el("div", { cls: "line date" }, [el("label", { cls: "lbl", "for": "f-" + line.key, text: label })]);
     var input = box.appendChild(el("input", { id: "f-" + line.key, type: "date", "data-call": line.key }));
@@ -3146,7 +3182,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   function minimalStart() { if(minimalCalls())return true; return F.minimal_start === true && (D.stage || "open") === "open" && !(D.questions || []).length; }
   function simpleStart() { return minimalStart() && (D.house_prompts || {}).lane !== "self-service"; }
-  function choosingLane() { return laneOptions(F).length > 0 && (D.stage || "open") === "open" && (minimalStart() || !askedAt(F)) && !startRecord() && !acceptance() && !state.go; }
+  function choosingLane() { return laneOptions(F).length > 0 && (D.stage || "open") === "open" && (minimalStart() || !askedAt(F)) && !startRecord() && !acceptance() && !state.go && !serviceLine(F); }   // a service question picks instead
   function compOrderLane() { return !selfLane() && (D.house_prompts || {}).comp_order_weights === true; }
   function reportPathQuestion(form = F) {
     var q = (form.questions || []).find(function (q) { return q.id === "report_path" && q.kind === "choice"; });
@@ -3315,7 +3351,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var offer = laneOptions(F).find(function (o) { return o.id === D.selected_lane; });
     var start = displayStart();
     var summary = $("choice-summary");
-    summary.hidden = !starting || !offer || !O.ready_by || !!reportPathQuestion();
+    summary.hidden = !starting || !offer || !O.ready_by || !!reportPathQuestion() || serviceAsked();
     if (!summary.hidden) summary.textContent = "You chose: " + offerLabel(offer,O.price);
     var totalIntake = !O.files_by || O.files_by === "total";
     $("total-first").hidden = !starting || !totalIntake;
@@ -3345,7 +3381,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var btn = statusBtns.find(function (b) { return b.dataset.s === "READY"; });
     if (btn) {
       btn.textContent = "Start";
-      if (starting && btn.disabled && D.selected_lane && missing().some(function(m) { return m.key !== "q_report_path"; })) {
+      if (starting && btn.disabled && (D.selected_lane || serviceLine(F)) && missing().some(function(m) { return m.key !== "q_report_path"; })) {
         $("start-missing").textContent = startWhy(); $("start-missing").hidden = !$("start-missing").textContent;
       }
       if (startReceived()) { btn.hidden = true; btn.disabled = true; }
@@ -4508,11 +4544,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   var TRACK = ["started", "files", "building", "checking", "review", "delivered"];
   function trackerStatus() {
-    var go = state && (state.go || pendingStart);
+    var go = state && (state.go || pendingStart || launchRecord());
     if (!state || !go || !(selfLane() || /^self-service/.test(go.lane || "")) || !(inProduction() || stage === "returned")) return null;
     var t = function (s) { var n = s ? Date.parse(s) : NaN; return isNaN(n) ? 0 : n; };
     var P = D.progress || {}, at = P.at || {}, review = D.review && D.review.at, done = D.delivered_at;
-    var current = TRACK.indexOf(P.step) > 1 ? P.step : "files", ch = changeState(), waiting = null;
+    var current = TRACK.indexOf(P.step) > 1 ? P.step : launchRecord() ? "building" : "files", ch = changeState(), waiting = null;
     if (review) current = "review";
     if (done && t(done) >= t(review)) current = "delivered";
     if (ch && (ch.kind === "open" || ch.kind === "answered")) current = "checking";   // answered with no new report: his round's outcome
@@ -4572,7 +4608,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function stageState() {
     if (stage !== "open" || readOnly || approved || !inProduction()) return null;
     if (roundOpen() && !answered()) return { kind: "round" };
-    if (D.progress && (D.progress.started_at || D.progress.step)) return { kind: "progress" };
+    if (D.progress && (D.progress.started_at || D.progress.step) || launchRecord()) return { kind: "progress" };
     return { kind: "waiting", missing: stillMissing() };
   }
   function stillMissing() {
@@ -4767,7 +4803,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function cap(t) { t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); }
   function readyRows() {
     var rows = [], options = laneOptions(F), open = missing();
-    if (selfOnly() && options.length > 1) rows.push({ key: "q_service_option", label: READY_LABEL.q_service_option, done: !!D.selected_lane,
+    if (selfOnly() && options.length > 1 && !serviceLine(F)) rows.push({ key: "q_service_option", label: READY_LABEL.q_service_option, done: !!D.selected_lane,
       note: D.selected_lane ? [laneTitle(D.selected_lane), O.price].filter(Boolean).join(" · ") : "A or B", target: $("lane-picker") });
     var lines = ((Array.isArray(D.call_sections) ? D.call_sections : (options[0] || {}).call_sections || [])[0] || {}).lines || [];
     lines.forEach(function (line) {
@@ -4837,7 +4873,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (stage === "open") {
       if (startReceived() && !state.go) return ["Start received", [], ""];
       if (inProduction()) {
-        if (D.progress && (D.progress.started_at || D.progress.step)) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review. Self-service: within 24 hours, usually less than 8."], ""];
+        if (D.progress && (D.progress.started_at || D.progress.step) || launchRecord()) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review. Self-service: within 24 hours, usually less than 8."], ""];
         return stillMissing().length ? ["What to do now", ["Add what’s missing below.", "Save your report in TOTAL.", "That’s it. We begin as soon as your saved file checks out. Later changes are revisions."], ""]
                        : ["Nothing to do right now", ["Your Start is in. We begin as soon as your saved file checks out. Later changes are revisions.", "We’ll email you when your report is ready to review."], ""];
       }
@@ -5054,7 +5090,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       $("help").hidden = $("help").hidden || !$("start-missing").hidden;
       $("help").textContent = "Save to come back, or Start your report.";
       $("start-production").hidden = true;
-      $("quote").hidden = false;
+      $("quote").hidden = !quoteMoved() && !!serviceLine(F);   // a service question: the prices are on its buttons and in You chose
       $("quote").textContent = quoteMoved() ? movedQuote() : [laneTitle(D.selected_lane || "self-service"), O.price].filter(Boolean).join(" · ");
       statusBtns.forEach(function(b) { if(b.dataset.s === "READY") { b.hidden = inProduction(); b.disabled = readOnly || !online || pendingTaps > 0 || goBusy || missing().length > 0; } });
     }
@@ -5124,9 +5160,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     m.hidden = true; prestartDone = true;
     if (!document.querySelector(".pop:not([hidden])")) document.querySelector(".wrap").inert = false;
     if (!jump) return;
-    var target = !$("lane-picker").hidden ? $("lane-picker") : $("action"), first = target.querySelector("button:not([disabled]):not([hidden])");
+    var service = serviceLine(F) && document.querySelector('#sections [data-call-line="' + serviceLine(F).key + '"]');   // the service question, when it picks
+    var target = !$("lane-picker").hidden ? $("lane-picker") : service || $("action"), first = target.querySelector("button:not([disabled]):not([hidden])");
     target.scrollIntoView({ block: "start" });
-    if (first) first.focus({ preventScroll: true });
+    if (first && target !== service) first.focus({ preventScroll: true });   // no service button looks picked for him
   }
   $("prestart-ok").addEventListener("click", function () { closePrestart(true); });
   $("prestart").addEventListener("keydown", function (e) {
@@ -5820,6 +5857,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function body(send) {
     var answers = state.answers;
     if (!ssLane() && ("calls_when" in answers || "calls_confirm" in answers)) { answers = Object.assign({}, answers); delete answers.calls_when; delete answers.calls_confirm; }   // self-service only
+    if (serviceLine(F) && (answers.q_service_option || "") !== (D.selected_lane || "")) answers = Object.assign({}, answers, { q_service_option: D.selected_lane || "" });   // the backend reads his offer from it
     return { t: T, r: R, actor: ACTOR, expected_revision: answerRevision, review_id: (D.review || {}).id || "", quote: { price: O.price || "", ready_by: O.ready_by || "", lane: D.selected_lane || (D.house_prompts || {}).lane || "desk", terms: D.terms }, status: state.status, answers: answers, changes: state.changes, send: !!send };
   }
   // A browser signed in to several Google accounts gets its JSONP request redirected to /u/N/ and failing, because a
@@ -6288,7 +6326,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
   function gate(msg) { $("gate-msg").textContent = msg; }
   // A Workfile copy made before the run learns the questions and answers added since from the backend.
-  function newer(f) { return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
+  function newer(f) { return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.launch || null) !== canon(F.launch || null) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
   function canon(v) { return JSON.stringify(v, function (k, x) { return x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce(function (o, j) { o[j] = x[j]; return o; }, {}) : x; }); }
 
 
