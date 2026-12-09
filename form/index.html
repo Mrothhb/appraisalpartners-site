@@ -2304,7 +2304,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("chosen-note").textContent = self ? "To change your option, reply to desk@aandap.com." : "To change your service, reply to desk@aandap.com.";
     if (self) { $("chosen-lane").textContent = "Chosen: " + [laneTitle(lane), start.quote.price].filter(Boolean).join(" · "); return; }
     $("chosen-lane").textContent = "Chosen: " + (serviceName(lane) || lane);
-    $("chosen-quote").textContent = "Reviewed: 1 to 2 working days for most orders.";
+    $("chosen-quote").hidden = true;   // no turnaround line on reviewed orders: no due or ready promise anywhere
   }
   var STANDARD_DAYS = 2;
   function workdays(from, n) {   // n working days after this day (Mon-Fri)
@@ -3470,7 +3470,6 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       });
       box.appendChild(table);
       var turnLines = [];
-      if (options.some(function (o) { return !/^self-service/.test(o.id); })) turnLines.push("Reviewed: 1 to 2 working days for most orders.");
       if (options.some(function (o) { return /^self-service/.test(o.id); })) turnLines.push("Self-service: within 24 hours, usually less than 8.");
       turnLines.forEach(function (t) { box.appendChild(el("p", { cls: "note turn-time", text: t })); });
     }
