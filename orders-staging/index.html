@@ -381,6 +381,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   // Certified stage words read the same as the older word for the same step.
   [["Received", "Preparing your form"], ["Quote ready", "Ready to start"], ["In progress", "Starting"], ["Ready for your review", "Your review"]]
     .forEach(([word, same]) => orderStatuses.set(word, orderStatuses.get(same)));
+  addStatus(["Received"], "Received: we're setting it up", "", "neutral");
 
   function orderStatus(o, done) {
     if (done) return orderStatuses.get("Delivered");
@@ -690,7 +691,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     var state = orderStatus(o, done), link = formOf(o);
     var page = h("section.op", h("a.back", { href: "#orders" }, "‹ Orders"), h("h1", o.street || o.order),
       h("p.meta", [o.city, o.order, laneName(o)].filter(Boolean).join(" · ")), h("p.status", h("b", done ? deliveryLabel(o) : state.label)));
-    if (state.label === "Preparing your form") return page;
+    if (!state.action) return page;
     var acts = h("div.acts"), more = h("div.more"), history = versions(o), latest = history[0], earlier = history.slice(1);
     var pay = balanceDue(o);
     acts.append(...statusActions(o, state, false));
