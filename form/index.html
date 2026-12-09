@@ -485,6 +485,9 @@ label.line { cursor: pointer; }
 .card.question-highlight { border: 2px solid var(--warning-edge); background: var(--warning-bg); }
 .question-highlight h2 { color: var(--warning-ink); }
 .question-highlight .line { border-bottom: 0; padding-top: 0; }
+.card.needs-details { border: 2px solid var(--warning-edge); background: var(--warning-bg); }
+.card.needs-details > h2 { background: var(--warning-ink); color: #fff; }
+.card.needs-details .line { border-bottom-color: var(--warning-line); }
 .question-highlight .lbl { font-size: 17px; font-weight: 600; color: var(--ink); }
 
 /* comps: a numbered tag, the comp, one row of ratings per line */
@@ -4127,7 +4130,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       highlighted = [];
       if (!nodes.length) return;       // their file settled the whole section
       var factors = (D.house_prompts || {}).lane === "regression" && sec.lines.some(function (line) { return line.kind === "questions"; });
-      var card = el("section", { cls: "card" }, [el("h2", { text: factors ? "Factors to test" : D.stage === "returned" && (D.house_prompts || {}).lane !== "review" && sec.lines.some(function (l) { return l.kind === "questions"; }) ? "Questions for you" : sec.title }),
+      var asks = !factors && sec.lines.some(function (l) { return l.kind === "questions"; });
+      var card = el("section", { cls: asks ? "card needs-details" : "card" }, [el("h2", { text: factors ? "Factors to test" : D.stage === "returned" && (D.house_prompts || {}).lane !== "review" && sec.lines.some(function (l) { return l.kind === "questions"; }) ? "Questions for you" : sec.title }),
         factors ? el("p", { cls: "note", text: "Yes or No for each; notes don't filter the sales." }) : sec.note ? el("p", { cls: "note", text: sec.note }) : null]);
       if (sec.stage) { card.setAttribute("data-stage", sec.stage); card.hidden = true; }   // setStage shows it
       nodes.forEach(function (n) { card.appendChild(n); });
