@@ -29,7 +29,7 @@
 <main>
   <div class="card">
     <p class="brand">Appraisal Partners</p>
-    <div id="busy"><p class="note">One moment...</p></div>
+    <div id="busy"><p class="note" id="busyLine">One moment...</p></div>
     <div id="ask" hidden>
       <p class="street" id="street"></p>
       <h1 id="question"></h1>
@@ -93,11 +93,11 @@
     calls_open: ["Almost there.", "Please open your form from our email to make your calls, then tap Start there."],
     answers_required: ["Almost there.", "Please open your form from our email to answer one more thing."],
     comps: ["Almost there.", "Please open your form from our email to look over the note on your comps."],
-    permission: ["We need your client's OK before we start.", "We'll email you."],
-    usage: ["You're in line.", "We start this one when your other two finish."],
+    permission: ["There's something to answer first.", FORM],
+    usage: ["Start isn't open right now.", FORM],
     quote_changed: ["Your price changed.", FORM],
     start_required: ["Almost there.", FORM],
-    held: ["Matt looks at this one first.", "We'll email you today."],
+    held: ["Matt looks at this one first.", "We'll email you."],
     form: ["There's something to answer first.", FORM],
     changed: ["Your price or options changed.", FORM],
     choose: ["Please choose your option on your form.", FORM],
@@ -107,6 +107,11 @@
   };
   WHY.matt_hold = WHY.held; WHY.lane_required = WHY.choose; WHY.stage = WHY.not_open;   // the form's own note words
   function why(reason) { var w = WHY[reason] || ["Almost there.", FORM]; say(w[0], w[1]); }
+  // Started: his form's own words (full desk waits for Matt's word).
+  function started(p, fresh) {
+    if (/^full/.test(p.lane || "")) return say("You're set.", "We'll start on Matt's word.");
+    say(fresh ? "Got it. We're starting." : "Your order is started.", "Nothing more to do. We'll email you when it's ready.");
+  }
   function render(p) {
     if (!p || !p.ok && (p.error === "storage_error" || p.error === "busy"))
       return say("We couldn't reach our desk just now.", "Please try again in a minute, or reply to our email.");
@@ -114,7 +119,7 @@
     if (p.state === "expired") return say("This button has expired.", REPLY);
     $("street").textContent = p.street || "";
     if (p.kind === "start") {
-      if (p.state === "started") return say("Your order is started.", "Nothing more to do. We'll email you when it's ready.");
+      if (p.state === "started") return started(p, false);
       if (p.state === "refused" || p.state === "blocked") return why(p.reason);
       $("question").textContent = "Ready to start?";
       $("offer").textContent = [p.option, p.price].filter(Boolean).join(" · ");
@@ -130,24 +135,42 @@
       return show("ask");
     }
     if (p.state === "recorded") return say("Already done: " + p.label + ".", "Thank you. We have it.");
+    if (p.state === "held") return say("Got it.", HELD);
     $("question").textContent = p.question || "Please confirm your choice.";
+    // One tap (Matt 12-09: "they click the button and it opens a web browser, and then they have to click the button
+    // again"): a person who opened this button chose it, so it saves now. A scripted browser (a mail scanner) gets the
+    // button instead, and a page opened in the background waits until he looks at it.
+    if (!navigator.webdriver) {
+      var go = function () { $("busyLine").textContent = "Saving your answer: " + p.label + "..."; show("busy"); send(false, p.label); };
+      if (document.visibilityState === "visible") return go();
+      document.addEventListener("visibilitychange", function seen() {
+        if (document.visibilityState !== "visible") return;
+        document.removeEventListener("visibilitychange", seen); go();
+      });
+      return;
+    }
     $("confirm").textContent = "Confirm: " + p.label;
     show("ask");
   }
-  $("confirm").addEventListener("click", function () {
-    var button = $("confirm"), start = button.dataset.kind === "start", label = button.textContent.replace(/^Confirm: /, "");
-    button.disabled = true; button.textContent = start ? "Starting..." : "Saving...";
+  var HELD = "We'll check with you to be sure we have the right answer.";
+  function send(start, label) {
     fetch(API, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({ tap: token }) })
       .catch(function () {}).then(function () { check(0); });
     function check(n) {
       preview(function (p) {
-        if (p && p.ok && start && p.state === "started") return say("Got it. We're starting.", "Nothing more to do. We'll email you when it's ready.");
+        if (p && p.ok && start && p.state === "started") return started(p, true);
         if (p && p.ok && start && (p.state === "refused" || p.state === "blocked")) return why(p.reason);
         if (p && p.ok && !start && p.state === "recorded") return say("Got it: " + label + ".", "Thank you. We'll take it from here.");
+        if (p && p.ok && !start && p.state === "held") return say("Got it.", HELD);
         if (n < (start ? 9 : 5)) return setTimeout(function () { check(n + 1); }, start ? 2000 : 1500);
         say("We couldn't confirm that just now.", start ? "Please open your form from our email and tap Start there." : "Please reply to our email so we have it.");
       });
     }
+  }
+  $("confirm").addEventListener("click", function () {
+    var button = $("confirm"), start = button.dataset.kind === "start", label = button.textContent.replace(/^Confirm: /, "");
+    button.disabled = true; button.textContent = start ? "Starting..." : "Saving...";
+    send(start, label);
   });
   if (!/^tp1\.[A-Za-z0-9_-]{20,3000}\.[A-Za-z0-9_-]{43}$/.test(token)) return say(NO_LONGER, REPLY);
   preview(render);
