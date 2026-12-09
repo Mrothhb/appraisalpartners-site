@@ -5654,7 +5654,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function fileCard() {
     var card = $("files-card"), active = filesActive();
     card.hidden = !active && !fileRows.some(r => r.at) || readOnly || !!F.closed_at || F.stage === "closed";
-    $("files-drop").hidden = !active || filePreview;
+    $("files-drop").hidden = true;   // uploads paused: files come in through New order on the portal page until this upload is fixed
     $("files-preview").hidden = !filePreview;
     var before = $("need-card");
     if (delivered()) {
@@ -5667,7 +5667,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         ["Add a file", "Files sent now may count as a revision."] : ["Add what’s missing", "We begin as soon as your file checks out."]) :
       stillMissing().length ? ["Add what’s missing", "Add the files listed above here."] :
         ["Your files", "Anything new for this order goes here."];
-    $("files-heading").textContent = words[0]; $("files-ask").textContent = words[1];
+    $("files-heading").textContent = words[0]; $("files-ask").textContent = "To send files, use the New order upload on your portal page, or email them to desk@aandap.com.";
   }
   function fileButton(text, click) {
     var b = el("button", { type: "button", cls: "link-inline", text: text });
