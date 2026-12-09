@@ -1321,6 +1321,7 @@ section#feedback li b.staff { color: var(--ink); }
       <textarea id="feedback-text" rows="3"></textarea></div>
     <button type="button" class="st" id="feedback-send">Send</button>
     <p class="note" id="feedback-note" role="status"></p>
+    <p class="note" id="feedback-files" hidden></p>
   </section>
   <section class="card" id="calls" aria-label="Our calls" hidden></section>
 
@@ -5567,16 +5568,44 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       from.hidden = true; from.removeAttribute("id"); to.id = "feedback";
       var box = $("feedback-text"), line = to.querySelector(".line");
       Array.from(box.closest(".line").children).forEach(function (n) { if (n.tagName !== "LABEL") line.appendChild(n); });
-      if (live) { box.rows = 2; box.setAttribute("aria-label", "Questions or feedback"); line.after($("feedback-send"), $("feedback-note"), $("feedback-list")); }
-      else { box.rows = 3; box.removeAttribute("aria-label"); line.after($("feedback-send"), $("feedback-note")); $("feedback-empty").before($("feedback-list")); }
+      if (live) { box.rows = 2; box.setAttribute("aria-label", "Questions or feedback"); line.after($("feedback-send"), $("feedback-note"), $("feedback-files"), $("feedback-list")); }
+      else { box.rows = 3; box.removeAttribute("aria-label"); line.after($("feedback-send"), $("feedback-note"), $("feedback-files")); $("feedback-empty").before($("feedback-list")); }
       box.style.height = "";   // back to its own rows; it grows again as he types
     }
     return live;
+  }
+  function filesReachable() {
+    var card = $("files-card"), box = card.closest("#post-box");
+    if (card.hidden || $("files-drop").hidden) return false;
+    if (box) return !box.closest("[hidden]") || !$("post-open").closest("[hidden]") && !$("post-open").disabled;
+    return !card.parentElement.closest("[hidden]");
+  }
+  function openFiles(event) {
+    event.preventDefault();
+    var card = $("files-card"), box = card.closest("#post-box");
+    if (box && box.hidden) $("post-open").click();
+    card.scrollIntoView({ block: "start" });
+    $("files-choose").focus({ preventScroll: true });
+  }
+  function paintFilesLine() {
+    var line = $("feedback-files"), here = filesReachable(), next = newOrderLink(), key = here + "|" + next;
+    line.hidden = !online || readOnly;
+    if (line.dataset.key === key) return;
+    line.dataset.key = key;
+    line.textContent = "Sending files? ";
+    if (here) {
+      var box = el("a", { href: "#files-card", text: "Files box" });
+      box.addEventListener("click", openFiles);
+      line.append("Use the ", box, " on this page", next ? ", or " : ".");
+    } else line.append(next ? "Use " : "Email them to ");
+    if (next) line.append(el("a", { href: next, text: "New order on your portal page" }), ".");
+    else if (!here) { var mail = el("a", { text: "desk@aandap.com" }); mail.setAttribute("href", "mailto:desk@aandap.com"); line.append(mail, "."); }
   }
   function paintFeedback() {
     if (!state) return;
     var live = feedbackHome();
     $("feedback").hidden = !online || readOnly;
+    paintFilesLine();
     if (!live && $("notready").nextElementSibling !== $("feedback")) $("notready").after($("feedback"));
     $("files-footer").hidden = !live || $("feedback").hidden;   // the "Questions? Ask the desk on this form." link: Start stage only
     var next = newOrderLink();
@@ -5679,6 +5708,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       stillMissing().length ? ["Add what’s missing", "Add the files listed above here."] :
         ["Your files", "Anything new for this order goes here."];
     $("files-heading").textContent = words[0]; $("files-ask").textContent = words[1];
+    paintFilesLine();
   }
   function fileButton(text, click) {
     var b = el("button", { type: "button", cls: "link-inline", text: text });
