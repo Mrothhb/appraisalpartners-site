@@ -1544,7 +1544,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   function reads(control) {
     if (control.matches("summary, #rv-change, #post-open, #stage-more, #feedback-text, label[for='feedback-text'], #prestart-ok")) return true;
     // The desk message card: close it, show it all, play it again, and type a reply (Send stays off)
-    if (control.matches("dialog.desk-message .dm-close, dialog.desk-message .dm-skip, dialog.desk-message .dm-replay, dialog.desk-message .dm-reply")) return true;
+    if (control.matches("dialog.desk-message button, dialog.desk-message textarea, dialog.desk-message label")) return true;   // the desk talk; a reply is still never sent
     if (!control.matches("a[href]") || control.matches(".pay-btn, #new-order-link")) return false;
     try {
       var url = new URL(control.href);
@@ -5328,6 +5328,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var prestartDone = false;
   function prestart(show) {
     var m = $("prestart");
+    if (talkOpen()) { prestartAfterTalk = !!show && !prestartDone; return; }   // one at a time: after the desk talk
     if (oneButtonView() === "start") show = false;   // one-button mode: nothing to choose before Start
     if (show && !prestartDone && m.hidden && answersStart()) $("prestart-body").innerHTML = "It starts only when you answer the questions and tap <b>Send answers</b>.";
     if (show && !prestartDone && m.hidden) { m.hidden = false; document.querySelector(".wrap").inert = true; $("prestart-ok").focus(); }
@@ -5851,16 +5852,42 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     });
     return deskCard.loading;
   }
+  // "The desk talks" (staging): the talk opens for every customer view with an unread desk message, not only in one-button
+  // mode, so a review-stage order that is not a one-button order gets it too. One at a time: a notice that is up waits
+  // until the talk closes, and a "not started" notice is skipped when the talk has just said the same thing.
+  var talkHeld = [], prestartAfterTalk = false, talkSaid = "";
+  function talkOpen() { return !!document.querySelector("dialog.desk-message[open]"); }
+  function firstName() {
+    var n = [(F.prefill || {}).first_name, F.first_name, O.first_name].filter(function (x) { return typeof x === "string" && x.trim(); })[0];
+    return n ? n.trim().split(/\s+/)[0] : "";
+  }
+  function talkHold() {   // the notices that are up step aside for the talk
+    document.querySelectorAll(".pop:not([hidden])").forEach(function (m) {
+      m.hidden = true; talkHeld.push(m);
+      if (m.id === "prestart") prestartAfterTalk = true;
+    });
+    if (document.querySelector(".wrap")) document.querySelector(".wrap").inert = false;
+  }
+  function talkClosed() {
+    paintFeedback();
+    var held = talkHeld; talkHeld = [];
+    var same = /\b(has not|hasn['’]t|not yet) (been )?started\b|\bnot started yet\b/i.test(talkSaid);
+    held.forEach(function (m) { if (m.id !== "prestart") { m.hidden = false; document.querySelector(".wrap").inert = true; } });
+    if (prestartAfterTalk) { prestartAfterTalk = false; if (same) prestartDone = true; else prestart(true); }
+  }
   function deskCardOpen() {
-    if (deskCard.opened || !oneButton() || !customerView()) return;
+    if (deskCard.opened || !customerView()) return;
     deskCard.opened = true;
     var newest = deskEntries().filter(function (e) { return !e.next && Date.parse(e.at); })
       .sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); }).pop();
     if (!newest) return;
     deskCardFiles().then(function (card) {
-      if (!card || !oneButton() || !customerView()) return;
+      if (!card || !customerView()) return;
       card.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:" + (O.code || D.slug || "form") });
-      card.show({ id: newest.id || (newest.re || "") + "@" + newest.at, text: newest.text, at: newest.at, onReply: deskCardReply, onClose: paintFeedback, force: false });
+      var id = newest.id || (newest.re || "") + "@" + newest.at;
+      if (card.isSeen(id)) return;
+      talkSaid = newest.text; talkHold();
+      card.show({ id: id, text: newest.text, at: newest.at, name: firstName(), onReply: deskCardReply, onClose: talkClosed, force: false });
     });
   }
   function deskCardReply(text) {   // his reply from the card goes out as a message, exactly as from the Messages box

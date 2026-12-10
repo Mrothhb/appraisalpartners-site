@@ -1321,6 +1321,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     cardOpen = true;
     D.show({
       id: id, text: m.text, at: m.at, force: true,   // the page has decided it is unread
+      name: B && typeof B.first_name === "string" ? B.first_name.trim().split(/\s+/)[0] : "",
       onReply: function (text) {
         return send({ order: m.order, text: text, id: retry }).then(function (r) {
           if (r.id) retry = r.id;
