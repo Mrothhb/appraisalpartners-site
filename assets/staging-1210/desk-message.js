@@ -32,8 +32,41 @@
     const keep = /^(I\b|I['’]|[A-Z]{2,}|[A-Z][a-z]+ [A-Z])/.test(text);
     return name + ', ' + (keep ? text : text.charAt(0).toLowerCase() + text.slice(1));
   }
-  function sentences(text) {   // each with its own trailing space, so the words read back exactly as written
-    return (text.match(/[^.!?…\n]*(?:[.!?…]+["”’)]*|\n+|$)\s*/g) || []).filter(s => s.trim());
+  // Sentences, each with its own trailing space, so the words read back exactly as written. A break comes only at . ! ? …
+  // that end a real sentence: followed by a space and the start of a new one (a capital, a digit, $, an opening quote or
+  // bracket), or by the end of the text; and at a new line. Never inside a token (3.6, $1.5M, 4:15, a.m., an email or a
+  // link), never after a common abbreviation (Dr. Ln. Co. p.m. e.g. …) or an initial (J. R. Smith), and never before a
+  // word that goes on in lower case ("Wait... the file", "Co. sent it").
+  const ABBREVIATIONS = new Set(('dr st ln rd ave blvd ct cir trl pkwy hwy apt no mr mrs ms inc co llc vs approx ' +
+    'a.m p.m e.g i.e u.s').split(' '));
+  function sentences(text) {
+    const out = [], n = text.length;
+    let start = 0, i = 0;
+    const cut = end => {   // a gap of only spaces or new lines stays with the sentence before it
+      const part = text.slice(start, end);
+      if (part.trim()) out.push(part); else if (out.length) out[out.length - 1] += part;
+      start = end;
+    };
+    while (i < n) {
+      const ch = text[i];
+      if (ch === '\n') { let j = i; while (j < n && /\s/.test(text[j])) j++; cut(j); i = j; continue; }
+      if (!/[.!?…]/.test(ch)) { i++; continue; }
+      let j = i;
+      while (j < n && /[.!?…]/.test(text[j])) j++;          // a run: "?!", "..."
+      while (j < n && /["”’)\]]/.test(text[j])) j++;        // closing quotes and brackets stay with it
+      if (j < n && !/\s/.test(text[j])) { i = j; continue; } // inside a token: 3.6, a.m., desk@site.com, site.com/start
+      let k = j;
+      while (k < n && /[ \t\u00a0]/.test(text[k])) k++;
+      const next = text[k];
+      if (next !== undefined && next !== '\n' && !/[A-Z0-9$"“‘'(\[À-Ý]/.test(next)) { i = j; continue; }   // goes on in lower case
+      if (ch === '.' && j - i === 1) {
+        const word = text.slice(0, i).split(/\s/).pop().replace(/^[("“‘'\[]+/, '');
+        if (ABBREVIATIONS.has(word.toLowerCase()) || /^[A-Z]$/.test(word)) { i = j; continue; }   // Dr. Co. p.m. J.
+      }
+      cut(k); i = k;
+    }
+    cut(n);
+    return out;
   }
   function pauseAfter(ch, next) {   // the rhythm of speech, in milliseconds
     if (/[.!?…]/.test(ch) && (!next || /\s/.test(next))) return 460;
