@@ -479,6 +479,28 @@
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); answer(active, ui.box.value); }
     });
     ui.reply.addEventListener('submit', event => { event.preventDefault(); answer(active, ui.box.value); });
+    // Phones: a tap on Send lands before the field loses focus (no keyboard drop, no layout jump, no missed tap),
+    // and the reply with its Send button stays above the on-screen keyboard.
+    let tap = null;
+    ui.send.addEventListener('touchstart', event => { const t = event.changedTouches[0]; tap = { x: t.clientX, y: t.clientY }; }, { passive: true });
+    ui.send.addEventListener('touchend', event => {
+      const t = event.changedTouches[0], start = tap; tap = null;
+      if (!start || Math.abs(t.clientX - start.x) > 12 || Math.abs(t.clientY - start.y) > 12) return;   // a scroll, not a tap
+      event.preventDefault();   // keeps the field focused and stops the delayed click
+      if (!ui.send.disabled && active) answer(active, ui.box.value);
+    });
+    ui.send.addEventListener('mousedown', event => event.preventDefault());
+    const viewport = window.visualViewport;
+    const fit = () => {
+      if (!viewport) return;
+      const typing = dialog.open && !ui.reply.hidden && document.activeElement === ui.box && viewport.height < window.innerHeight - 60;
+      dialog.style.top = typing ? viewport.offsetTop + 'px' : '';
+      dialog.style.height = typing ? viewport.height + 'px' : '';
+      if (typing) ui.reply.scrollIntoView({ block: 'end' });
+    };
+    if (viewport) { viewport.addEventListener('resize', fit); viewport.addEventListener('scroll', fit); }
+    ui.box.addEventListener('focus', () => setTimeout(fit, 300));
+    ui.box.addEventListener('blur', () => setTimeout(fit, 300));
     ui.back.addEventListener('click', () => back(active));
     ui.more.addEventListener('click', () => { if (active) write(active); });
     dialog.addEventListener('keydown', trapKeys);
