@@ -485,6 +485,9 @@ label.line { cursor: pointer; }
 .card.question-highlight { border: 2px solid var(--warning-edge); background: var(--warning-bg); }
 .question-highlight h2 { color: var(--warning-ink); }
 .question-highlight .line { border-bottom: 0; padding-top: 0; }
+.card.needs-details { border: 2px solid var(--warning-edge); background: var(--warning-bg); }
+.card.needs-details > h2 { background: var(--warning-ink); color: #fff; }
+.card.needs-details .line { border-bottom-color: var(--warning-line); }
 .question-highlight .lbl { font-size: 17px; font-weight: 600; color: var(--ink); }
 
 /* comps: a numbered tag, the comp, one row of ratings per line */
@@ -575,7 +578,8 @@ details.history { padding: 0; overflow: hidden; font-size: 17px; color: var(--in
 #files-list li { padding: var(--s-2) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #files-list progress { display: block; width: 100%; height: 6px; margin: var(--s-2) 0; accent-color: var(--primary); }
 #files-list [data-state="received"], #files-have { color: var(--success-ink); font-weight: 600; }
-#files-list [data-state="failed"], #files-list [data-state="refused"] { color: var(--danger); }
+#files-list [data-state="failed"], #files-list [data-state="refused"], #files-failed { color: var(--danger); }
+#files-failed { font-weight: 600; }
 #post-box #files-card { margin: var(--s-4) 0; }
 @media (pointer: coarse), (pointer: none) {
   #files-drop { border: 0; padding: 0; text-align: left; }
@@ -1039,6 +1043,7 @@ details.pc-fold > .card:last-child {margin-bottom:var(--s-3);}
 .stage-body { grid-row: 2; display: grid; justify-items: center; gap: var(--s-5); width: 100%; max-width: 560px; }
 #stage-title { margin: 0; font: 700 clamp(28px, 2vw + 20px, 36px)/1.15 var(--display); letter-spacing: -.02em; color: var(--bar); text-wrap: balance; }
 #stage-line { margin: 0; max-width: 28em; font-size: 18px; line-height: 1.5; color: var(--ink-2); text-wrap: balance; }
+#stage-note { margin: var(--s-4) 0 0; max-width: 28em; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
 #stage-list { list-style: none; margin: 0; padding: var(--s-4) var(--s-5); width: min(100%, 360px); box-sizing: border-box; text-align: left; border: 1px solid var(--warning-line); border-left: 6px solid var(--warning-edge); border-radius: var(--r-2); background: var(--warning-bg); color: var(--warning-ink); font-size: 17px; font-weight: 600; line-height: 1.5; }
 #stage-list li { display: flex; align-items: baseline; gap: 10px; overflow-wrap: anywhere; }
 #stage-list li + li { margin-top: var(--s-2); }
@@ -1131,6 +1136,15 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
 #start-card .contact { font-size:18px; }
 #start-card #start-card-time { font-size:16px; color:#454545; }
 #start-card [hidden] { display:none; }
+/* Before Start: one large notice that nothing begins until Start */
+#prestart { z-index: 30; background: rgba(13,42,70,.72); }
+#prestart .pop-box { box-sizing: border-box; max-width: 520px; padding: 28px 22px 22px; border: 4px solid var(--warning-edge); background: var(--warning-bg); text-align: center; }
+#prestart-mark { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; background: var(--warning-edge); color: #fff; font: 900 40px/1 var(--font); }
+#prestart h2 { display: block; margin: 0 0 12px; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none; color: var(--warning-ink); font: 800 30px/1.15 var(--font); }
+#prestart p { margin: 0 0 22px; color: var(--warning-ink); font: 600 21px/1.4 var(--font); }
+#prestart b { font-weight: 900; }
+#prestart button { width: 100%; min-height: 60px; border: 0; border-radius: var(--r-2); background: var(--warning-ink); color: #fff; font: 800 22px/1 var(--font); cursor: pointer; }
+#prestart button:focus-visible { outline: 3px solid #262626; outline-offset: 3px; }
 
 /* header lockup: desk, Appraisal Partners */
 header > div { flex-direction: column; align-items: flex-start; gap: 0; }
@@ -1159,6 +1173,30 @@ section#feedback li b.desk { color: var(--primary); }
 section#feedback li b.staff { color: var(--ink); }
 #feedback-earlier { margin: 0 0 var(--s-4); }
 #feedback-earlier > summary { margin: 0 0 var(--s-3); }
+/* One-button mode (prefill.mode "one-button"): the same page with fewer parts on show. Each rule needs the
+   data-one-button attribute, which the page sets only for that mode, so no other form is touched. */
+html[data-one-button] .wrap > :not(header, #main, .foot) { display: none !important; }
+html[data-one-button="start"] #main > :not(#order, #feedback, #action),
+html[data-one-button="start"] #order > :not(.order-head),
+html[data-one-button="start"] #order .order-head > :not(h1),
+html[data-one-button="start"] #action > :not(.status, [data-terms], #banner, #sync-note, #usage-lock) { display: none !important; }
+html[data-one-button="review"] #main > :not(#rv-card, #payment, #feedback, #action),
+html[data-one-button="review"] #rv-card .rv-lender,
+html[data-one-button="review"] #rv-card .rv-know-notes,
+html[data-one-button="review"] #rv-card .rv-know-carried,
+html[data-one-button="review"] #action > :not(#post-request, [data-terms], #banner, #sync-note) { display: none !important; }
+html[data-one-button="review"] #post-request:has(#post-box[hidden]) { display: none !important; }
+/* At Start this mode shows the Messages card in place of the "Questions or feedback" fold. The start page's own type
+   and colours (the .start-page rules above) never reach that card on any page today, so these lines keep it exactly as
+   it looks everywhere else: the values of the html/body, h2, .note, a, a:hover and :focus-visible rules above. */
+html[data-one-button="start"] #feedback { font-size: 16px; }
+html[data-one-button="start"] #feedback > h2 { color: #fff; }
+html[data-one-button="start"] #feedback .note { font-size: 15px; color: var(--ink-2); }
+html[data-one-button="start"] #feedback .note * { font-size: inherit; }
+html[data-one-button="start"] #feedback a { color: var(--primary); }
+html[data-one-button="start"] #feedback a:hover { color: var(--primary-hover); }
+html[data-one-button="start"] #feedback summary { color: inherit; cursor: inherit; }
+html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -1223,6 +1261,7 @@ section#feedback li b.staff { color: var(--ink); }
     <div class="stage-body">
       <h1 id="stage-title"></h1>
       <p id="stage-line"></p>
+      <p id="stage-note" hidden></p>
       <ul id="stage-list" aria-label="Still needed" hidden></ul>
       <div id="stage-slot"></div>
     </div>
@@ -1261,10 +1300,11 @@ section#feedback li b.staff { color: var(--ink); }
     <h2 id="files-heading"></h2>
     <p id="files-ask"></p>
     <div id="files-drop"><span>Drop files here, or </span><button id="files-choose" type="button">Choose files</button>
-      <input id="files-input" type="file" multiple hidden accept=".zap,.ztl,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.docx,.txt,.eml"></div>
+      <input id="files-input" type="file" multiple hidden accept=".zap,.ztl,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.xls,.docx,.doc,.txt,.eml"></div>
     <p class="note" id="files-preview" hidden>Open your form in a browser to add files.</p>
     <p class="note">ZAP, ZTL, ZIP, PDF, photos, XML, CSV, Excel, Word, text, email. Up to 500 MB each.</p>
     <ul id="files-list" aria-live="polite"></ul>
+    <p id="files-failed" role="alert" hidden>That didn’t go through. Please try again, or email it to <a href="mailto:desk@aandap.com">desk@aandap.com</a>.</p>
     <p class="note" id="files-keep" hidden>Keep this page open until it says Received.</p>
     <p id="files-have" hidden>The desk has it. Nothing to email.</p>
     <p class="note" id="files-read-error" hidden>Couldn’t load your files. <button type="button" class="link-inline">Try again</button></p>
@@ -1308,6 +1348,7 @@ section#feedback li b.staff { color: var(--ink); }
       <textarea id="feedback-text" rows="3"></textarea></div>
     <button type="button" class="st" id="feedback-send">Send</button>
     <p class="note" id="feedback-note" role="status"></p>
+    <p class="note" id="feedback-files" hidden></p>
   </section>
   <section class="card" id="calls" aria-label="Our calls" hidden></section>
 
@@ -1411,6 +1452,14 @@ section#feedback li b.staff { color: var(--ink); }
     <button type="button" class="pop-ok" id="pop-ok">OK, I'll fix it</button>
   </div>
 </div>
+<div class="pop" id="prestart" role="dialog" aria-modal="true" aria-labelledby="prestart-title" aria-describedby="prestart-body" hidden>
+  <div class="pop-box">
+    <span id="prestart-mark" aria-hidden="true">!</span>
+    <h2 id="prestart-title">Your report has not started yet</h2>
+    <p id="prestart-body">It starts only when you tap <b>Start</b> and choose your service.</p>
+    <button type="button" id="prestart-ok">Got it</button>
+  </div>
+</div>
 
 <script type="application/json" id="checklist">
 {
@@ -1493,7 +1542,9 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   }
   // Reading and moving around stay on: folds, the two buttons that only move to the message box, report and terms links.
   function reads(control) {
-    if (control.matches("summary, #rv-change, #post-open, #stage-more, #feedback-text, label[for='feedback-text']")) return true;
+    if (control.matches("summary, #rv-change, #post-open, #stage-more, #feedback-text, label[for='feedback-text'], #prestart-ok")) return true;
+    // The desk message card: close it, show it all, play it again, and type a reply (Send stays off)
+    if (control.matches("dialog.desk-message .dm-close, dialog.desk-message .dm-skip, dialog.desk-message .dm-replay, dialog.desk-message .dm-reply")) return true;
     if (!control.matches("a[href]") || control.matches(".pay-btn, #new-order-link")) return false;
     try {
       var url = new URL(control.href);
@@ -1738,22 +1789,33 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function quoteChanged() {
     var h = state.history.filter(function (h) { return h.quote; }).pop() || acceptance(), a = h && (h.quote || h.accepted);
     return !!a && (a.price !== (O.price || "") || a.ready_by !== (O.ready_by || "") ||
-      a.lane !== (D.selected_lane || (D.house_prompts || {}).lane || "desk") || (!!D.terms && a.terms !== D.terms));
+      a.lane !== (D.selected_lane || (D.house_prompts || {}).lane || "desk") || (!!D.terms && a.terms !== D.terms)) && !startStands(a);
   }
   function permitsOff() { return (D.house_prompts || {}).client_permits !== true; }
   function permissionHeld() { return (D.house_prompts || {}).lane !== "review" && !permitsOff() && ["No", "Not sure"].indexOf(state.answers.q_client_permits) >= 0; }
   function permissionPending() { return permissionHeld() || typeof CHECKLIST !== "undefined" && CHECKLIST.client_permits && (D.house_prompts || {}).lane !== "review" && !permitsOff() && !state.history.some(function (h) { return h.event === "client_permits"; }); }
   function sameQuote(a, b) { return !!a && !!b && ["lane", "price", "ready_by", "terms"].every(function (k) { return a[k] === b[k]; }); }
   function currentQuote() { return { price: O.price || "", ready_by: O.ready_by || "", lane: D.selected_lane || (D.house_prompts || {}).lane || "desk", terms: D.terms }; }
+  function priceCents(p) { var m = /^\s*\$?\s*([\d,]+)(?:\.(\d{1,2}))?\s*$/.exec(String(p || "")); return m ? Number(m[1].replace(/,/g, "")) * 100 + Number((m[2] || "").padEnd(2, "0")) : NaN; }
+  function quoteStands(a, b) { return sameQuote(a, b) || !!a && !!b && ["lane", "ready_by", "terms"].every(function (k) { return a[k] === b[k]; }) && priceCents(b.price) < priceCents(a.price); }
+  function startStands(q) { return !!launchRecord() || !!state && !!state.go && quoteStands(q, currentQuote()); }
 
 
   var MOVED = "The price or terms changed. Review it, then tap Start again.";
-  function quoteMoved() { return !!state && stage === "open" && !!state.go && state.go.by !== "desk" && !pendingStart && !sameQuote(state.go, currentQuote()); }
-  function movedQuote() { var lane = currentQuote().lane; return "Now: " + [serviceName(lane) ? laneTitle(lane) : "", O.price].filter(Boolean).join(" · "); }
+  function quoteMoved() { return !!state && stage === "open" && !!state.go && state.go.by !== "desk" && !pendingStart && !launchRecord() && !quoteStands(state.go, currentQuote()); }
+  function movedQuote() { var lane = currentQuote().lane, own = pricedLabel(laneOwnLabel(lane), O.price); return "Now: " + (own || [serviceName(lane) ? laneTitle(lane) : "", O.price].filter(Boolean).join(" · ")); }
+  function laneOwnLabel(id) { var o = (F.lane_options || []).filter(function (x) { return x && x.id === id; })[0]; return o && typeof o.label === "string" ? o.label.trim() : ""; }
+  function pricedLabel(label, price) {
+    label = String(label || "").trim();
+    if (!label) return "";
+    var amounts = label.match(/\$[\d,]+(?:\.\d+)?/g) || [];
+    if (!price || amounts.indexOf(price) >= 0 || amounts.length > 1) return label;
+    return amounts.length === 1 ? label.replace(amounts[0], price) : label + " · " + price;
+  }
   function customerReady() {
     var submission = state.customer_submission;
     return !permissionPending() && stage === "open" && state.status === "READY" && savedStatus === "READY" &&
-      !!submission && submission.by !== "desk" && submission.status === "READY" && sameQuote(submission.quote, currentQuote()) && !quoteChanged() && !(Date.parse(askedAt(D)) > Date.parse(submission.at));
+      !!submission && submission.by !== "desk" && submission.status === "READY" && (sameQuote(submission.quote, currentQuote()) || startStands(submission.quote)) && !quoteChanged() && !(Date.parse(askedAt(D)) > Date.parse(submission.at));
   }
 
 
@@ -1766,7 +1828,17 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function checkedAt() { return fileChecks()[0] || ""; }
   function filesChecked() { return customerReady() && !!checkedAt(); }
   function newGaps() { var c = D.comp_check || {}; if (state.go && D.start_reconfirm && D.start_reconfirm !== state.go.comp_check_id) return true; return !!state.go && (c.gaps || []).some(function (g) { return Array.isArray(state.go.comp_gaps) ? state.go.comp_gaps.indexOf(g) < 0 : c.id !== (state.go.comp_check_id || (compSaid() || {}).id); }); }
-  function realProduction() { return stage === "open" && !!state && !!state.go && state.go.by !== "desk" && !newGaps() && sameQuote(state.go, currentQuote()); }
+  function realProduction() { return stage === "open" && !!state && (!!state.go && state.go.by !== "desk" && !newGaps() && quoteStands(state.go, currentQuote()) || !!launchRecord()); }
+  function startWord() { return customerStart() ? "Start" : asked() && !startOptions() ? "Send answers" : WORD.READY; }   // the button that starts this page
+  function answersStart() {   // a Start page whose start is Send answers (a questions round) and where nothing has started yet
+    return !ACTOR && stage === "open" && !readOnly && startWord() === "Send answers" && !D.questions_only && ["review", "regression"].indexOf((D.house_prompts || {}).lane) < 0 &&
+      !inProduction() && !state.go && !(D.progress && (D.progress.started_at || D.progress.step)) &&
+      !(state.customer_submissions || []).concat(state.customer_submission || []).some(function (s) { return s && s.by !== "desk" && s.status === "READY"; });
+  }
+  function launchRecord() { var l = D.launch; return l && typeof l === "object" && typeof l.at === "string" && l.at ? l : null; }
+  function progressOnStart() { return Object.assign({}, F.house_prompts || {}, D.house_prompts || {}).progress_on_start === true; }
+  function launchView() { return launchRecord() || (progressOnStart() && !pendingStart && realProduction() && !!state.go ? { at: state.go.at } : null); }
+  function progressNote() { var n = Object.assign({}, F.house_prompts || {}, D.house_prompts || {}).progress_note; return typeof n === "string" ? n.trim() : ""; }   // the desk's launch (backend "launched"): in progress, whoever started it
   function isStartForm(form, view) {
     var questions = view.questions || [], lane = (view.house_prompts || {}).lane;
     if ((form.stage || "open") !== "open" || form.questions_only || lane === "review" || lane === "regression") return false;
@@ -2210,13 +2282,27 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var filed = [];
   function askedAt(f) { var e = (f.log || []).filter(function (x) { return x.what === "questions"; }).pop(); return e ? e.at : ""; }
   function laneOptions(f) { return (f.stage || "open") === "open" && Array.isArray(f.lane_options) ? f.lane_options : []; }
+  // Opt-in, from the order's data: a required choice line at the top of the offers' start card whose "lanes" names an
+  // offer for each of its "options", in order, is the order's one service picker. It names every offer on the form, each
+  // a self-service offer whose start card asks the same line. His tap picks that offer at its own price, as an offer card
+  // does, and no offer cards show. Anything else is a plain question, as before.
+  function serviceLine(f) {
+    var offers = Array.isArray(f.lane_options) ? f.lane_options : [], first = function (o) { return (((o && o.call_sections) || [])[0] || {}).lines || []; };
+    var line = [].concat.apply([], offers.map(first)).filter(function (l) { return l && Array.isArray(l.lanes); })[0];
+    return line && line.kind === "choice" && line.required === true && Array.isArray(line.options) && line.options.length === line.lanes.length &&
+      offers.every(function (o) { return !!o && /^self-service/.test(o.id) && line.lanes.indexOf(o.id) >= 0 && first(o).some(function (l) { return l && l.key === line.key; }); }) &&
+      line.lanes.every(function (id) { return offers.some(function (o) { return o && o.id === id; }); }) ? line : null;
+  }
+  function serviceLane(line, answers) { return line.lanes[line.options.indexOf(String(callValueIn(answers, line.key)))] || ""; }   // the offer his answer names
+  function serviceAsked() { var line = serviceLine(F); return !!line && !serviceLane(line, state.answers); }   // the service question is still open
   function laneForm(f, answers) {
-    var options = laneOptions(f), pick = options.length === 1 ? options[0] : options.filter(function (o) { return o.id === answers.q_service_option; })[0];
+    var service = serviceLine(f), options = laneOptions(f), pick = options.length === 1 ? options[0] : options.filter(function (o) { return o.id === (service ? serviceLane(service, answers) : answers.q_service_option); })[0];
     if (!options.length) return f;
     var quoted = pick && answers.q_rush === true && pick.next_day && typeof pick.next_day === "object" ? pick.next_day : pick;
-    var hp = Object.assign({}, f.house_prompts || {}, pick && pick.house_prompts || {}, { lane: pick && /^self-service(?:-conversion)?$/.test(pick.id) ? "self-service" : "desk" });
+    var shown = pick || service && options.filter(function (o) { return o.id === service.lanes[0]; })[0];   // before his pick: the question's own start card, no lane or price yet
+    var hp = Object.assign({}, f.house_prompts || {}, shown && shown.house_prompts || {}, { lane: shown && (/^self-service(?:-conversion)?$/.test(shown.id) || service && service.lanes.indexOf(shown.id) >= 0) ? "self-service" : "desk" });
     delete hp.start_options;
-    return Object.assign({}, f, pick && /^self-service/.test(pick.id) ? Object.fromEntries(["call_sections","file_calls","prefill","adjustment_rows","grid_missing","roster_text","subject","comps"].filter(function(k){return k in pick;}).map(function(k){return [k,pick[k]];})) : {}, { order: Object.assign({}, f.order, { price: pick ? quoted.price : "", ready_by: pick ? quoted.ready_by : "" }),
+    return Object.assign({}, f, shown && /^self-service/.test(shown.id) ? Object.fromEntries(["call_sections","file_calls","prefill","adjustment_rows","grid_missing","roster_text","subject","comps"].filter(function(k){return k in shown;}).map(function(k){return [k,shown[k]];})) : {}, { order: Object.assign({}, f.order, { price: pick ? quoted.price : "", ready_by: pick ? quoted.ready_by : "" }),
       house_prompts: hp, selected_lane: pick ? pick.id : "", terms: pick ? pick.terms : "", terms_url: "",
       questions: pick ? (pick.questions || []).length ? pick.questions : f.questions || [] : [], public_note: pick ? pick.public_note || "" : "" });
   }
@@ -2230,6 +2316,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     fha: "FHA report", "fha-report": "FHA report", revision: "Revision request", "revision-request": "Revision request", "grid-and-reconciliation": "Grid and reconciliation",
     "setup-pages": "Setup pages", "underwriter-style-check": "Underwriter-style check" };
   function serviceName(id) {
+    var service = serviceLine(F), i = service ? service.lanes.indexOf(id) : -1;   // the service question's own words for its offers
+    var asked = i < 0 ? "" : String(service.options[i]).replace(/\s*·?\s*\$[\d,]+(?:\.\d+)?\s*$/, "").trim();
+    if (asked) return asked;
     if (id === "partial" && ((F.lane_options || []).some(o => o.id === "partial-we-set" || o.id === "full") || (D.house_prompts || {}).comp_order_weights))
       return reviewedBuild + youSet;
     if (Object.prototype.hasOwnProperty.call(laneNames, id)) return laneNames[id];
@@ -2290,13 +2379,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function laneTitle(id, caption) {
     var name = serviceName(id);
     var amounts = name && caption ? caption.match(/\+?\$[\d,]+(?:\.\d+)?/g) : null;
-    var prefix = selfOnly() && laneLetters[id] ? laneLetters[id] + " · " : "";
+    var prefix = selfOnly() && laneLetters[id] && !serviceLine(F) ? laneLetters[id] + " · " : "";
     return prefix + (name || captionText(caption || id)) + (amounts ? " · " + amounts.join(" · ") : "");
   }
   function day(s) { var d = /^\d{4}-\d{2}-\d{2}$/.test(s || "") ? new Date(s + "T12:00:00") : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : s || ""; }
   function startRecord(record = state) {
     return (record.customer_submissions || []).concat(record.customer_submission || []).filter(function (s) {
-      return s.by !== "desk" && s.status === "READY" && s.quote && laneNames[s.quote.lane];
+      return s.by !== "desk" && s.status === "READY" && s.quote && (laneNames[s.quote.lane] || (serviceLine(F) || { lanes: [] }).lanes.indexOf(s.quote.lane) >= 0);
     })[0];
   }
   function paintChosen() {
@@ -2308,9 +2397,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var lane = start.quote.lane, self = lane.indexOf("self-service") === 0;
     $("chosen-quote").hidden = self;   // no due date, ready date or rush: the turnaround line only
     $("chosen-note").textContent = self ? "To change your option, reply to desk@aandap.com." : "To change your service, reply to desk@aandap.com.";
-    if (self) { $("chosen-lane").textContent = "Chosen: " + [laneTitle(lane), start.quote.price].filter(Boolean).join(" · "); return; }
-    $("chosen-lane").textContent = "Chosen: " + (serviceName(lane) || lane);
-    $("chosen-quote").textContent = "Reviewed: 1 to 2 working days for most orders.";
+    var own = pricedLabel(laneOwnLabel(lane), start.quote.price);
+    if (self) { $("chosen-lane").textContent = "Chosen: " + (own || [laneTitle(lane), start.quote.price].filter(Boolean).join(" · ")); return; }
+    $("chosen-lane").textContent = "Chosen: " + (own || serviceName(lane) || lane);
+    $("chosen-quote").hidden = true;   // no turnaround line on reviewed orders: no due or ready promise anywhere
   }
   var STANDARD_DAYS = 2;
   function workdays(from, n) {   // n working days after this day (Mon-Fri)
@@ -2407,7 +2497,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return line.options === "comps" ? (D.comps||[]).map(function(c,i){return /^(sold|closed|settled)/i.test(c.status||"Sold") ? String(i+1) : null;}).filter(Boolean) : line.options;
   }
   function callSection(section, host, target) {
-    var card=target || (section.slot === "start" ? $("start-calls") : host.appendChild(el("section",{cls:"card fixed-calls"},[el("h2",{text:sectionTitle(section)})])));
+    var service = serviceLine(F), card=target || (section.slot === "start" ? $("start-calls") : host.appendChild(el("section",{cls:"card fixed-calls"},[el("h2",{text:sectionTitle(section)})])));
     card.hidden=false;
     if(sectionNote(section))card.appendChild(el("p",{cls:"note",text:sectionNote(section)}));
     section.lines.forEach(function(line){
@@ -2420,6 +2510,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       var input=line.kind === "check" ? check(line.key,label) : line.kind === "date" ? callDate(line,label) : options ? choice(line.key,label,options) : text(line.key,label,{multi:line.kind === "multi",short:!!line.numeric});
       if (line.map_row && line.stepper && options && options.length) callStepper(line, input);   // no buttons yet: no stepper either
       if (line.map_row && line.fill_button) callFillControl(line, input);
+      if (service && line.key === service.key) serviceTaps(service, input);   // the order's one service picker
       if(line.key === "calls_ok") {var original=controls.calls_ok.set;controls.calls_ok.set=function(v){original(v === true && ans("calls_checked_at") === (D.accepted_at||""));};}
       var help=callHelp(line), lbl=help && line.kind !== "check" && input.querySelector(".lbl");
       if(lbl)lbl.after(help);
@@ -2443,6 +2534,23 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     callLines.push(function(){card.hidden=!!section.when&&!callActive(section.when) || ssLane() && !target && section.slot !== "start" && ![].some.call(card.querySelectorAll(".call-line"), function (w) { return !w.hidden; });});   // no row to show: no card
   }
   function paintCallLines(){callLines.forEach(function(f){f();});}
+  function serviceTaps(line, input) {   // the service question: each button shows its offer's own price; his tap picks that offer
+    var amount = /\$[\d,]+(?:\.\d+)?/;
+    input.querySelectorAll("button.tap").forEach(function (b) {
+      var offer = laneOptions(F).filter(function (o) { return o.id === line.lanes[line.options.indexOf(b.value)]; })[0];
+      if (offer && offer.price) b.textContent = amount.test(b.value) ? b.value.replace(amount, offer.price) : b.value + " " + offer.price;
+    });
+    input.addEventListener("click", function (e) {   // after the button's own tap saved his answer
+      if (!e.target.closest || !e.target.closest("button.tap") || startRecord()) return;
+      var lane = serviceLane(line, state.answers);
+      put("q_service_option", lane);
+      if (lane === (D.selected_lane || "")) return;   // one offer, or the same one again
+      var was = answersFrom({}), mine = {};   // as an offer card's tap: the old offer's untouched defaults go; what he touched stays
+      Object.keys(state.answers).forEach(function (k) { if (own[k] || !(k in was) || state.answers[k] !== was[k]) mine[k] = state.answers[k]; });
+      D = laneForm(F, state.answers); state.answers = answersFrom(mine);
+      refresh(F); changed();
+    });
+  }
   function callDate(line, label) {   // a date picker: taps, no typing
     var box = el("div", { cls: "line date" }, [el("label", { cls: "lbl", "for": "f-" + line.key, text: label })]);
     var input = box.appendChild(el("input", { id: "f-" + line.key, type: "date", "data-call": line.key }));
@@ -3176,7 +3284,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   function minimalStart() { if(minimalCalls())return true; return F.minimal_start === true && (D.stage || "open") === "open" && !(D.questions || []).length; }
   function simpleStart() { return minimalStart() && (D.house_prompts || {}).lane !== "self-service"; }
-  function choosingLane() { return laneOptions(F).length > 0 && (D.stage || "open") === "open" && (minimalStart() || !askedAt(F)) && !startRecord() && !acceptance() && !state.go; }
+  function choosingLane() { return laneOptions(F).length > 0 && (D.stage || "open") === "open" && (minimalStart() || !askedAt(F)) && !startRecord() && !acceptance() && !state.go && !serviceLine(F); }   // a service question picks instead
   function compOrderLane() { return !selfLane() && (D.house_prompts || {}).comp_order_weights === true; }
   function reportPathQuestion(form = F) {
     var q = (form.questions || []).find(function (q) { return q.id === "report_path" && q.kind === "choice"; });
@@ -3199,7 +3307,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return !!price && (String(label || "").match(/\$[\d,]+(?:\.\d+)?/g) || []).includes(price);
   }
   function offerLabel(offer, price) {
-    var label = offer && offer.label ? offerName(offer) : "";
+    var own = offer && pricedLabel(offer.label, price);
+    if (own) return own;
+    var label = offer && offer.label ? offerName(offer) : offer && serviceName(offer.id) || "";
     if (!label || !price) return label || price || "";
     var amount = /\$[\d,]+(?:\.\d+)?/g;
     return amount.test(label) ? label.replace(amount, function () { return price; }) : label + " · " + price;
@@ -3341,10 +3451,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     document.body.classList.toggle("start-page", active);
     priceFold(active);
     var starting = active && !startReceived() && !inProduction() && !readOnly;
+    prestart((starting || !active && answersStart()) && !pendingStart && !ticket);
     var offer = laneOptions(F).find(function (o) { return o.id === D.selected_lane; });
     var start = displayStart();
     var summary = $("choice-summary");
-    summary.hidden = !starting || !offer || !O.ready_by || !!reportPathQuestion();
+    summary.hidden = !starting || !offer || !O.ready_by || !!reportPathQuestion() || serviceAsked();
     if (!summary.hidden) summary.textContent = "You chose: " + offerLabel(offer,O.price);
     var totalIntake = !O.files_by || O.files_by === "total";
     $("total-first").hidden = !starting || !totalIntake;
@@ -3374,7 +3485,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var btn = statusBtns.find(function (b) { return b.dataset.s === "READY"; });
     if (btn) {
       btn.textContent = "Start";
-      if (starting && btn.disabled && D.selected_lane && missing().some(function(m) { return m.key !== "q_report_path"; })) {
+      if (starting && btn.disabled && (D.selected_lane || serviceLine(F)) && missing().some(function(m) { return m.key !== "q_report_path"; })) {
         $("start-missing").textContent = startWhy(); $("start-missing").hidden = !$("start-missing").textContent;
       }
       if (startReceived()) { btn.hidden = true; btn.disabled = true; }
@@ -3437,6 +3548,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       callSection({ lines: [{ key: "q_comp_order_weights", label: "Your comp order and weights", kind: "multi", required: true }] }, box, calls);
       calls.querySelector("textarea").placeholder = "List your comps in order and say which carry the most weight.";
     }
+    startAsk().forEach(function (q) {
+      var name = "q_" + q.id, row = box.appendChild(el("div", { cls: "line wide start-ask" }, [el("span", { cls: "lbl", text: q.text }), taps(name, q.text, q.choices)]));
+      controls[name].set(state.answers[name]);
+      musts.push({ key: name, node: row, label: "Your answer" });
+    });
 
 
     var picked = options.length === 1 ? options[0] : options.filter(function (o) { return o.id === state.answers.q_service_option; })[0];
@@ -3446,7 +3562,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       var today = new Date(), rows = [];
       options.forEach(function (o) {
         var self = /^self-service/.test(o.id), name = laneTitle(o.id, o.fee_label || o.label).replace(/\s*·?\s*\$[\d,]+(?:\.\d+)?/g, "").trim();
-        rows.push({ label: name, price: o.price });   // no next-day row and no ready date
+        var own = pricedLabel(o.label, o.price);
+        rows.push(own ? { label: own, price: /\$[\d,]/.test(own) ? "" : o.price, own: true } : { label: name, price: o.price });   // no next-day row and no ready date
       });
       if (!selfOnly()) rows = rows.concat((F.standard_fees || []).filter(function (r) {   // a self-service form shows its own two prices only
         var id = r.id || r.lane;
@@ -3454,10 +3571,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       }).map(function (r) { return Object.assign({}, r, { label: laneTitle(r.id || r.lane, r.label) }); }));
       rows.forEach(function (r) {
         if (r.price) table.appendChild(el("tr", null, [el("th", { scope: "row", text: r.label }), el("td", { text: r.price })]));
+        else if (r.own) table.appendChild(el("tr", null, [el("th", { scope: "row", colspan: "2", text: r.label })]));
       });
       box.appendChild(table);
       var turnLines = [];
-      if (options.some(function (o) { return !/^self-service/.test(o.id); })) turnLines.push("Reviewed: 1 to 2 working days for most orders.");
       if (options.some(function (o) { return /^self-service/.test(o.id); })) turnLines.push("Self-service: within 24 hours, usually less than 8.");
       turnLines.forEach(function (t) { box.appendChild(el("p", { cls: "note turn-time", text: t })); });
     }
@@ -3492,9 +3609,16 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   var VALUE = ["value", "value_confirm", "value_why", "value_recheck", "exposure"];   // end-questions.json's value set
   function valueLast() { return (D.house_prompts || {}).lane === "self-service" && (D.stage || "open") === "open"; }
+  function startAsk() {
+    var q = Object.assign({}, F.house_prompts || {}, D.house_prompts || {}).start_question;
+    if (stage !== "open" || !q || typeof q !== "object" || !/^[a-z][a-z0-9_]{0,30}$/.test(String(q.id || "")) || typeof q.text !== "string" || !q.text.trim()) return [];
+    var choices = (Array.isArray(q.choices) ? q.choices : ["Yes", "No"]).map(String).filter(function (c) { return c.trim(); }).slice(0, 4);
+    return [{ id: "start_" + q.id, text: q.text.trim(), kind: "choice", choices: choices.length ? choices : ["Yes", "No"], required: true }];
+  }
+  function startAskKey() { var q = startAsk()[0]; return q ? "q_" + q.id : ""; }
   function questions(last) {
     var settled = D.stage === "returned" && (D.house_prompts || {}).lane !== "review" && !!D.delivered_at && !(Date.parse(askedAt(D)) > Date.parse(D.delivered_at));
-    var items = (D.questions || []).filter(function (q) { return q.id !== "client_permits"; });
+    var items = (D.questions || []).filter(function (q) { return q.id !== "client_permits"; }).concat(last || choosingLane() ? [] : startAsk());
     return (startOptions() ? items.concat(permissionQuestion()) : permissionQuestion().concat(items)).filter(function (q) { return q.kind !== "confirm" && (D.stage !== "returned" || (D.house_prompts || {}).lane === "review" || q.material !== false); }).filter(function (q) {
       var v = state.answers["q_" + q.id];
       if ((q.id === "client_permits" && !q.choice_labels || settled) && v != null && String(v).trim()) { filed.push(q); return false; }
@@ -4177,7 +4301,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       highlighted = [];
       if (!nodes.length) return;       // their file settled the whole section
       var factors = (D.house_prompts || {}).lane === "regression" && sec.lines.some(function (line) { return line.kind === "questions"; });
-      var card = el("section", { cls: "card" }, [el("h2", { text: factors ? "Factors to test" : D.stage === "returned" && (D.house_prompts || {}).lane !== "review" && sec.lines.some(function (l) { return l.kind === "questions"; }) ? "Questions for you" : sec.title }),
+      var asks = !factors && sec.lines.some(function (l) { return l.kind === "questions"; });
+      var card = el("section", { cls: asks ? "card needs-details" : "card" }, [el("h2", { text: factors ? "Factors to test" : D.stage === "returned" && (D.house_prompts || {}).lane !== "review" && sec.lines.some(function (l) { return l.kind === "questions"; }) ? "Questions for you" : sec.title }),
         factors ? el("p", { cls: "note", text: "Yes or No for each; notes don't filter the sales." }) : sec.note ? el("p", { cls: "note", text: sec.note }) : null]);
       if (sec.stage) { card.setAttribute("data-stage", sec.stage); card.hidden = true; }   // setStage shows it
       nodes.forEach(function (n) { card.appendChild(n); });
@@ -4213,7 +4338,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (D.stage !== "returned" || typeof r.lender_line !== "string" || !Array.isArray(r.items)) return [];
     return r.items.filter(function (it) { return it && typeof it.label === "string" && typeof it.text === "string"; }).slice(0, 10);
   }
-  function usable(b) { return !!b && !b.disabled && !b.hidden && b.getClientRects().length > 0; }   // shown and enabled as he sees it
+  function usable(b) { return !!b && !b.disabled && !b.hidden && laidOut(b); }   // shown and enabled as he sees it
   function reviewApproveTarget() {
     var all = $("approve-all-btn"), done = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "DONE"; })[0];
     return usable(all) ? all : done;
@@ -4265,13 +4390,70 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     pdf.hidden = !/^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(url);
     if (!pdf.hidden) pdf.href = url;
     paintReviewActions();
+    paintOneButton();
   }
   function paintReviewActions() {
     if ($("rv-card").hidden) return;
     var target = reviewApproveTarget(), approve = $("rv-approve"), open = $("post-open");
-    approve.hidden = !target || target.hidden || !target.getClientRects().length;
+    approve.hidden = !target || target.hidden || !laidOut(target);
     approve.disabled = !usable(target);
     $("rv-change").hidden = !usable(open);
+  }
+  // On show as on any other form. One-button mode only hides; a control it hides still counts as there, so the review
+  // card's Approve and change buttons keep working through the controls they stand for.
+  function laidOut(b) {
+    var root = document.documentElement, view = root.getAttribute("data-one-button");
+    if (!view) return b.getClientRects().length > 0;
+    root.removeAttribute("data-one-button");
+    var shown = b.getClientRects().length > 0;
+    root.setAttribute("data-one-button", view);
+    return shown;
+  }
+  // One-button mode, per customer: prefill.mode "one-button". It shows fewer parts of this page and adds none.
+  // Start stage: the address, one Start button with its price, and the Messages card. Review stage: the review card's
+  // items with View the PDF, Approve and the change button, the payment line, and the Messages card, while Approve is on
+  // offer and the review has 4 items or fewer. A longer review gets the full review page, so Approve never covers an
+  // item he could not see.
+  // Anything else it cannot leave to one tap (missing files, a hold, gaps to accept, more than one offer) shows the full form.
+  function oneButton() { return !!F && !!state && !ACTOR && (F.prefill || {}).mode === "one-button"; }
+  function oneButtonPick() {   // the single offer's own option on its service line, as his tap would answer it
+    var offers = laneOptions(F); if (offers.length !== 1) return null;
+    var line = [].concat.apply([], (offers[0].call_sections || []).map(function (s) { return (s && s.lines) || []; }))
+      .filter(function (l) { return l && l.kind === "choice" && Array.isArray(l.lanes) && Array.isArray(l.options); })[0];
+    var i = line ? line.lanes.indexOf(offers[0].id) : -1;
+    return i >= 0 && typeof line.options[i] === "string" ? { key: line.key, value: line.options[i] } : null;
+  }
+  function oneButtonReady() {   // before Start: nothing on the page is left for him but the one tap
+    var pick = oneButtonPick(), hp = D.house_prompts || {}, permits = state.answers.q_client_permits === "Yes, they allow it";
+    if (laneOptions(F).length !== 1 || requiredMissing().length || startGaps().length || D.matt_hold || D.questions_only || newGaps() ||
+        (hp.client_permits === true || hp.client_permits_text && !permitsOff()) && !permits) return false;
+    return missing().every(function (m) { return !!pick && m.key === pick.key; });
+  }
+  function oneButtonFits() {   // the short review shows every item of the review, so at most 4 and none left out
+    var all = (D.review || {}).items;
+    return reviewItems().length > 0 && Array.isArray(all) && all.length <= 4;
+  }
+  function oneButtonView() {
+    if (!oneButton()) return "";
+    if (startPage()) return startReceived() || realProduction() || launchView() || oneButtonReady() ? "start" : "";
+    if (!(signoff() && !signedOff() && !approved && reviewReady() && oneButtonFits())) return "";
+    var target = reviewApproveTarget();   // only while Approve is on offer, as the review card shows it
+    return target && !target.hidden && laidOut(target) ? "review" : "";
+  }
+  var oneButtonPicking = false;
+  function paintOneButton() {
+    var root = document.documentElement, view = oneButtonView();
+    if (!view && !root.hasAttribute("data-one-button")) return;   // every other form stops here
+    if (view) root.setAttribute("data-one-button", view); else root.removeAttribute("data-one-button");
+    if (view !== "start") return;
+    var pick = oneButtonPick();
+    if (pick && !oneButtonPicking && !startReceived() && !inProduction() && !readOnly && !String(ans(pick.key) == null ? "" : ans(pick.key)).trim()) {
+      var tap = Array.prototype.filter.call(document.querySelectorAll('#sections [data-call-line="' + CSS.escape(pick.key) + '"] button.tap'), function (b) { return b.value === pick.value; })[0];
+      oneButtonPicking = true;
+      try { if (tap) tap.click(); } finally { oneButtonPicking = false; }
+    }
+    var start = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "READY"; })[0];
+    if (start && start.textContent === "Start" && O.price) start.textContent = "Start · " + O.price;
   }
   function paintPastDue() {
     var past = (D.house_prompts || {}).past_due, box = $("past-due");
@@ -4514,6 +4696,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       regression ? "Save the report, pick the factors, tap <b>Ready</b>. Results show at the top; you decide what to use." :
       built0 ? (O.files_by && O.files_by !== "total" ? "Answer each, then tap <b>Send answers</b>." : "Save the report in TOTAL so your files come through, then tap <b>Send answers</b>.") :
       stage === "open" && O.files_by && O.files_by !== "total" ? "Tap <b>Ready</b> to have us check your files. Nothing starts yet." : STAGES[stage].help;   // files by email, no Workfile
+    if (stage === "open" && startWord() !== WORD.READY) $("help").innerHTML = $("help").innerHTML.replace(/([Tt]ap (?:<b>)?)Ready\b/, "$1" + startWord());   // the button this page shows
     if (stage === "open" && !review && !selfLane() && $("help").innerHTML.indexOf("Nothing starts") < 0)
       $("help").innerHTML += " We begin as soon as your saved file checks out. Later changes are revisions.";
     document.querySelectorAll("p.foot").forEach(function (f) { f.hidden = review || desk || stage === "returned"; });
@@ -4536,11 +4719,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   var TRACK = ["started", "files", "building", "checking", "review", "delivered"];
   function trackerStatus() {
-    var go = state && (state.go || pendingStart);
+    var go = state && (state.go || pendingStart || launchRecord());
     if (!state || !go || !(selfLane() || /^self-service/.test(go.lane || "")) || !(inProduction() || stage === "returned")) return null;
     var t = function (s) { var n = s ? Date.parse(s) : NaN; return isNaN(n) ? 0 : n; };
     var P = D.progress || {}, at = P.at || {}, review = D.review && D.review.at, done = D.delivered_at;
-    var current = TRACK.indexOf(P.step) > 1 ? P.step : "files", ch = changeState(), waiting = null;
+    var current = TRACK.indexOf(P.step) > 1 ? P.step : launchView() ? "building" : "files", ch = changeState(), waiting = null;
     if (review) current = "review";
     if (done && t(done) >= t(review)) current = "delivered";
     if (ch && (ch.kind === "open" || ch.kind === "answered")) current = "checking";   // answered with no new report: his round's outcome
@@ -4600,7 +4783,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function stageState() {
     if (stage !== "open" || readOnly || approved || !inProduction()) return null;
     if (roundOpen() && !answered()) return { kind: "round" };
-    if (D.progress && (D.progress.started_at || D.progress.step)) return { kind: "progress" };
+    if (D.progress && (D.progress.started_at || D.progress.step) || launchView()) return { kind: "progress" };
     return { kind: "waiting", missing: stillMissing() };
   }
   function stillMissing() {
@@ -4618,6 +4801,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     box.dataset.kind = s.kind;
     $("stage-title").textContent = words[0];
     $("stage-line").textContent = words[1]; $("stage-line").hidden = !words[1];
+    var note = s.kind === "progress" ? progressNote() : "";
+    $("stage-note").textContent = note; $("stage-note").hidden = !note;
     var list = $("stage-list"); list.hidden = startPage() || !(s.missing || []).length; list.textContent = "";
     (s.missing || []).forEach(function (m) { list.appendChild(el("li", { text: cap(serviceText(m)) })); });
   }
@@ -4657,7 +4842,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (held) { statusBtns.forEach(function (b) { if (b.getAttribute("data-s") === "READY") b.disabled = true; }); $("start-production").disabled = true; }
     var hp = D.house_prompts || {}, need = stillMissing(), checking = fileChecking();
     var complete = hp.files_complete === true && !!hp.files_checked_at && !checking;
-    var show = stage === "open" && !readOnly && (need.length || hp.files_checking_at || hp.files_checked_at && (checking || complete));
+    var show = stage === "open" && !readOnly && !(inProduction() && launchView()) && (need.length || hp.files_checking_at || hp.files_checked_at && (checking || complete));
     $("need-title").textContent = need.length ? "We’re missing items we need from you!" : complete ? "Your files are in." : fileWords.checking;
     $("need-note").hidden = !need.length;
     $("need-note").textContent = checking ? fileWords.checking : "Add them below.";
@@ -4795,7 +4980,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function cap(t) { t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); }
   function readyRows() {
     var rows = [], options = laneOptions(F), open = missing();
-    if (selfOnly() && options.length > 1) rows.push({ key: "q_service_option", label: READY_LABEL.q_service_option, done: !!D.selected_lane,
+    if (selfOnly() && options.length > 1 && !serviceLine(F)) rows.push({ key: "q_service_option", label: READY_LABEL.q_service_option, done: !!D.selected_lane,
       note: D.selected_lane ? [laneTitle(D.selected_lane), O.price].filter(Boolean).join(" · ") : "A or B", target: $("lane-picker") });
     var lines = ((Array.isArray(D.call_sections) ? D.call_sections : (options[0] || {}).call_sections || [])[0] || {}).lines || [];
     lines.forEach(function (line) {
@@ -4865,7 +5050,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (stage === "open") {
       if (startReceived() && !state.go) return ["Start received", [], ""];
       if (inProduction()) {
-        if (D.progress && (D.progress.started_at || D.progress.step)) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review. Self-service: within 24 hours, usually less than 8."], ""];
+        if (D.progress && (D.progress.started_at || D.progress.step) || launchView()) return ["Nothing to do right now", ["We’re building your report.", "We’ll email you when it’s ready to review. Self-service: within 24 hours, usually less than 8."], ""];
         return stillMissing().length ? ["What to do now", ["Add what’s missing below.", "Save your report in TOTAL.", "That’s it. We begin as soon as your saved file checks out. Later changes are revisions."], ""]
                        : ["Nothing to do right now", ["Your Start is in. We begin as soon as your saved file checks out. Later changes are revisions.", "We’ll email you when your report is ready to review."], ""];
       }
@@ -5082,8 +5267,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       $("help").hidden = $("help").hidden || !$("start-missing").hidden;
       $("help").textContent = "Save to come back, or Start your report.";
       $("start-production").hidden = true;
-      $("quote").hidden = false;
-      $("quote").textContent = quoteMoved() ? movedQuote() : [laneTitle(D.selected_lane || "self-service"), O.price].filter(Boolean).join(" · ");
+      $("quote").hidden = !quoteMoved() && !!serviceLine(F);   // a service question: the prices are on its buttons and in You chose
+      $("quote").textContent = quoteMoved() ? movedQuote() : pricedLabel(laneOwnLabel(D.selected_lane), O.price) || [laneTitle(D.selected_lane || "self-service"), O.price].filter(Boolean).join(" · ");
       statusBtns.forEach(function(b) { if(b.dataset.s === "READY") { b.hidden = inProduction(); b.disabled = readOnly || !online || pendingTaps > 0 || goBusy || missing().length > 0; } });
     }
     if (compOrderLane() && choosingLane()) {
@@ -5139,6 +5324,32 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("pop-why").textContent = ""; $("pop-why").appendChild(rich(text)); popKind = kind; p.hidden = false; wrap.inert = true; $("pop-ok").focus();
   }
   $("pop-ok").addEventListener("click", function () { pop(false); });
+  // Before Start: shown once per page load; it closes on Got it, Escape, or once the order starts.
+  var prestartDone = false;
+  function prestart(show) {
+    var m = $("prestart");
+    if (oneButtonView() === "start") show = false;   // one-button mode: nothing to choose before Start
+    if (show && !prestartDone && m.hidden && answersStart()) $("prestart-body").innerHTML = "It starts only when you answer the questions and tap <b>Send answers</b>.";
+    if (show && !prestartDone && m.hidden) { m.hidden = false; document.querySelector(".wrap").inert = true; $("prestart-ok").focus(); }
+    else if (!show) closePrestart(false);
+  }
+  function closePrestart(jump) {
+    var m = $("prestart");
+    if (m.hidden) return;
+    m.hidden = true; prestartDone = true;
+    if (!document.querySelector(".pop:not([hidden])")) document.querySelector(".wrap").inert = false;
+    if (!jump) return;
+    var service = serviceLine(F) && document.querySelector('#sections [data-call-line="' + serviceLine(F).key + '"]');   // the service question, when it picks
+    var asks = !service && answersStart() && $("sections").querySelector(".needs-details");   // a Send answers start: its questions
+    var target = !$("lane-picker").hidden ? $("lane-picker") : service || asks || $("action"), first = target.querySelector("button:not([disabled]):not([hidden])");
+    target.scrollIntoView({ block: "start" });
+    if (first && target !== service && target !== asks) first.focus({ preventScroll: true });   // no answer button looks picked for him
+  }
+  $("prestart-ok").addEventListener("click", function () { closePrestart(true); });
+  $("prestart").addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { e.preventDefault(); closePrestart(true); }
+    else if (e.key === "Tab") { e.preventDefault(); $("prestart-ok").focus(); }
+  });
 
 
 
@@ -5196,7 +5407,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (reviewCallsPaint) reviewCallsPaint();
     var received = startReceived();
     var s = state.status, left = stage === "open" || signoff() ? missing() : [], lead = "";
-    $("now").textContent = pendingStart && !received || pendingApprove ? "Sending…" : permissionHeld() ? "On hold · client permission" : approved || signedOff() ? "Approved" : received ? "Start received" : inProduction() ? roundOpen() ? answered() ? "Answers sent" : "Questions for you" : "Start production received" : filesChecked() ? "Files checked" : answered() ? "Answers sent" : signoff() ? "Review your report" : quoteChanged() ? WORD.DRAFT : WORD[s];
+    $("now").textContent = pendingStart && !received || pendingApprove ? "Sending…" : permissionHeld() ? "On hold · client permission" : approved || signedOff() ? "Approved" : inProduction() && launchView() && !(roundOpen() && !answered()) ? "In progress" : received ? "Start received" : inProduction() ? roundOpen() ? answered() ? "Answers sent" : "Questions for you" : "Start production received" : filesChecked() ? "Files checked" : answered() ? "Answers sent" : signoff() ? "Review your report" : quoteChanged() ? WORD.DRAFT : WORD[s];
     if (s !== "DRAFT") $("saved").hidden = true;
     statusBtns.forEach(function (b) {
       if (signoff() && b.getAttribute("data-s") === "DONE") {
@@ -5204,7 +5415,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         b.classList.remove("wait"); if(proposalReview()) b.disabled=readOnly || !online || pendingTaps>0 || postBusy || !reviewReady(); return;
       }
       if (b.getAttribute("data-s") !== "READY") return;
-      var go = customerStart() ? "Start" : asked() && !startOptions() ? "Send answers" : WORD.READY;
+      var go = startWord();
       b.textContent = pendingStart ? "Sending…" : inProduction() ? roundOpen() ? answered() ? "Answers sent" : "Send answers" : "Start received" : customerStart() ? "Start" : answered() ? "Answers sent" : go;
       if (!b.hidden && (!inProduction() || roundOpen()) && !answered() && !simpleStart() && !minimalCalls()) lead = "Still to answer:";
       b.classList.toggle("wait", left.length > 0);
@@ -5213,7 +5424,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (received) statusBtns.forEach(function (b) {
       if (b.dataset.s === "READY") { b.textContent = "Start received"; b.disabled = true; }
     });
-    if (startPage()) statusBtns.forEach(function (b) { if (b.dataset.s === "READY") { b.textContent = "Start"; if (received || requiredMissing().length) b.hidden = true; } });
+    if (startPage()) statusBtns.forEach(function (b) { if (b.dataset.s === "READY") { b.textContent = "Start"; if (received || launchView() || requiredMissing().length) b.hidden = true; } });
     musts.forEach(function (m) { if (left.indexOf(m) < 0) m.node.classList.remove("need"); });
     var shown = !approved && !readOnly && !(customerReturned() && (!signoff() || !reviewReady() || signedOff()));   // the status bar's own rule (paintStatus)
     var allBtn = $("approve-all-btn"), done = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "DONE"; })[0];
@@ -5224,6 +5435,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (startPage()) { lead = ""; if (s === "DRAFT") $("now").hidden = true; }
     paintLeft(lead && shown && !left.some(function (m) { return m.key === "proposal_catalog"; }) ? left : [], lead);   // never while his calls are still being prepared
     paintReviewActions();
+    paintOneButton();
+    deskNextWatch();
   }
 
   function leftName(m) {
@@ -5255,7 +5468,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var OUTBOX_KEY = "aap-outbox-" + T, outbox = [], lastConn = "", replayFailed = "";
   var storageFailed = false, storageDamaged = false, confirmedActions = {}, PAGE_ID = newId();
   var BACKOFF = [1500, 3000, 6000, 12000, 24000, 30000], STUCK_AFTER = 4;
-  var VERB = { save: "Save", start: "Start", go: "Start", feedback: "message", request: "change request", approve: "Approve" };
+  var VERB = { save: "Save", start: "Start", go: "Start", feedback: "message", request: "change request", approve: "Approve", upload: "file" };
 
 
   var FAILURE_KEY = "aap-tap-failure-" + T + "-", failures = {}, failureBusy = false, failureTimer = null;
@@ -5267,7 +5480,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
           var f;
           try { f = JSON.parse(previewStorage.getItem(key)); } catch (e) { storageFailed = true; continue; }
           if (f && /^[A-Za-z0-9_-]{16,80}$/.test(f.id) && VERB[f.action])
-            failures[f.id] = { id: f.id, action: f.action, reason: failureReason(f.reason) };
+            failures[f.id] = { id: f.id, action: f.action, reason: failureReason(f.reason), name: f.name, size: f.size };
         }
       }
     } catch (e) { storageFailed = true; }
@@ -5276,15 +5489,20 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function failureReason(reason) {
     var allowed = ["unconfirmed", "conflict", "busy", "storage_error", "reload_required", "request_reused", "bad_request",
       "too_large", "review_changed", "quote_changed", "stage", "approved", "start_required", "answers_required",
-      "lane_required", "matt_hold", "comps", "usage", "permission", "unknown", "changed", "use_change_request", "damaged", "review", "calls_open"];
+      "lane_required", "matt_hold", "comps", "usage", "permission", "unknown", "changed", "use_change_request", "damaged", "review", "calls_open",
+      "type", "size", "empty", "network", "read", "server"];
     return allowed.indexOf(reason) >= 0 ? reason : "unconfirmed";
   }
-  function noteFailure(item, reason) {
+  function noteFailure(item, reason, file) {
     if (!item || !/^[A-Za-z0-9_-]{16,80}$/.test(item.id) || !VERB[item.kind]) return;
-    var f = failures[item.id] || { id: item.id, action: item.kind, reason: failureReason(reason) };
+    var f = failures[item.id] || Object.assign({ id: item.id, action: item.kind, reason: failureReason(reason) }, file || {});
     failures[item.id] = f;
     try { previewStorage.setItem(FAILURE_KEY + item.id, JSON.stringify(f)); } catch (e) { storageFailed = true; }
     flushFailures();
+  }
+  function noteFileFailure(r) {
+    if (filePreview || !r || !/^[a-f0-9]{24}$/.test(r.key || "")) return;
+    noteFailure({ id: "upload_" + r.key, kind: "upload" }, r.error, { name: String(r.name || "").slice(0, 150), size: r.size || 0 });
   }
   function flushFailures() {
     if (failureBusy || !T || !API || !Object.keys(failures).length) return;
@@ -5513,22 +5731,50 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // Messages card. The fold and the card trade the id "feedback", so the code and style rules of each find the one in use.
   function feedbackFold() { return document.querySelector("[data-feedback-fold]"); }
   function feedbackHome() {
-    var live = startStage(), fold = feedbackFold(), card = document.querySelector("[data-feedback-card]");
+    var live = startStage() && oneButtonView() !== "start", fold = feedbackFold(), card = document.querySelector("[data-feedback-card]");
     var to = live ? fold : card, from = live ? card : fold;
     if (to.id !== "feedback") {
       from.hidden = true; from.removeAttribute("id"); to.id = "feedback";
       var box = $("feedback-text"), line = to.querySelector(".line");
       Array.from(box.closest(".line").children).forEach(function (n) { if (n.tagName !== "LABEL") line.appendChild(n); });
-      if (live) { box.rows = 2; box.setAttribute("aria-label", "Questions or feedback"); line.after($("feedback-send"), $("feedback-note"), $("feedback-list")); }
-      else { box.rows = 3; box.removeAttribute("aria-label"); line.after($("feedback-send"), $("feedback-note")); $("feedback-empty").before($("feedback-list")); }
+      if (live) { box.rows = 2; box.setAttribute("aria-label", "Questions or feedback"); line.after($("feedback-send"), $("feedback-note"), $("feedback-files"), $("feedback-list")); }
+      else { box.rows = 3; box.removeAttribute("aria-label"); line.after($("feedback-send"), $("feedback-note"), $("feedback-files")); $("feedback-empty").before($("feedback-list")); }
       box.style.height = "";   // back to its own rows; it grows again as he types
     }
     return live;
+  }
+  function filesReachable() {
+    var card = $("files-card"), box = card.closest("#post-box");
+    if (card.hidden || $("files-drop").hidden) return false;
+    if (box) return !box.closest("[hidden]") || !$("post-open").closest("[hidden]") && !$("post-open").disabled;
+    return !card.parentElement.closest("[hidden]");
+  }
+  function openFiles(event) {
+    event.preventDefault();
+    var card = $("files-card"), box = card.closest("#post-box");
+    if (box && box.hidden) $("post-open").click();
+    card.scrollIntoView({ block: "start" });
+    $("files-choose").focus({ preventScroll: true });
+  }
+  function paintFilesLine() {
+    var line = $("feedback-files"), here = filesReachable(), next = newOrderLink(), key = here + "|" + next;
+    line.hidden = !online || readOnly;
+    if (line.dataset.key === key) return;
+    line.dataset.key = key;
+    line.textContent = "Sending files? ";
+    if (here) {
+      var box = el("a", { href: "#files-card", text: "Files box" });
+      box.addEventListener("click", openFiles);
+      line.append("Use the ", box, " on this page", next ? ", or " : ".");
+    } else line.append(next ? "Use " : "Email them to ");
+    if (next) line.append(el("a", { href: next, text: "New order on your portal page" }), ".");
+    else if (!here) { var mail = el("a", { text: "desk@aandap.com" }); mail.setAttribute("href", "mailto:desk@aandap.com"); line.append(mail, "."); }
   }
   function paintFeedback() {
     if (!state) return;
     var live = feedbackHome();
     $("feedback").hidden = !online || readOnly;
+    paintFilesLine();
     if (!live && $("notready").nextElementSibling !== $("feedback")) $("notready").after($("feedback"));
     $("files-footer").hidden = !live || $("feedback").hidden;   // the "Questions? Ask the desk on this form." link: Start stage only
     var next = newOrderLink();
@@ -5580,6 +5826,76 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     } catch (x) {}
     return Object.keys(out).map(function (k) { return out[k]; });
   }
+  // ---------- one-button mode: the desk message card, and a line from the desk after each tap ----------
+  // Only a one-button customer gets these; for every other form none of this runs and no file is fetched.
+  // On open, the shared card (assets/desk-message.*) shows the newest desk message from this form's messages when he
+  // hasn't read it. After Start, Approve, the change button and Pay, one short line under Messages says what happens next.
+  var deskCard = { opened: false, loading: null, taps: {}, said: {} };
+  // The card is for the customer himself, on the same sure sign as the Orders page and assets/reply-reads.js: no desk link,
+  // desk tab or desk device, no recipient tag (r), no shared view (view=shared), and both storages readable. Unsure means
+  // no card, so no seen mark either. A desk link marks this tab, as it does on the Orders page.
+  if (new URLSearchParams(location.search).has("desk")) try { sessionStorage.setItem("aap-desk-tab", "1"); } catch (e) {}
+  function customerView() {
+    var q = new URLSearchParams(location.search);
+    if (ACTOR || q.has("desk") || q.has("r") || q.get("view") === "shared") return false;
+    try { return sessionStorage.getItem("aap-desk-tab") !== "1" && previewStorage.getItem("aap-desk-device") !== "1"; } catch (e) { return false; }
+  }
+  function deskCardFiles() {
+    if (!deskCard.loading) deskCard.loading = new Promise(function (resolve) {
+      if (window.DeskMessage) return resolve(window.DeskMessage);
+      var css = document.createElement("link"), js = document.createElement("script"), left = 2;
+      css.rel = "stylesheet"; css.href = "../assets/staging-1210/desk-message.css"; js.src = "../assets/staging-1210/desk-message.js";
+      function done() { if (--left === 0) resolve(window.DeskMessage || null); }
+      css.onload = css.onerror = js.onload = js.onerror = done;
+      document.head.append(css, js);
+    });
+    return deskCard.loading;
+  }
+  function deskCardOpen() {
+    if (deskCard.opened || !oneButton() || !customerView()) return;
+    deskCard.opened = true;
+    var newest = deskEntries().filter(function (e) { return !e.next && Date.parse(e.at); })
+      .sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); }).pop();
+    if (!newest) return;
+    deskCardFiles().then(function (card) {
+      if (!card || !oneButton() || !customerView()) return;
+      card.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:" + (O.code || D.slug || "form") });
+      card.show({ id: newest.id || (newest.re || "") + "@" + newest.at, text: newest.text, at: newest.at, onReply: deskCardReply, onClose: paintFeedback, force: false });
+    });
+  }
+  function deskCardReply(text) {   // his reply from the card goes out as a message, exactly as from the Messages box
+    if (!customerView()) return Promise.reject(new Error("not the customer"));
+    if (readOnly || !online) return Promise.reject(new Error("offline"));
+    if (text.length > FEEDBACK_MAX) return Promise.reject(new Error("too long"));
+    var box = $("feedback-text"), draft = box.value, sent = sendFeedback(text).sent;
+    if (draft) { box.value = draft; grow(box); }   // his unsent words in the Messages box stay
+    return sent.then(function (saved) { if (!saved) throw new Error("unconfirmed"); });
+  }
+  function deskNext(kind) {   // one line from the desk, under Messages, styled as every desk message there
+    if (deskCard.said[kind]) return;
+    var due = String(O.payment_due || "").trim() && !payLater(), at = new Date().toISOString(), text = {
+      start: "Start received. We’re building your report now. We’ll write here when it’s ready for you to review.",
+      approve: "Approved. " + (approveShips() ? (byDownload() ? "Your report comes to you by direct link" : "Your report goes to your TOTAL folder") + (due ? " once it’s paid." : " next.") : "Thank you."),
+      change: "Put every change in the box below, in one message, and tap Send. We’ll update your report and bring it back here for you to review.",
+      pay: "Finish paying in the page that just opened. Your file follows payment."
+    }[kind];
+    deskCard.said[kind] = true;
+    deskNotes["next_" + kind] = { what: "reply", id: "next_" + kind, at: at, text: text, next: true };
+    paintFeedback();
+  }
+  function deskNextWatch() {   // Start and Approve speak once they have landed, not on the tap alone
+    if (!oneButton()) return;
+    if (deskCard.taps.start && (startReceived() || launchView())) deskNext("start");
+    if (deskCard.taps.approve && !pendingApprove && signedOff()) deskNext("approve");
+  }
+  document.addEventListener("click", function (e) {
+    if (!oneButton() || !e.target || !e.target.closest) return;
+    var t = e.target, on = function (s) { return statusBtns.some(function (b) { return b.getAttribute("data-s") === s && b.contains(t); }); };
+    if (t.closest("#rv-change")) deskNext("change");
+    else if (t.closest("#payment a.pay-btn")) deskNext("pay");
+    else if (t.closest("#rv-approve, #approve-all-btn") || on("DONE")) deskCard.taps.approve = true;
+    else if (on("READY")) deskCard.taps.start = true;
+  }, true);
   $("feedback-text").addEventListener("input", function(){grow(this);});
   $("files-footer").querySelector("a").onclick = function (event) {
     event.preventDefault();
@@ -5597,8 +5913,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     type: "We can’t take this kind of file. Send ZAP, ZTL, ZIP, PDF, photos, XML, CSV, Excel, Word, text or email files.",
     get size() { return startStage() ? "Over 500 MB. Tell the desk below and we’ll help." : "Over 500 MB. Tell the desk in Messages and we’ll help."; }, empty: "This file is empty. Choose the full file.",
     folder: "That’s a folder. Choose the files inside it.", read: "Couldn’t read this file. Choose it again.",
-    count: "Up to 30 files at a time. Add the rest after these finish.", network: "Sending stopped. Check your connection.",
-    server: "Couldn’t send this one.", checking: "We’re checking your files."
+    count: "Up to 30 files at a time. Add the rest after these finish.",
+    network: "That didn’t go through. Please try again, or email it to desk@aandap.com.",
+    server: "That didn’t go through. Please try again, or email it to desk@aandap.com.", checking: "We’re checking your files."
   };
   function fileTime(at) {
     return new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase().replace(/\s+/g, " ");
@@ -5625,11 +5942,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (card.nextElementSibling !== $("post-send")) $("post-box").insertBefore(card, $("post-send"));
     } else if (before.nextElementSibling !== card) before.after(card);
     var words = stage === "returned" || D.review && D.review.id ? ["Files for your change", "Lender letter, new photos, anything the change needs."] :
-      inProduction() ? (D.progress && (D.progress.started_at || D.progress.step) ?
+      inProduction() ? (D.progress && (D.progress.started_at || D.progress.step) || launchView() ?   // launched: the build's own words
         ["Add a file", "Files sent now may count as a revision."] : ["Add what’s missing", "We begin as soon as your file checks out."]) :
       stillMissing().length ? ["Add what’s missing", "Add the files listed above here."] :
         ["Your files", "Anything new for this order goes here."];
     $("files-heading").textContent = words[0]; $("files-ask").textContent = words[1];
+    paintFilesLine();
   }
   function fileButton(text, click) {
     var b = el("button", { type: "button", cls: "link-inline", text: text });
@@ -5650,13 +5968,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         }
       } else if (r.state === "failed") {
         line.append(fileWords[r.error] + " ", fileButton("Try again", () => { r.state = "waiting"; pumpFiles(); }));
-        if (r.error === "server") line.append(startStage() ? " · still failing? Tell the desk below." : " · still failing? Tell the desk in Messages.");
       } else line.textContent = r.state === "refused" ? fileWords[r.error] : r.state === "waiting" ? "Waiting…" : "Sending… " + percent + "%";
       li.appendChild(line); return li;
     });
     $("files-list").replaceChildren(...nodes);
     $("files-keep").hidden = !fileSending;
-    $("files-have").hidden = fileSending || fileRows.some(r => r.state === "waiting") || !fileRows.some(r => r.at);
+    var failed = fileRows.some(r => r.state === "failed");
+    $("files-failed").hidden = !failed;
+    $("files-have").hidden = failed || fileSending || fileRows.some(r => r.state === "waiting") || !fileRows.some(r => r.at);
   }
   function receiveFile(info) {
     var r = fileRows.find(row => row.key === info.key);
@@ -5696,11 +6015,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     items.forEach(function (item, n) {
       var f = item.file, name = item.name || (f && f.name) || "File";
       var error = n >= slots ? "count" : item.folder ? "folder" : !f ? "read" :
-        !/^.+\.(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/i.test(name) ? "type" :
+        !/^.+\.(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx?|docx?|txt|eml)$/i.test(name) ? "type" :
         f.size > fileMax ? "size" : !f.size ? "empty" : "";
       var key = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2,"0")).join("");
       if (!batch && items.length > 1) batch = key;
       fileRows.push({ key: key, batch: batch, name: name, size: f ? f.size : 0, file: error ? null : f, sent: 0, state: error ? "refused" : "waiting", error: error });
+      if (["type", "size", "empty"].indexOf(error) >= 0) noteFileFailure(fileRows[fileRows.length - 1]);
     });
     paintFileRows(); pumpFiles();
   }
@@ -5719,12 +6039,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   };
   async function openFileSession(r) {
     previewOnly(); throw new Error("Preview only");
-    var res;
+    var res, answer, stop = new AbortController(), timer = setTimeout(() => stop.abort(), 120000);
     try {
-      res = await fetch(API, { method: "POST", credentials: "omit", headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ t: T, batch: r.batch, upload: { key: r.key, name: r.name, size: r.size }, origin: location.origin }) });
-    } catch (_) { throw "network"; }
-    var answer = await res.json();
+      try {
+        res = await fetch(API, { method: "POST", credentials: "omit", headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: stop.signal,
+          body: JSON.stringify({ t: T, batch: r.batch, upload: { key: r.key, name: r.name, size: r.size }, origin: location.origin }) });
+      } catch (_) { throw "network"; }
+      try { answer = await res.json(); } catch (_) { throw stop.signal.aborted ? "network" : "server"; }
+    } finally { clearTimeout(timer); }
     if (answer.ok && answer.received && answer.received.key === r.key) { receiveFile(answer.received); return; }
     if (!answer.ok || !/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/.test(answer.url || "")) throw (["type","size"].includes(answer.error) ? answer.error : "server");
     r.url = answer.url;
@@ -5784,7 +6106,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (!r) return;
     fileSending = true; r.state = "sending"; paintFileRows();
     try { if (!filesActive()) throw "server"; await sendFile(r); }
-    catch (e) { r.error = fileWords[e] ? e : "server"; r.state = ["size","type","read"].includes(r.error) ? "refused" : "failed"; }
+    catch (e) { r.error = fileWords[e] ? e : "server"; r.state = ["size","type","read"].includes(r.error) ? "refused" : "failed"; noteFileFailure(r); }
     finally { fileSending = false; paintFileRows(); pumpFiles(); }
   }
   window.addEventListener("beforeunload", function (e) {
@@ -5829,6 +6151,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function body(send) {
     var answers = state.answers;
     if (!ssLane() && ("calls_when" in answers || "calls_confirm" in answers)) { answers = Object.assign({}, answers); delete answers.calls_when; delete answers.calls_confirm; }   // self-service only
+    if (serviceLine(F) && (answers.q_service_option || "") !== (D.selected_lane || "")) answers = Object.assign({}, answers, { q_service_option: D.selected_lane || "" });   // the backend reads his offer from it
     return { t: T, r: R, actor: ACTOR, expected_revision: answerRevision, review_id: (D.review || {}).id || "", quote: { price: O.price || "", ready_by: O.ready_by || "", lane: D.selected_lane || (D.house_prompts || {}).lane || "desk", terms: D.terms }, status: state.status, answers: answers, changes: state.changes, send: !!send };
   }
   // A browser signed in to several Google accounts gets its JSONP request redirected to /u/N/ and failing, because a
@@ -6138,7 +6461,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       return;
     }
     var gaps = s === "READY" || s === "DONE" ? missing() : [];
-    var blocking = s === "READY" && (callsFirst() || minimalCalls() || compOrderLane() && choosingLane()) ? gaps : gaps.filter(function (m) { return m.key === "q_client_permits"; });
+    var blocking = s === "READY" && (callsFirst() || minimalCalls() || compOrderLane() && choosingLane()) ? gaps : gaps.filter(function (m) { return m.key === "q_client_permits" || m.key === startAskKey(); });
     if (s === "READY" && startPage()) {
       var pathFirst = $("lane-picker").querySelector(".report-path");
       var firstKey = pathFirst ? "q_report_path" : "q_service_option";
@@ -6299,7 +6622,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
   function gate(msg) { $("gate-msg").textContent = msg; }
   // A Workfile copy made before the run learns the questions and answers added since from the backend.
-  function newer(f) { return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
+  function newer(f) { return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.launch || null) !== canon(F.launch || null) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
   function canon(v) { return JSON.stringify(v, function (k, x) { return x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce(function (o, j) { o[j] = x[j]; return o; }, {}) : x; }); }
 
 
@@ -6397,6 +6720,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (ssDrawn !== ssLane()) refresh(F);   // a saved choice moved the order into or out of self-service: draw it again
     $("gate").hidden = true; $("main").hidden = false;
     paintReviewActions();   // its buttons follow the status bar's, which only measure once the page shows
+    paintOneButton();
     regrow(); if (document.fonts) document.fonts.ready.then(regrow);   // again once Open Sans is in
     if (INSTANT_START && !ticket && startPage() && realProduction() && saved && saved.status === "READY" && saved.go && saved.go.by !== "desk") {
       var doc = body(true); doc.request_id = newId();
@@ -6406,6 +6730,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       storeTicket(); drawStart(); nextStart(30000);
     }
     noteOpened();
+    deskCardOpen();
     if (online && !readOnly && !F.practice && !F.synthetic && !/^AP-(?:0\d{3}|98\d\d|9158)$/.test(O.code || "")) readFileRows().catch(() => {});
   }
   // A draft still waiting on its pause in typing goes out when the page is closed or put away.

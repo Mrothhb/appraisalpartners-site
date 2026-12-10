@@ -1,0 +1,176 @@
+@font-face {
+  font-family: "Desk Message Open Sans";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("../open-sans.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Desk Message Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../schibsted-grotesk-500.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Desk Message Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../schibsted-grotesk-700.ttf") format("truetype");
+}
+
+html:has(.desk-message[open]) { overflow: hidden; }
+dialog.desk-message {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: min(100%, 640px);
+  max-width: 100%;
+  max-height: 88vh;
+  max-height: 88dvh;
+  padding: 0 24px max(24px, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 64px 24px;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  color: #17212b;
+  box-shadow: 0 -8px 32px rgba(23, 33, 43, .18);
+  color-scheme: light;
+  font: 400 16px/normal "Desk Message Open Sans", "Open Sans", system-ui, sans-serif;
+  text-align: left;
+  letter-spacing: normal;
+}
+.desk-message[open] { display: flex; flex-direction: column; gap: 16px; animation: dm-rise .35s ease-out; }
+.desk-message::backdrop { background: rgba(23, 33, 43, .5); }
+.desk-message > * { flex: none; }
+.desk-message *, .desk-message *::before, .desk-message *::after { box-sizing: border-box; }
+.desk-message [hidden] { display: none !important; }
+.desk-message .dm-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -24px;
+  height: 64px;
+  padding: 0 14px 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(90deg, #016195, #0073ae 50%, #017dbd);
+}
+.desk-message .dm-bar:focus { outline: none; }
+.desk-message .dm-logo { display: block; width: 64px; height: 37.6px; }
+.desk-message .dm-brand { display: flex; flex: 1; flex-direction: column; white-space: nowrap; }
+.desk-message .dm-brand > span {
+  color: #fff;
+  font: 700 27px/1.05 "Desk Message Schibsted Grotesk", "Schibsted Grotesk", "Desk Message Open Sans", "Open Sans", sans-serif;
+}
+.desk-message .dm-brand b { color: #6fe0d4; font-weight: inherit; }
+.desk-message .dm-brand i { color: #cfe0f0; font: italic 11px/1.05 "Desk Message Open Sans", "Open Sans", sans-serif; letter-spacing: .3px; }
+.desk-message button {
+  appearance: none;
+  margin: 0;
+  border: 2px solid #e7eaee;
+  border-radius: 12px;
+  background: #fff;
+  color: #17212b;
+  font: 600 17px/normal "Desk Message Open Sans", "Open Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+.desk-message .dm-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .55);
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+}
+.desk-message .dm-label, .desk-message label { color: #5b6773; font-size: 14px; font-weight: 600; }
+.desk-message .dm-body {
+  position: relative;
+  min-height: 120px;
+  font: 500 24px/1.38 "Desk Message Schibsted Grotesk", "Schibsted Grotesk", sans-serif;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.desk-message .dm-caret {
+  display: inline-block;
+  width: 3px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -.18em;
+  background: #0a6ec1;
+  animation: dm-blink 1s steps(1) infinite;
+}
+.desk-message .dm-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.desk-message .dm-skip { height: 52px; }
+.desk-message .dm-reply { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.desk-message label { font-size: 15px; }
+.desk-message .dm-box {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 90px;
+  margin: 0;
+  padding: 14px;
+  border: 2px solid #d5e6f5;
+  border-radius: 12px;
+  background: #fff;
+  color: #17212b;
+  font: 400 18px/normal "Desk Message Open Sans", "Open Sans", system-ui, sans-serif;
+  resize: none;
+  overflow: auto;
+}
+.desk-message .dm-actions { display: flex; gap: 10px; }
+.desk-message .dm-send {
+  flex: 1;
+  height: 56px;
+  border: 0;
+  background: #0a6ec1;
+  color: #fff;
+  font-weight: 700;
+  font-size: 18px;
+}
+.desk-message .dm-replay { height: 56px; padding: 0 18px; }
+.desk-message button:disabled { cursor: default; opacity: .7; }
+.desk-message button:focus-visible, .desk-message textarea:focus { outline: 3px solid #0a6ec1; outline-offset: 2px; }
+.desk-message .dm-sent {
+  padding: 14px 16px;
+  border: 1px solid #cfe6c7;
+  border-radius: 12px;
+  background: #ecf6e8;
+  color: #236b1f;
+  font-size: 17px;
+  font-weight: 600;
+}
+.desk-message .dm-error { color: #952e25; font-weight: 600; }
+/* Host-page guard. The card opens on other pages, and their own rules for buttons, labels, text boxes and
+   placeholders, and the font smoothing they set, must not change it. The doubled class outranks a page's
+   two-class rules; these values are the card's own, so on a bare page nothing changes. */
+.desk-message.desk-message { -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
+.desk-message.desk-message button { font-size: 17px; }
+.desk-message.desk-message.desk-message .dm-send { font-size: 18px; }
+.desk-message.desk-message label { color: #5b6773; font-size: 15px; }
+.desk-message.desk-message .dm-box { min-height: 0; height: 90px !important; }   /* a page script may size text boxes inline */
+.desk-message.desk-message .dm-box::placeholder { color: #757575; opacity: 1; }
+.desk-message.desk-message .dm-bar:focus { outline: none; outline-offset: 0; }
+@keyframes dm-blink { 50% { opacity: 0; } }
+@keyframes dm-rise { from { transform: translateY(48px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .desk-message[open], .desk-message .dm-caret { animation: none; }
+}

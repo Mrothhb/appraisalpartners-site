@@ -113,6 +113,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .row .state { white-space: normal; font-size: 14px; }
   .row .act { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; margin-top: var(--s-2); }
 }
+/* The line after his final Approve: the page's .status text, placed under the order's meta line */
+.row > .status { grid-column: 1; }
+@media (max-width: 600px) { .row > .status { grid-column: 1 / -1; } }
+/* The desk message card keeps the approved mockup's own text rendering, not this page's antialiased smoothing */
+dialog.desk-message { -webkit-font-smoothing: auto; }
 .foot-note { margin-top: var(--s-4); font-size: 15px; color: var(--ink-2); }
 
 
@@ -235,6 +240,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
 .needs-you { margin-bottom: var(--s-4); }
 .needs-you a { display: inline-block; padding: 6px 0; color: inherit; }
 </style>
+<link rel="stylesheet" href="../assets/staging-1210/desk-message.css">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -283,6 +289,8 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
 })();
 </script>
 <script src="../assets/page-version.js"></script>
+<script src="../assets/staging-1210/reply-reads.js"></script>
+<script src="../assets/staging-1210/desk-message.js"></script>
 <script>
 (function () {
   "use strict";
@@ -606,11 +614,23 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     if (face) links.forEach(function (a) { a.className = "dl"; });
     return links;
   }
+  // Right after his final Approve (stage Approved or Delivering): the file downloads on the row as soon as the board carries
+  // it (total_file, the same mark a delivered row downloads from), unless a balance is due; until then, one line says so.
+  function approvedFiles(o, state, done) {
+    if (done || state !== orderStatuses.get("Approved") || balanceDue(o)) return [];
+    var tf = o.total_file || versions(o)[0].total_file;
+    return tf && ID.test(tf.id || "") ? downloads(o, true) : [];
+  }
+  function approvedLine(o, state, done, actions) {
+    if (done || state !== orderStatuses.get("Approved") || actions.querySelector(".dl")) return null;
+    return h("p.status", "Approved. Your file will appear right here as soon as it is ready.");
+  }
   function orderRow(o, done) {
     var state = orderStatus(o, done), actions = h("div.act");
     actions.append(...statusActions(o, state, true));
+    actions.append(...approvedFiles(o, state, done));
     return h("article.row", { "data-tone": state.tone }, cardTitle(o, done), h("p.meta", [o.city, o.order].filter(Boolean).join(" · ")),
-      h("p.state", h("b", done ? deliveryLabel(o) : state.label)), actions.children.length ? actions : null);
+      h("p.state", h("b", done ? deliveryLabel(o) : state.label)), actions.children.length ? actions : null, approvedLine(o, state, done, actions));
   }
   function paintList(page) {   // one list: open orders, then delivered, each newest first as the board sends them
     var host = $("list"); if (!host) return;
@@ -648,7 +668,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     return h("div", h("section.top", h("h1", "Orders"), sent),
       h("section.sec", { style: "padding-top:0" }, needsYou(), findBox("orders"), h("div.rows", { id: "list" })));
   }
-  function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.google.com/uc?export=download&id=" + id }, label)); }
+  function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.usercontent.google.com/download?id=" + id + "&export=download&confirm=t" }, label)); }
   function statusLine(key) { var s = status[key]; return s ? h(s.bad ? "p.status.bad" : "p.status", s.text) : null; }
   function blurRev() { var active = document.activeElement; if (active && active.closest && active.closest("#main .rev") && active.blur) active.blur(); }
   function sendFrom(key, order, text, done) {
@@ -984,16 +1004,54 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   var SEEN_KEEP = 2000;   // read-reply keys kept per board beyond those still on the page
   // Only the board's own customer marks replies read, and only on a sure sign that it is him: a customer board has loaded,
   // the link carries no recipient tag (r) and there is no desk sign of any kind, every place one lives read. Unsure means no
-  // mark. A desk viewer or a tagged link reading a customer's board changes nothing; on a practice board (the record's
-  // practice flag) it does.
-  var PRACTICE = false, CUSTOMER = false, TAGGED = Q.has("r");
-  // Intended: on a practice board a desk view or a tagged link marks replies read too (the house rule for practice boards).
-  function marksRead() { return PRACTICE || CUSTOMER && !DESK && !TAGGED && deskSign() === false; }
+  // mark. A desk viewer, a tagged link or a shared view (view=shared) only looks, practice board or not: it never posts a
+  // mark, never gets a customer's card, and still sees the customer's own read state.
+  var PRACTICE = false, CUSTOMER = false, TAGGED = Q.has("r"), SHARED = Q.get("view") === "shared";
+  function marksRead() { return (PRACTICE || CUSTOMER) && !DESK && !TAGGED && !SHARED && deskSign() === false; }
   // The customer's own read mark comes from the server, so a reply he read on another device
   // or on his order's form stays read here. A reply is read when it is no newer than his mark (the board's, or its order's),
   // or this device keeps it read. A desk viewer of a customer's board sees only the customer's mark and never posts one.
   var serverSeen = null, seenServer = false, seenPosted = { t: 0, at: 0 }, SEEN_ID = /^[A-Za-z0-9_.:@-]{1,120}$/;
+  // Receipts, from a server that sends seen_keys: a reply is read only when the server confirms its exact key. Only a reply
+  // with its own string id, used by no different reply, has a key; an id-less or ambiguous reply stays unread, and no
+  // timestamp or device mark stands in. Every full board read replaces the confirmed set. The open message box and the
+  // card post through the same tracker (../assets/reply-reads.js). Without seen_keys the older marks below work as before.
+  var receiptsOn = false, confirmedReads = new Set(), receiptIds = new Map();
+  var readTracker = window.replyRead && typeof window.replyRead.tracker === "function" ?
+    window.replyRead.tracker(API, "orders", function () { return T; }, marksRead, function () { syncDots(); },
+      function () { return read().then(function (r) { takeReceipts(r); return r; }); }) : null;
+  function takeReceipts(r) {
+    var b = r && r.form && ((r.form.house_prompts || {}).board || r.form.board);
+    if (!b || typeof b !== "object") return;   // only a full board read replaces the set
+    receiptsOn = !!readTracker && Array.isArray(r.seen_keys);
+    confirmedReads = new Set(receiptsOn ? r.seen_keys.filter(function (k) { return typeof k === "string"; }) : []);
+    if (readTracker) readTracker.accept(r);
+  }
+  function indexReceipts() {   // id -> the keys of its one message (form log and board copies); one id on two messages: none
+    receiptIds = new Map();
+    if (!window.replyRead) return;
+    replies.forEach(function (m) {
+      var id = typeof m.id === "string" ? m.id : "", key = id ? window.replyRead.key(m.order || "", m) : "", g = receiptIds.get(id);
+      if (!id) return;
+      if (!g) receiptIds.set(id, g = { at: Date.parse(m.at), text: m.text, keys: [], ok: true });
+      else if (g.at !== Date.parse(m.at) || g.text !== m.text) g.ok = false;
+      if (!key) g.ok = false; else if (g.keys.indexOf(key) < 0) g.keys.push(key);
+    });
+  }
+  function receiptKeys(m) { var g = typeof m.id === "string" && m.id ? receiptIds.get(m.id) : null; return g && g.ok ? g.keys : []; }
+  function shownReply(m, shownKey) {   // a reply he has seen, in the open message box or in the card
+    if (receiptsOn) {
+      // The card passes the key of the exact text it showed, taken when it opened. That key is posted only while the server
+      // still publishes it: a reply republished with new text, or withdrawn, while the card was open confirms nothing.
+      var k = shownKey === undefined ? receiptKeys(m)[0] : shownKey;
+      if (k && readTracker && replies.some(function (x) { return receiptKeys(x).indexOf(k) >= 0; })) readTracker.shown(k);
+      return;
+    }
+    if (!marksRead()) return;
+    seenReplies.set(replyKey(m), Date.parse(m.at) || 0); saveSeen(); syncDots(); postSeen();
+  }
   function takeServerSeen(r) {
+    takeReceipts(r);
     var own = Date.parse(r.seen_at), orders = {}, any = Number.isFinite(own), so = r.seen_orders;
     if (so && typeof so === "object") Object.keys(so).forEach(function (k) {
       var t = Date.parse(so[k]); if (/^AP-[0-9]{4,6}$/.test(k) && Number.isFinite(t)) { orders[k] = t; any = true; }
@@ -1014,7 +1072,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   }
   function postSeen() {   // his mark moves forward on the server; never from a desk viewer of a customer's board
     return;   // preview: no read mark is sent
-    if (!marksRead() || !T) return;
+    if (receiptsOn || !marksRead() || !T) return;   // with receipts, no timestamp mark is ever posted
     var upto = seenUpTo();
     if (!upto || upto.t <= (serverSeen ? serverSeen.at : 0)) return;
     if (upto.t < seenPosted.t || upto.t === seenPosted.t && !(seenServer && Date.now() - seenPosted.at > 120000)) return;
@@ -1103,6 +1161,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     legacySeenAt = 0;
   }
   function isSeen(m) {
+    if (receiptsOn) return receiptKeys(m).some(function (k) { return confirmedReads.has(k); });   // for every viewer
     if (serverRead(m)) return true;
     if (!marksRead()) return false;   // a desk viewer of a customer's board: the customer's own mark only
     if (seenReplies.has(replyKey(m)) || seenReplies.has(replyKey(m, true))) return true;
@@ -1119,7 +1178,14 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     dot.setAttribute("aria-label", unreadCount === 1 ? "1 new reply" : unreadCount + " new replies");
   }
   function syncDots() {
-    unreadCount = replies.filter(function (m) { return !isSeen(m); }).length;
+    var counted = new Set();   // one reply published twice (the form log and its order's board copy) counts once
+    unreadCount = replies.filter(function (m) {
+      if (isSeen(m)) return false;
+      var id = typeof m.id === "string" && m.id ? m.id : "";
+      var k = JSON.stringify(id ? ["id", id, Date.parse(m.at), m.text] : [m.order || "", Date.parse(m.at), m.text, m.who || m.by || ""]);
+      if (counted.has(k)) return false;
+      counted.add(k); return true;
+    }).length;
     unread = unreadCount > 0;
     document.querySelectorAll("[data-message]").forEach(markButton);
     var banner = document.getElementById("msg-banner");
@@ -1130,6 +1196,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   }
   function syncReplies() {
     replies = entries(last).concat(B.messages || []).filter(isReply);
+    indexReceipts();
     if (legacySeenAt) {
       replies.forEach(function (m) {
         var at = Date.parse(m.at);
@@ -1167,7 +1234,9 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
         if (row.firstChild.textContent !== label) row.firstChild.textContent = label;
         if (row.lastChild.data !== "\n" + m.text) row.lastChild.data = "\n" + m.text;
       }
-      if (isReply(m) && !isSeen(m) && marksRead()) {   // every reply shown in the open box is read, whichever way it opened
+      if (isReply(m) && receiptsOn) {   // with receipts: a reply with a key is read once the server confirms it was in view
+        if (receiptKeys(m)[0] && readTracker) readTracker.watch(row, receiptKeys(m)[0]);
+      } else if (isReply(m) && !isSeen(m) && marksRead()) {   // every reply shown in the open box is read, whichever way it opened
         seenReplies.set(replyKey(m), at);
         changed = true;
       }
@@ -1219,6 +1288,65 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     msgLog(); msgUi.text.focus();
   }
 
+  // The desk message card (../assets/desk-message.js): each order's newest desk reply while it is unread, one card at a
+  // time, newest first. Only for the board's own customer (the same sure sign that marks replies read), on Orders, never over
+  // an open box or a field he is typing in. Read state is the page's own (isSeen), never the card's local flag. Closing the
+  // card, or its text shown to the end, marks that one reply read through shownReply, the same path as the message box.
+  // With receipts, a reply the server cannot confirm (no id, or an ambiguous one) gets no card and stays in the box.
+  var cardKey = "", cardOpen = false, cardDone = new Set(), cardWatch = null;
+  function cardNotes() {
+    var codes = {}, newest = {};
+    rows().concat(delivered()).forEach(function (o) { codes[o.order] = true; });
+    var mine = replies.filter(function (m) {
+      return m.order && codes[m.order] && Number.isFinite(Date.parse(m.at)) && String(m.text || "").trim();
+    });
+    mine.forEach(function (m) { newest[m.order] = Math.max(newest[m.order] || 0, Date.parse(m.at)); });
+    return mine.filter(function (m) {   // older ones stay in the message box; a same-time sibling is newest too
+      return Date.parse(m.at) === newest[m.order] && !isSeen(m) && (!receiptsOn || receiptKeys(m).length) && !cardDone.has(replyKey(m));
+    }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); });
+  }
+  function deskCard() {
+    var D = window.DeskMessage, active = document.activeElement;
+    if (cardOpen || !D || !B || !marksRead() || route() !== "orders" || document.visibilityState === "hidden") return;
+    if (document.querySelector("dialog[open]") || (active && active.matches && active.matches("input, textarea, select"))) return;
+    var m = cardNotes()[0];
+    if (!m) return;   // nothing unread: the card's script adds nothing to the page
+    if (!cardKey) {   // the card's own storage is scoped by a hash of the link, never the link itself
+      cardKey = "deskmsg:" + (seenKey ? seenKey.replace("aap-board-seen-", "") : hashKey(T));
+      D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: cardKey });
+    }
+    var id = replyKey(m), retry = "", box;
+    var shownKey = receiptsOn ? window.replyRead.key(m.order || "", m) : undefined;   // the exact text this card shows
+    if (receiptsOn && receiptKeys(m).indexOf(shownKey) < 0) shownKey = "";
+    cardOpen = true;
+    D.show({
+      id: id, text: m.text, at: m.at, force: true,   // the page has decided it is unread
+      onReply: function (text) {
+        return send({ order: m.order, text: text, id: retry }).then(function (r) {
+          if (r.id) retry = r.id;
+          if (!r.ok) throw new Error(r.error || "Not sent yet.");
+        });
+      },
+      onClose: function () {
+        if (cardWatch) cardWatch.disconnect();
+        cardWatch = null; cardOpen = false; cardDone.add(id);   // not again in this visit, while its receipt is on its way
+        shownReply(m, shownKey); deskCard();
+      }
+    });
+    box = document.querySelector("dialog.desk-message");
+    if (!box || !box.open) { cardOpen = false; return; }
+    function typedOut() {   // the whole text is showing: typed to the end, Show it all now, or reduced motion
+      var skip = box.querySelector(".dm-skip");
+      if (!cardOpen || !box.open || !skip || !skip.hidden) return false;
+      shownReply(m, shownKey);
+      return true;
+    }
+    if (!typedOut() && typeof MutationObserver === "function") {
+      cardWatch = new MutationObserver(function () { if (typedOut() && cardWatch) { cardWatch.disconnect(); cardWatch = null; } });
+      cardWatch.observe(box, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    }
+  }
+
   function newest() {   // the newest open order, for the fourth starter chip
     return rows().map(function (o) { return o.order || ""; }).sort(function (a, b) { return (Number(b.replace(/\D/g, "")) || 0) - (Number(a.replace(/\D/g, "")) || 0); })[0] || "";
   }
@@ -1257,8 +1385,9 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
       CUSTOMER = f.kind === "customer-board";
       takeServerSeen(r);
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
+      deskCard();
       postSeen();   // a reply read on this device before the server kept marks: the server learns it once
-      if (!DESK && !TAGGED) store(SAVED, T);   // this device opens /orders straight to this page next time (never from a tagged link)
+      if (!DESK && !TAGGED && !SHARED) store(SAVED, T);   // this device opens /orders straight to this page next time (never from a tagged link)
     }, function (e) {
       if (e && e.code === "unknown") { forget(); gate("This link has closed. Open your latest portal link from the desk."); }
       else if (!B) gate("Couldn't load your orders. Check your connection and try again.");
@@ -1300,7 +1429,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     if (Q.has("signout")) try { localStorage.removeItem(SAVED); } catch (e) {}   // /orders/?signout: this device forgets the page
     var saved = store(SAVED);
     // A link with a recipient tag (r) never jumps to the saved page; a desk sign jumps only with &desk, which the page keeps.
-    if (!TAGGED && /^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (DESK ? "&desk" : "") + (location.hash || "#orders")); return; }
+    if (!TAGGED && !SHARED && /^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (DESK ? "&desk" : "") + (location.hash || "#orders")); return; }
     $("gate").hidden = true; $("main").hidden = false;
     $("main").appendChild(h("section.top", h("h1", "Your orders page"),
       h("p", "Open it from the link in any email from the desk, or tap New order on your form."),
