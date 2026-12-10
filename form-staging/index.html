@@ -1544,7 +1544,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   function reads(control) {
     if (control.matches("summary, #rv-change, #post-open, #stage-more, #feedback-text, label[for='feedback-text'], #prestart-ok")) return true;
     // The desk message card: close it, show it all, play it again, and type a reply (Send stays off)
-    if (control.matches("dialog.desk-message button, dialog.desk-message textarea, dialog.desk-message label")) return true;   // the desk talk; a reply is still never sent
+    if (control.matches("dialog.desk-message button, dialog.desk-message textarea, dialog.desk-message label, dialog.desk-message .dm-body, dialog.desk-message .dm-body *")) return true;   // the desk talk; a reply is still never sent
     if (!control.matches("a[href]") || control.matches(".pay-btn, #new-order-link")) return false;
     try {
       var url = new URL(control.href);
@@ -5887,7 +5887,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       var id = newest.id || (newest.re || "") + "@" + newest.at;
       if (card.isSeen(id)) return;
       talkSaid = newest.text; talkHold();
-      card.show({ id: id, text: newest.text, at: newest.at, name: firstName(), onReply: deskCardReply, onClose: talkClosed, force: false });
+      card.show({ id: id, text: newest.text, at: newest.at, name: firstName(), question: !!newest.question, onReply: deskCardReply, onClose: talkClosed, force: false });
     });
   }
   function deskCardReply(text) {   // his reply from the card goes out as a message, exactly as from the Messages box

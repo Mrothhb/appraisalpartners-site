@@ -74,7 +74,71 @@
     return 0;
   }
 
-  function stop() { clearTimeout(timer); timer = null; }
+  // ---- Beats: the desk says one or two short lines at a time, then checks in. ----
+  const MAX_WORDS = 20;
+  const LIST_ITEM = /^\s*(?:[-•*]|\d{1,2}[.)])\s+\S/;
+  const PROMPTS = ['Make sense?', 'Okay to go on?', 'Ready for the next one?', 'Good so far?'];
+  const WARM = ['Great.', 'Okay.'];
+  function wordCount(s) { return s.split(/\s+/).filter(Boolean).length; }
+  function asks(s) { return /\?["”’)]*\s*$/.test(s); }
+  function listItems(para) {   // "1. … 2. … 3. …" inside one paragraph: each numbered item is its own beat
+    const re = /(^|\s)(\d{1,2})[.)]\s+(?=\S)/g;
+    let run = [], best = [], hit;
+    while ((hit = re.exec(para))) {
+      const n = Number(hit[2]), at = hit.index + hit[1].length;
+      if (n === run.length + 1) run.push(at);
+      else if (n === 1) run = [at];
+      if (run.length > best.length) best = run.slice();
+    }
+    if (best.length < 2) return [para];
+    return [para.slice(0, best[0])].concat(best.map((at, i) => para.slice(at, best[i + 1])));
+  }
+  function beats(text) {   // paragraphs and list items are beats; other text goes 2 sentences / ~20 words at a time
+    const out = [];
+    for (const para of String(text).split(/\n+/)) {
+      for (const chunk of listItems(para)) {
+        const piece = chunk.trim();
+        if (!piece) continue;
+        if (LIST_ITEM.test(piece)) { out.push(piece.replace(/\s+/g, ' ')); continue; }
+        let beat = '', count = 0;
+        const flush = () => { if (beat) out.push(beat); beat = ''; count = 0; };
+        for (const s of sentences(piece)) {
+          const line = s.trim().replace(/\s+/g, ' ');
+          if (!line) continue;
+          if (beat && (count >= 2 || wordCount(beat) + wordCount(line) > MAX_WORDS)) flush();
+          beat = beat ? beat + ' ' + line : line;
+          count++;
+          if (asks(line)) flush();   // a question ends its beat
+        }
+        flush();
+      }
+    }
+    return out;
+  }
+
+  // ---- Honest pace: the desk's hours, and the time it wrote ----
+  const WAIT_LINE = 'Looking into that for you…';
+  function afterHours(now) {   // outside 7:00-21:00 in America/Chicago
+    try {
+      const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(now));
+      return h < 7 || h >= 21;
+    } catch { return false; }
+  }
+  function stamp(at) {   // "2:14 PM" today, "Tue 2:14 PM" otherwise
+    const t = at == null ? NaN : new Date(at).getTime();
+    if (!Number.isFinite(t)) return '';
+    const d = new Date(t), time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, ' ');
+    return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + time;
+  }
+
+  // ---- The stage ----
+  let typing = null;   // what is being said right now: { done }
+  function stop() { clearTimeout(timer); timer = null; typing = null; }
+  function beatKey(id) { return seenKey(id) + ':beat'; }
+  function savedBeat(id) { try { const n = parseInt(localStorage.getItem(beatKey(id)), 10); return n > 0 ? n : 0; } catch { return 0; } }
+  function saveBeat(m) {   // closed mid-way: the next open resumes at this beat
+    try { if (m.reached || !m.beat) localStorage.removeItem(beatKey(m.id)); else localStorage.setItem(beatKey(m.id), String(m.beat)); } catch {}
+  }
   function dismiss() {
     if (!active) return;
     const message = active;
@@ -86,149 +150,274 @@
   }
   function closeCard() { dismiss()?.(); }
 
-  function lines(text, all) {   // all at once: earlier sentences small, the last one big
-    ui.words.textContent = '';
-    const list = sentences(text);
-    list.forEach((s, i) => {
-      const p = document.createElement('span');
-      p.className = i === list.length - 1 ? 'dm-now' : 'dm-said';
-      p.textContent = s;
-      ui.words.appendChild(p);
-    });
-    if (!all) return null;
+  function show_(el, on) { el.hidden = !on; }
+  function said(text, cls) {
+    const s = document.createElement('span');
+    s.className = cls || 'dm-now'; s.textContent = text;
+    ui.words.replaceChildren(s);
   }
-
-  // Types `text` into the stage, sentence by sentence; calls done() when it has all been said.
-  function speak(text, done) {
+  function setPrev(text, who) {   // the line before drifts up and fades; his own words float up too
+    if (!text) { ui.prev.replaceChildren(); return; }
+    const s = document.createElement('span');
+    s.className = who === 'his' ? 'dm-his' : 'dm-said'; s.textContent = text;
+    ui.prev.replaceChildren(s);
+  }
+  function type(text, done) {   // typed like speech; the whole line is laid out first, so nothing jumps
     stop();
-    ui.words.textContent = '';
+    typing = { done };
+    const line = document.createElement('span'), rest = document.createElement('span'), node = document.createTextNode('');
+    line.className = 'dm-now'; rest.className = 'dm-rest'; rest.textContent = text;
+    line.append(node, ui.caret, rest);
     ui.caret.hidden = false;
-    const list = sentences(text);
-    let si = -1, chars = [], ci = 0, node = null;
-    function nextSentence() {
-      const prev = ui.words.lastElementChild;
-      if (prev) prev.className = 'dm-said';
-      si++;
-      if (si >= list.length) { ui.caret.hidden = true; done(); return; }
-      const p = document.createElement('span');
-      p.className = 'dm-now';
-      node = p.appendChild(document.createTextNode(''));
-      p.appendChild(ui.caret);
-      ui.words.appendChild(p);
-      chars = Array.from(list[si]); ci = 0;
-      tick();
-    }
-    function tick() {
-      if (ci >= chars.length) { timer = setTimeout(nextSentence, si < list.length - 1 ? 380 : 0); return; }
+    ui.words.replaceChildren(line);
+    const chars = Array.from(text);
+    let ci = 0;
+    (function tick() {
+      if (ci >= chars.length) { timer = setTimeout(hurry, 140); return; }
       const ch = chars[ci++];
       node.appendData(ch);
+      rest.textContent = chars.slice(ci).join('');
       timer = setTimeout(tick, 30 + (ci % 3) * 6 + pauseAfter(ch, chars[ci]));
-    }
-    nextSentence();
+    })();
+  }
+  function hurry() {   // a tap on the words or Enter: finish what is being said now
+    const t = typing;
+    if (!t) return;
+    stop();
+    t.done();
   }
 
-  function show_(el, on) { el.hidden = !on; }
   function paint() {
-    const m = active, phase = m.phase;
-    show_(ui.skip, phase === 'speaking');
-    show_(ui.choices, phase === 'choices');
-    show_(ui.reply, phase === 'writing' || phase === 'sending');
-    show_(ui.done, phase === 'done');
-    show_(ui.replay, phase === 'choices' || phase === 'done');
-    show_(ui.note, !!m.note && phase !== 'speaking');
+    const m = active, p = m.phase, total = m.beats.length;
+    const writing = p === 'writing' || p === 'sending', talking = p === 'breathing' || p === 'speaking' || p === 'answering';
+    dialog.dataset.phase = p;
+    dialog.classList.toggle('dm-breathing', p === 'breathing' || p === 'waiting');
+    dialog.classList.toggle('dm-speaking', p === 'speaking' || p === 'answering');
+    show_(ui.skip, !m.reached);
+    show_(ui.replay, !talking && p !== 'sending' && (m.beat > 0 || m.reached));
+    show_(ui.prev, p !== 'all');
+    show_(ui.body, p !== 'all' && !writing);
+    show_(ui.all, p === 'all');
+    show_(ui.reply, writing);
+    const counting = total > 2 && (p === 'breathing' || p === 'speaking' || p === 'choices');
+    show_(ui.progress, counting);
+    if (counting) {
+      ui.dots.replaceChildren(...m.beats.map((b, i) => { const d = document.createElement('i'); if (i <= m.beat) d.className = 'dm-on'; return d; }));
+      ui.count.textContent = (m.beat + 1) + ' of ' + total;
+    }
+    show_(ui.prompt, p === 'choices' && !!m.prompt);
+    ui.prompt.textContent = m.prompt || '';
+    show_(ui.choices, p === 'choices' || p === 'all');
+    show_(ui.more, p === 'waiting' && typeof m.onReply === 'function');
+    show_(ui.note, !!m.note && !talking);
     ui.note.textContent = m.note || '';
-    ui.error.textContent = m.error; ui.error.hidden = !m.error;
-    ui.box.readOnly = phase === 'sending';
-    ui.send.disabled = phase === 'sending' || typeof m.onReply !== 'function';
-    ui.send.textContent = phase === 'sending' ? 'Sending…' : 'Send';
-    ui.status.textContent = LABEL + (phase === 'speaking' || phase === 'answering' ? 'writing to you' : 'just now');
+    ui.error.textContent = m.error || ''; ui.error.hidden = !m.error;
+    ui.box.readOnly = p === 'sending';
+    ui.send.disabled = p === 'sending' || typeof m.onReply !== 'function';
+    ui.send.textContent = p === 'sending' ? 'Sending…' : 'Send';
+    ui.status.textContent = LABEL + (p === 'speaking' || p === 'answering' ? 'writing to you' : stamp(m.at) || 'just now');
   }
 
-  function choicesFor(m) {
-    ui.choices.textContent = '';
-    const last = (sentences(m.spoken).pop() || '').trim();
-    const asks = /\?["”’)]*$/.test(last);
-    const list = asks && m.onReply ? [['Yes', () => answer(m, 'Yes')], ['No', () => answer(m, 'No')]] : [['Got it', () => gotIt(m)]];
-    if (m.onReply) list.push(['Write back', () => write(m)]);
-    list.forEach(([label, act], i) => {
+  const ACTS = {
+    'Yes, continue': m => goOn(m),
+    'Wait, I have a question': m => write(m),
+    'Write back': m => write(m),
+    'Got it': m => gotIt(m),
+    'Yes': m => answer(m, 'Yes'),
+    'No': m => answer(m, 'No'),
+  };
+  function choicesFor(m, text, last) {
+    const r = typeof m.onReply === 'function';
+    if (r && (asks(text) || (last && m.question))) return ['Yes', 'No', 'Write back'];
+    if (last) return r ? ['Got it', 'Write back'] : ['Got it'];
+    return r ? ['Yes, continue', 'Wait, I have a question'] : ['Yes, continue'];
+  }
+  function choose(m, labels) {
+    ui.choices.replaceChildren(...labels.map((label, i) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'dm-choice' + (i === 0 ? ' dm-first' : ''); b.textContent = label;
-      b.addEventListener('click', act);
-      ui.choices.appendChild(b);
-    });
+      b.addEventListener('click', () => { if (active === m) ACTS[label](m); });
+      return b;
+    }));
   }
-
-  function finish() {   // the desk's message has been said in full (typed to the end, Show it all, or reduced motion)
-    const m = active;
-    stop();
-    lines(m.spoken);
-    ui.caret.hidden = true;
-    ui.announcement.textContent = m.spoken;
-    m.phase = m.sent ? 'done' : 'choices';
-    choicesFor(m);
-    paint();
+  function focusFirst() {
+    const b = ui.choices.querySelector('button'), now = document.activeElement;
+    if (b && !ui.choices.hidden && (now === ui.skip || !ui.corner.contains(now))) b.focus({ preventScroll: true });
+  }
+  function reach(m) {   // this device has been told the whole message
+    m.reached = true;
+    saveBeat(m);
     markSeen(m.id);
-    const first = ui.choices.querySelector('button');
-    if (first && document.activeElement === ui.skip) first.focus({ preventScroll: true });
   }
 
-  function respond(m, words, note) {   // the desk answers him in the same voice
-    m.phase = 'answering'; m.note = note || ''; paint();
-    ui.skip.hidden = true;
-    const end = () => { if (active !== m) return; m.phase = 'done'; paint(); ui.announcement.textContent = words; ui.doneBtn.focus({ preventScroll: true }); };
-    if (reducedMotion.matches) { lines(words); end(); } else speak(words, end);
+  function startBeat(m, warm) {   // a breath of presence, then the beat
+    stop();
+    m.phase = 'breathing'; m.prompt = ''; m.note = '';
+    saveBeat(m);
+    if (!ui.corner.contains(document.activeElement)) ui.presence.focus({ preventScroll: true });   // Enter keeps working while it speaks
+    if (warm && !reducedMotion.matches) said(warm, 'dm-warm'); else ui.words.replaceChildren();
+    paint();
+    const done = () => beatSaid(m);
+    if (reducedMotion.matches) { done(); return; }
+    typing = { done };
+    timer = setTimeout(() => {
+      if (active !== m) return;
+      m.phase = 'speaking'; paint();
+      type(m.beats[m.beat], done);
+    }, warm ? 1000 : 520);
+  }
+  function beatSaid(m) {
+    stop();
+    const text = m.beats[m.beat], last = m.beat === m.beats.length - 1;
+    said(text);
+    if (last) reach(m);
+    const labels = choicesFor(m, text, last);
+    m.phase = 'choices';
+    m.prompt = labels[0] === 'Yes, continue' ? PROMPTS[m.beat % PROMPTS.length] : '';
+    choose(m, labels);
+    paint();
+    focusFirst();
+  }
+  function goOn(m) {
+    m.continues = (m.continues || 0) + 1;
+    const warm = m.continues % 2 === 0 ? WARM[(m.continues / 2 - 1) % WARM.length] : '';   // now and then, never every time
+    setPrev(m.beats[m.beat], 'desk');
+    if (m.beat < m.beats.length - 1) m.beat++;
+    startBeat(m, warm);
+  }
+  function showAll() {   // the whole message as a calm list on the same screen
+    const m = active;
+    if (!m) return;
+    stop();
+    reach(m);
+    ui.all.replaceChildren(...m.beats.map(b => { const li = document.createElement('li'); li.textContent = b; return li; }));
+    m.phase = 'all'; m.prompt = ''; m.note = '';
+    choose(m, choicesFor(m, m.beats[m.beats.length - 1], true));
+    paint();
+    focusFirst();
+    dialog.scrollTop = 0;
+  }
+
+  function respond(m, words, note, wait) {   // the desk answers him in the same voice, a beat at a time
+    const lines = [].concat(words);
+    stop();
+    m.phase = 'answering'; m.note = note || ''; m.prompt = '';
+    paint();
+    if (!ui.corner.contains(document.activeElement)) ui.presence.focus({ preventScroll: true });
+    ui.announcement.textContent = lines.join(' ');
+    const end = () => {
+      stop();
+      if (active !== m) return;
+      if (!m.reached) {   // he asked mid-way: the desk offers to go on (one reply per turn)
+        m.phase = 'choices'; m.prompt = 'Shall I go on?';
+        choose(m, ['Yes, continue']);
+        paint(); focusFirst();
+        return;
+      }
+      if (wait) {   // he stays: a quiet waiting state he can close any time; no composer left open
+        setPrev(lines[lines.length - 1], 'desk');
+        said(WAIT_LINE, 'dm-wait');
+        m.phase = 'waiting'; paint();
+        return;
+      }
+      m.phase = 'done'; paint();
+      ui.close.focus({ preventScroll: true });
+      timer = setTimeout(() => { if (active === m) closeCard(); }, reducedMotion.matches ? 4000 : 2600);
+    };
+    const say = i => {
+      if (active !== m) return;
+      if (i > 0) setPrev(lines[i - 1], 'desk');
+      const done = () => {
+        if (active !== m) return;
+        said(lines[i]);
+        const more = i + 1 < lines.length;
+        if (!more && !wait) { end(); return; }
+        typing = { done: more ? () => say(i + 1) : end };   // a short pause, then the next beat or the waiting state
+        timer = setTimeout(hurry, more ? 900 : 1600);
+      };
+      if (reducedMotion.matches) done(); else type(lines[i], done);
+    };
+    say(0);
   }
   function you(m) { return m.name ? ', ' + m.name : ''; }
-  function gotIt(m) { respond(m, 'Great' + you(m) + '. I’m right here if you need me.'); }
-  function write(m) {
-    m.phase = 'writing'; m.error = ''; paint();
+  function replyBeats(m) {   // after he sends: two calm beats, honest about the pace
+    return ['Thanks' + you(m) + '. Let me look into that.',
+      (afterHours(new Date()) ? 'I’ll have your answer right here first thing in the morning.' : 'I’ll have your answer right here in a few minutes.') +
+      ' No need to wait. I’ll send you a quick note when it’s ready.'];
+  }
+  function gotIt(m) { setPrev(m.beats[m.beats.length - 1], 'desk'); respond(m, 'Great' + you(m) + '. I’m right here if you need me.'); }
+  function write(m) {   // just a cursor on the dimmed screen
+    stop();
+    m.back = { phase: m.phase, prompt: m.prompt, prev: Array.from(ui.prev.childNodes, n => n.cloneNode(true)) };
+    setPrev(m.phase === 'all' ? m.beats[m.beats.length - 1] : m.phase === 'waiting' ? ui.prev.textContent : ui.words.textContent, 'desk');
+    m.phase = 'writing'; m.error = '';
+    paint();
     ui.box.value = m.draft;
     ui.box.focus({ preventScroll: true });
+  }
+  function back(m) {
+    if (!m || !m.back) return;
+    ui.prev.replaceChildren(...m.back.prev);
+    m.phase = m.back.phase; m.prompt = m.back.prompt; m.back = null;
+    paint();
+    focusFirst();
   }
   async function answer(m, text) {
     if (!m.onReply || m.phase === 'sending') return;
     text = String(text || '').trim();
     if (!text) { ui.box.focus(); return; }
+    if (m.phase !== 'writing') { write(m); ui.box.value = text; }   // a Yes or No: his word floats up like a written reply
+    const words = !m.reached && /^(Yes|No)$/.test(text) ? 'Thanks' + you(m) + '. I’ve noted that.' : replyBeats(m);
     m.phase = 'sending'; m.error = ''; paint();
     ui.close.focus({ preventScroll: true });
+    const heard = note => {
+      m.sent = true; m.draft = ''; m.back = null;
+      if (active !== m) return;
+      ui.box.value = '';
+      setPrev(text, 'his');
+      respond(m, words, note, true);
+    };
     try {
       await m.onReply(text);
-      m.sent = true; m.draft = '';
-      if (active === m) respond(m, 'Got it' + you(m) + '. I’ll get back to you right here.');
+      heard('');
     } catch (e) {
-      if (/Preview only/.test(String(e && e.message || e))) {   // a preview page: nothing is sent, the dialogue still shows
-        m.draft = '';
-        if (active === m) respond(m, 'Got it' + you(m) + '. I’ll get back to you right here.', 'Preview: nothing was sent.');
-        return;
-      }
+      if (/Preview only/.test(String(e && e.message || e))) { heard('Preview: nothing was sent.'); return; }   // a preview page: nothing is sent, the dialogue still shows
       m.error = 'Your reply could not be sent. Try again.';
       m.phase = 'writing';
-      if (active === m) { paint(); ui.box.value = m.draft || text; }
+      if (active === m) { paint(); ui.box.value = m.draft || text; ui.box.focus(); }
     }
   }
 
-  function start(message) {
+  function start(message, fromTop) {
     const onPreviousClose = active && active !== message ? dismiss() : null;
     stop();
     active = message;
     message.spoken = greet(message.name, message.text);
-    message.phase = 'speaking'; message.note = ''; message.error = '';
+    message.beats = beats(message.spoken);
+    if (!message.beats.length) message.beats = [message.spoken];
+    const from = fromTop || message.reached ? 0 : Math.max(message.beat || 0, savedBeat(message.id));
+    message.beat = Math.min(from, message.beats.length - 1);
+    Object.assign(message, { reached: false, continues: 0, back: null, note: '', error: '', prompt: '', phase: 'breathing' });
+    ui.full.textContent = message.spoken;   // screen readers get the whole message at once
     ui.announcement.textContent = '';
     ui.box.value = message.draft;
+    setPrev(message.beat > 0 ? message.beats[message.beat - 1] : '', 'desk');
     const time = message.at == null ? NaN : new Date(message.at).getTime();
     ui.status.title = Number.isFinite(time) ? new Date(time).toLocaleString() : '';
     paint();
     if (!dialog.open) dialog.showModal();
-    ui.bar.focus({ preventScroll: true });
+    ui.presence.focus({ preventScroll: true });
     dialog.scrollTop = 0;
-    if (!message.text || reducedMotion.matches) finish();
-    else speak(message.spoken, finish);
+    startBeat(message);
     onPreviousClose?.();
   }
 
   function trapKeys(event) {
     if (event.key === 'Escape' && !event.isComposing) {
       event.preventDefault(); event.stopPropagation(); closeCard(); return;
+    }
+    if (event.key === 'Enter' && typing && !event.isComposing && !event.target.closest('button, textarea')) {
+      event.preventDefault(); hurry(); return;
     }
     if (event.key !== 'Tab') return;
     const controls = Array.from(dialog.querySelectorAll('button, textarea')).filter(c => !c.disabled && c.getClientRects().length);
@@ -240,51 +429,61 @@
   function build() {
     const host = document.createElement('div');   // some host pages style body > dialog
     host.innerHTML = `
-      <dialog class="desk-message" aria-label="The desk is talking to you" aria-modal="true">
-        <div class="dm-bar" tabindex="-1" autofocus>
-          <img class="dm-logo" alt="Appraisal Partners" width="64" height="38">
-          <div class="dm-brand"><span>desk<b>.</b></span><i>Appraisal Partners</i></div>
+      <dialog class="desk-message" aria-label="The desk is talking to you" aria-describedby="desk-message-full" aria-modal="true">
+        <div class="dm-corner">
+          <button type="button" class="dm-skip">Show it all</button>
+          <button type="button" class="dm-replay" hidden>Replay</button>
           <button type="button" class="dm-close" aria-label="Close">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
         </div>
         <div class="dm-stage">
-          <div class="dm-label dm-status"></div>
-          <div class="dm-body" aria-live="polite" aria-atomic="true"><div class="dm-words" aria-hidden="true"></div><span class="dm-caret" aria-hidden="true"></span><span class="dm-announcement"></span></div>
-          <div class="dm-choices" hidden></div>
+          <div class="dm-presence" tabindex="-1" autofocus>
+            <img class="dm-logo" alt="Appraisal Partners" width="64" height="38">
+            <div class="dm-brand"><span>desk<b>.</b></span><i>Appraisal Partners</i></div>
+          </div>
+          <p class="dm-label dm-status"></p>
+          <p class="dm-sr dm-full" id="desk-message-full"></p>
+          <div class="dm-prev" aria-hidden="true"></div>
+          <div class="dm-body" aria-live="polite" aria-atomic="true"><div class="dm-words" aria-hidden="true"></div><span class="dm-caret" aria-hidden="true" hidden></span><span class="dm-sr dm-announcement"></span></div>
+          <ul class="dm-all" role="list" hidden></ul>
           <form class="dm-reply" hidden>
-            <label for="desk-message-reply">Write back to the desk</label>
-            <textarea class="dm-box" id="desk-message-reply" placeholder="Write here…"></textarea>
+            <label class="dm-sr" for="desk-message-reply">Write back to the desk</label>
+            <textarea class="dm-box" id="desk-message-reply" rows="2" placeholder="Type your reply…"></textarea>
+            <p class="dm-hint">We usually answer in a few minutes. You can close this; your answer will be right here.</p>
             <div class="dm-actions">
               <button type="submit" class="dm-send">Send</button>
               <button type="button" class="dm-back">Back</button>
             </div>
             <div class="dm-error" role="alert" hidden></div>
           </form>
-          <div class="dm-done" hidden><button type="button" class="dm-choice dm-first dm-done-btn">Close</button></div>
           <div class="dm-note" role="status" hidden></div>
-          <div class="dm-controls">
-            <button type="button" class="dm-skip">Show it all</button>
-            <button type="button" class="dm-replay" hidden>Replay</button>
-          </div>
+          <button type="button" class="dm-more" hidden>Add something</button>
+          <div class="dm-progress" aria-hidden="true" hidden><span class="dm-dots"></span><span class="dm-count"></span></div>
+          <div class="dm-prompt" hidden></div>
+          <div class="dm-choices" hidden></div>
         </div>
       </dialog>`;
     dialog = host.firstElementChild;
     ui = {};
-    for (const name of ['bar', 'logo', 'close', 'status', 'words', 'announcement', 'caret', 'choices', 'skip', 'reply',
-                         'box', 'send', 'back', 'replay', 'error', 'done', 'note']) ui[name] = dialog.querySelector('.dm-' + name);
-    ui.doneBtn = dialog.querySelector('.dm-done-btn');
+    for (const name of ['corner', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'prev', 'body', 'words', 'caret',
+                         'announcement', 'all', 'reply', 'box', 'send', 'back', 'error', 'note', 'progress', 'dots', 'count',
+                         'prompt', 'choices', 'more']) ui[name] = dialog.querySelector('.dm-' + name);
     ui.close.addEventListener('click', closeCard);
-    ui.doneBtn.addEventListener('click', closeCard);
-    ui.skip.addEventListener('click', finish);
+    ui.skip.addEventListener('click', showAll);
+    ui.replay.addEventListener('click', () => { if (active) start(active, true); });
+    ui.body.addEventListener('click', hurry);
     ui.box.addEventListener('input', () => { active.draft = ui.box.value; });
+    ui.box.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); answer(active, ui.box.value); }
+    });
     ui.reply.addEventListener('submit', event => { event.preventDefault(); answer(active, ui.box.value); });
-    ui.back.addEventListener('click', () => { active.phase = 'choices'; paint(); ui.choices.querySelector('button')?.focus(); });
-    ui.replay.addEventListener('click', () => replay(active.id));
+    ui.back.addEventListener('click', () => back(active));
+    ui.more.addEventListener('click', () => { if (active) write(active); });
     dialog.addEventListener('keydown', trapKeys);
     dialog.addEventListener('cancel', event => { event.preventDefault(); closeCard(); });
-    reducedMotion.addEventListener('change', () => { if (active && active.phase === 'speaking' && reducedMotion.matches) finish(); });
+    reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) hurry(); });
     document.body.append(host);
   }
 
@@ -299,21 +498,21 @@
     } else ui.logo.src = logoSrc;
   }
 
-  function show({ id, text, at, onReply, onClose, name, force = false }) {
+  function show({ id, text, at, onReply, onClose, name, question, force = false }) {
     if (switchingScope) return;
     if (!storageKey) throw new Error('Mount DeskMessage before showing a message.');
     if (id == null || id === '' || typeof text !== 'string') return;
     id = String(id);
     let message = messages.get(id);
     if (!force && message && message === active) return;
-    if (!message) { message = { id, draft: '', sent: false, error: '' }; messages.set(id, message); }
+    if (!message) { message = { id, draft: '', sent: false, error: '', beat: 0 }; messages.set(id, message); }
     const first = typeof name === 'string' && /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{0,23}$/.test(name.trim()) ? name.trim() : '';
-    Object.assign(message, { text, at, onReply, onClose, name: first });
+    Object.assign(message, { text, at, onReply, onClose, name: first, question: !!question });
     if (!force && isSeen(id)) return;   // recorded even when suppressed, so the page can replay it
     start(message);
   }
 
-  function replay(id) {
+  function replay(id) {   // reopens where he left off; from the top once he has heard it all
     if (switchingScope) return;
     const message = messages.get(String(id));
     if (message) start(message);
