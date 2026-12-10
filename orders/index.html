@@ -598,7 +598,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return h("div", h("section.top", h("h1", "Orders"), sent),
       h("section.sec", { style: "padding-top:0" }, findBox("orders"), h("div.rows", { id: "list" })));
   }
-  function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.google.com/uc?export=download&id=" + id }, label)); }
+  function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.usercontent.google.com/download?id=" + id + "&export=download&confirm=t" }, label)); }
   function statusLine(key) { var s = status[key]; return s ? h(s.bad ? "p.status.bad" : "p.status", s.text) : null; }
   function blurRev() { var active = document.activeElement; if (active && active.closest && active.closest("#main .rev") && active.blur) active.blur(); }
   function sendFrom(key, order, text, done) {
