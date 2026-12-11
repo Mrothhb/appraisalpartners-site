@@ -1014,6 +1014,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   // mark. A desk viewer, a tagged link or a shared view (view=shared) only looks, practice board or not: it never posts a
   // mark, never gets a customer's card, and still sees the customer's own read state.
   var PRACTICE = false, CUSTOMER = false, TAGGED = Q.has("r"), SHARED = Q.get("view") === "shared";
+  var DESK_TALK = false;   // the board's pilot flag (house_prompts.talk), read with the board as on the live page: no red strip when on
   function marksRead() { return (PRACTICE || CUSTOMER) && !DESK && !TAGGED && !SHARED && deskSign() === false; }
   // The customer's own read mark comes from the server, so a reply he read on another device
   // or on his order's form stays read here. A reply is read when it is no newer than his mark (the board's, or its order's),
@@ -1420,6 +1421,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
       if (!b || typeof b !== "object") { gate(f.kind === "customer-board" ? "Your page is being set up. Check back in a few minutes." : "This link isn't an orders page."); return; }
       PRACTICE = f.practice === true || f.practice === 1 || f.practice === "1";
       CUSTOMER = f.kind === "customer-board";
+      DESK_TALK = (f.house_prompts || {}).talk === true;
       takeServerSeen(r);
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
       deskCard();
