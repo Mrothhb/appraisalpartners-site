@@ -408,8 +408,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function showTalk() { document.querySelectorAll(".talk").forEach(function (b) { b.hidden = !agentReady; }); }
 
-  var UP_TYPES = /\.(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/i, UP_MAX = 500 * 1024 * 1024, CHUNK = 8 * 1024 * 1024;
-  var UP_ACCEPT = ".zap,.ztl,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.docx,.txt,.eml";
+  var UP_TYPES = /\.(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|xls|docx|doc|txt|eml)$/i, UP_MAX = 500 * 1024 * 1024, CHUNK = 8 * 1024 * 1024;
+  var UP_ACCEPT = ".zap,.ztl,.zip,.pdf,.jpg,.jpeg,.png,.heic,.xml,.csv,.xlsx,.xls,.docx,.doc,.txt,.eml";   // the backend takes older Excel and Word too (MLS and county exports)
   var ups = {}, upQueue = [], upBusy = false, upN = 0;
   function canUpload(o) { return !!(o && o.files && o.files.how === "drive" && ID.test(o.files.id || "")); }
   function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(n >= 104857600 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
