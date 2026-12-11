@@ -13,7 +13,7 @@
   // A staff view (mount with staff: true) sees the same talk, but nothing is written to the device, so it plays again on
   // every visit, and every way of replying is turned off.
   // v3 (Matt 12-11): the desk is always there on a pilot page. With nothing new it says so and offers "Write to the desk"
-  // (idle). A new note first asks "Do you have a moment to read it?" (Yes / Not now). No frame: the words sit on the page,
+  // (idle). A new note first asks "Read it now?" (Yes / Not now). No frame: the words sit on the page,
   // under a soft fade with a small desk logo, and Hide folds it to one quiet line for this visit.
   const defaultLogo = '/assets/aap-mark.svg';
   const AI = 'This is the Desk AI agent';   // the AI line rides in the label on every note, never as a beat of its own
@@ -25,7 +25,7 @@
   const OFFER = 'If you have a question or anything on your mind, drop it here and I’ll take care of it.';
   const IDLE = (name, first) => 'Hi' + (name ? ' ' + name : '') + (first ? ', it’s the desk. Nothing new for you right now. ' : ', nothing new for you right now. ') + OFFER;
   const AFTER = 'That’s everything for now. ' + OFFER;
-  const ASK = name => 'Hi' + (name ? ' ' + name : '') + ', we have something for you. Do you have a moment to read it?';
+  const ASK = name => 'Hi' + (name ? ' ' + name : '') + ', we have something for you. Read it now?';
   const AI_SENTENCE = /(^|\s)This is the Desk AI agent\.(?=\s|$)/g;
   const GROW = 520;       // a fresh open: the panel grows in at the top of the page, and the page below moves down gently
   const ENTRANCE = 800;   // the first line types once the panel is in
@@ -95,6 +95,8 @@
   // His first name opens the talk: "Sam, we received your file." A word like "I" keeps its capital.
   function greet(name, text) {
     if (!name) return text;
+    const said = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');   // a note that already greets him ("Sam, …", "Hi Sam, …") keeps its own opening
+    if (new RegExp('(^|[^A-Za-zÀ-ÿ])' + said + '([^A-Za-zÀ-ÿ]|$)', 'i').test(text.match(/^[^.!?]*/)[0].split(/\s+/).slice(0, 12).join(' '))) return text;   // its first sentence names him
     const keep = /^(I\b|I['’]|[A-Z]{2,}|[A-Z][a-z]+ [A-Z])/.test(text);
     return name + ', ' + (keep ? text : text.charAt(0).toLowerCase() + text.slice(1));
   }
@@ -385,7 +387,7 @@
     show_(ui.body, p !== 'all' && !writing);
     show_(ui.all, p === 'all');
     show_(ui.reply, writing);
-    const counting = total > 2 && reading && !syn;
+    const counting = total > 1 && reading && !syn;   // every note in more than one part: how far along, and how many are left
     show_(ui.progress, counting);
     if (counting) {
       ui.dots.replaceChildren(...m.beats.map((b, i) => { const d = document.createElement('i'); if (i <= m.beat) d.className = 'dm-on'; return d; }));
@@ -792,7 +794,6 @@
           <div class="dm-stage">
             <div class="dm-top">
               <p class="dm-label dm-status"></p>
-              <div class="dm-progress" aria-hidden="true" hidden><span class="dm-dots"></span><span class="dm-count"></span></div>
             </div>
             <p class="dm-sr dm-full" id="desk-message-full" aria-live="polite"></p>
             <div class="dm-past" aria-hidden="true"><div class="dm-prev"></div></div>
@@ -814,6 +815,7 @@
             <div class="dm-foot">
               <div class="dm-prompt" hidden></div>
               <div class="dm-choices"></div>
+              <div class="dm-progress" aria-hidden="true" hidden><span class="dm-dots"></span><span class="dm-count"></span></div>
               <div class="dm-links">
                 <button type="button" class="dm-ask" hidden>Ask a question</button>
                 <button type="button" class="dm-skip">Show it all</button>
@@ -887,7 +889,7 @@
   }
 
   // legacy: [{ storageKey, id }], the keys an older copy of the talk marked this message under.
-  // ask: a new note on an always-there page first asks "Do you have a moment to read it?"; onLater: he put it off (Not now,
+  // ask: a new note on an always-there page first asks "Read it now?"; onLater: he put it off (Not now,
   // or Hide part way): it stays unread.
   function show({ id, text, at, onReply, onClose, onLater, name, question, force = false, legacy, ask = false }) {
     if (switchingScope) return;

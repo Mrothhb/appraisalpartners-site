@@ -101,11 +101,12 @@
 .desk-message .dm-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
 .desk-message .dm-label { font: 600 13px/1.4 var(--dm-sans); letter-spacing: .01em; color: var(--dm-ink-2); }
 .desk-message .dm-new-label { font-weight: 700; color: var(--dm-primary); }
-.desk-message .dm-progress { display: flex; align-items: center; gap: 8px; }
-.desk-message .dm-dots { display: flex; gap: 5px; }
-.desk-message .dm-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--dm-line-2); }
+/* beside Continue: a dot for each part of the note (blue = read, grey = still to come) and "2 of 4" */
+.desk-message .dm-progress { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.desk-message .dm-dots { display: flex; gap: 7px; }
+.desk-message .dm-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--dm-line-2); }
 .desk-message .dm-dots i.dm-on { background: var(--dm-primary); }
-.desk-message .dm-count { font: 600 12px/1 var(--dm-sans); letter-spacing: .04em; color: var(--dm-ink-2); }
+.desk-message .dm-count { font: 600 14px/1 var(--dm-sans); letter-spacing: .02em; color: var(--dm-ink-2); white-space: nowrap; }
 /* The line before, smaller, on one line; the words keep the height of the message's longest beat (unseen copies of each
    beat share their place), so the page below does not jump from beat to beat */
 .desk-message .dm-prev > span {
