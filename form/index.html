@@ -41,7 +41,7 @@
 
 
 
-<html lang="en" data-build="v2026-12-05.1">
+<html lang="en" data-build="v2026-12-11.1">
 <head>
 <script>
 var INSTANT_START = false;
@@ -945,6 +945,9 @@ details.pc-fold > .card:last-child {margin-bottom:var(--s-3);}
 .rv-lender { margin: 0 0 var(--s-3); font-size: 17px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .rv-list { margin: 0 0 var(--s-4); padding: 0 0 0 var(--s-5); font-size: 16px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .rv-list li + li { margin-top: var(--s-2); }
+.rv-item-choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: var(--s-1) 0 var(--s-3); }
+.rv-item-choices button { min-height: 44px; }
+.rv-item-choices button[aria-pressed="true"] { font-weight: bold; border-color: currentColor; }
 .rv-actions { display: flex; flex-direction: column; gap: var(--s-2); }
 .rv-actions .st, .rv-actions .pdf-btn { width: 100%; }
 #rv-approve { background: var(--success); color: #fff; border-color: var(--success); }
@@ -1242,6 +1245,7 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
   <section class="card rv-card" id="rv-card" aria-labelledby="rv-lender-title" hidden>
     <p class="rv-lender"><b id="rv-lender-title">A lender will ask about this first:</b> <span id="rv-lender"></span></p>
     <ol class="rv-list" id="rv-list"></ol>
+    <p id="rv-item-hint" class="note" role="status" hidden></p>
     <div class="rv-actions">
       <a class="pdf-btn" id="rv-pdf" target="_blank" rel="noopener" hidden>View the PDF</a>
       <button type="button" class="st" id="rv-approve" hidden>These adjustments and value are mine. Approve.</button>
@@ -4287,8 +4291,87 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // page's own Approve), I want to change some (the page's own change request). Pay stays in the payment box.
   function reviewItems() {
     var r = D.review || {};
+    if (D.stage === "returned" && conversionItems() && Array.isArray(r.items)) return r.items;
     if (D.stage !== "returned" || typeof r.lender_line !== "string" || !Array.isArray(r.items)) return [];
     return r.items.filter(function (it) { return it && typeof it.label === "string" && typeof it.text === "string"; }).slice(0, 10);
+  }
+  var signerDigest = "", signerReview = null, signerRows = [], signerReceipts = {}, signerSending = "", signerError = "";
+  function conversionItems() {
+    return D.review && (D.review.scope || {}).kind === "conversion";
+  }
+  function prepareSignerRows() {
+    signerRows = [];
+    var review = conversionItems() ? D.review : null;
+    if (review === signerReview) return;
+    signerReview = review;
+    signerDigest = signerError = "";
+    if (!review || !window.crypto || !crypto.subtle) return;
+    var content = canon([review.id, review.report_sha256, review.signer_review, review.items]);
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(content)).then(function (hash) {
+      if (review !== signerReview) return;
+      signerDigest = Array.from(new Uint8Array(hash), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+      paintStatus();
+    }).catch(function () {});
+  }
+  function addSignerRow(row, item) {
+    var choices = el("div", { cls: "rv-item-choices", role: "group", "aria-label": item.text });
+    var status = el("span", { cls: "note", role: "status" });
+    var buttons = ["Approve", "Change"].map(function (choice) {
+      var button = el("button", { type: "button", cls: "tap", text: choice, "aria-pressed": "false" });
+      button.addEventListener("click", function () {
+        if (button.disabled || signerSending || !conversionItems()) return;
+        var review = D.review;
+        signerSending = item.id;
+        signerError = "";
+        clearTimeout(timer); timer = null;
+        paintStatus();
+        write(false, false, { item_id: item.id, choice: choice, time: new Date().toISOString() }).then(finish, function () {
+          if (review === D.review) signerError = item.id;
+          finish();
+        });
+        function finish() { signerSending = ""; paintStatus(); }
+      });
+      choices.appendChild(button);
+      return button;
+    });
+    choices.appendChild(status);
+    row.appendChild(choices);
+    signerRows.push({ item: item, status: status, buttons: buttons });
+  }
+  function paintSignerChoices() {
+    if (!conversionItems()) return true;
+    var review = D.review, latest = new Map(), count = 0, changed = false;
+    var tagged = !ACTOR && /^[a-f0-9]{64}$/.test(R);
+    var current = signoff() && reviewReady() && !roundsLocked() && !signedOff() && state.status !== "DONE" &&
+      !(D.deliveries || []).some(function (d) { return d.review_id === review.id; });
+    var canTap = current && tagged && online && navigator.onLine && !readOnly && !!signerDigest && !pendingTaps && !signerSending;
+    (state.history || []).forEach(function (e) {
+      if (e.event === "signer_item" && e.review_id === review.id) latest.set(e.item_id, e);
+    });
+    signerRows.forEach(function (row) {
+      var id = row.item.id, e = latest.get(id), receipt = e && signerReceipts[e.request_id];
+      var confirmed = receipt && e.by === "recipient" && e.recipient === R && e.content_sha256 === signerDigest &&
+        Date.parse(e.at) >= Date.parse(review.at) && Number.isFinite(Date.parse(e.time)) &&
+        ["request_id", "event", "item_id", "review_id", "choice", "time", "at", "by", "recipient", "content_sha256"].every(function (k) { return receipt[k] === e[k]; });
+      var choice = confirmed ? e.choice : "";
+      if (choice === "APPROVED") count++;
+      if (choice === "CHANGE") changed = true;
+      row.buttons.forEach(function (button, i) {
+        var selected = choice === (i ? "CHANGE" : "APPROVED");
+        button.hidden = !current;
+        button.disabled = !canTap || selected;
+        button.setAttribute("aria-pressed", String(selected));
+      });
+      row.status.textContent = signerSending === id ? "Saving…" : signerError === id ? "Couldn’t confirm. Try again." :
+        choice ? (choice === "APPROVED" ? "Approved" : "Marked for change") + " · " + when(e.at) : current ? "Awaiting your choice" : "";
+    });
+    var complete = signerRows.length > 0 && count === signerRows.length && !signerSending && tagged;
+    var hint = $("rv-item-hint");
+    hint.hidden = !current || complete;
+    hint.textContent = !tagged ? "Open the link in your review email to make your choices." :
+      changed ? "Approve every item before approving the report. You can change your choices here." :
+      "Choose Approve or Change for each item. Approve the report once every item is approved.";
+    return complete;
   }
   function usable(b) { return !!b && !b.disabled && !b.hidden && laidOut(b); }   // shown and enabled as he sees it
   function reviewApproveTarget() {
@@ -4312,6 +4395,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var reviewListSlot = null;   // where the list sat before it moved into the panel
   function paintReviewItems() {
     var items = reviewItems(), card = $("rv-card"), list = $("rv-list");
+    prepareSignerRows();
+    $("rv-item-hint").hidden = true;
     card.hidden = !items.length;
     list.textContent = "";
     var know = !card.hidden && reviewOpen(), lender = $("rv-lender").parentNode;
@@ -4333,11 +4418,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("rv-lender").textContent = D.review.lender_line;
     var carried = card.querySelector(".rv-know-carried");
     if (carried) carried.remove();
-    if (know && items.some(function (it) { return it.label === "Your call" || it.label === "Your comps"; })) {
+    if (know && !conversionItems() && items.some(function (it) { return it.label === "Your call" || it.label === "Your comps"; })) {
       var file = /conversion$/.test(orderServiceId() || "") ? "your original file" : "your file";
       list.before(el("p", { cls: "rv-know-carried", text: "Items marked Your call or Your comps came from " + file + " or your calls; we carried them unchanged, and a reviewer, lender or underwriter may flag them." }));
     }
-    items.forEach(function (it) { list.appendChild(el("li", null, [el("b", { text: it.label + ": " }), it.text])); });
+    items.forEach(function (it) {
+      var row = el("li", null, [el("b", { text: it.label + ": " }), it.text]);
+      if (conversionItems()) addSignerRow(row, it);
+      list.appendChild(row);
+    });
     var url = String(D.report_pdf || D.review.pdf || ""), pdf = $("rv-pdf");
     pdf.hidden = !/^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(url);
     if (!pdf.hidden) pdf.href = url;
@@ -5358,6 +5447,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   function paintNow() {
     if (reviewCallsPaint) reviewCallsPaint();
+    var signerComplete = paintSignerChoices();
     var received = startReceived();
     var s = state.status, left = stage === "open" || signoff() ? missing() : [], lead = "";
     $("now").textContent = pendingStart && !received || pendingApprove ? "Sending…" : permissionHeld() ? "On hold · client permission" : approved || signedOff() ? "Approved" : inProduction() && launchView() && !(roundOpen() && !answered()) ? "In progress" : received ? "Start received" : inProduction() ? roundOpen() ? answered() ? "Answers sent" : "Questions for you" : "Start production received" : filesChecked() ? "Files checked" : answered() ? "Answers sent" : signoff() ? "Review your report" : quoteChanged() ? WORD.DRAFT : WORD[s];
@@ -5385,6 +5475,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     allBtn.textContent = approveLabel().replace("Approve", "Approve all");
     $("approve-all-note").textContent = "One tap: confirms every section as shown, then " + (approveShips() ? byDownload() ? "sends your report to you by direct link." : "sends your report to your TOTAL folder." : "approves it.");
     allBtn.disabled = readOnly || !online || pendingTaps > 0 || postBusy || !reviewReady();
+    if (conversionItems() && (!signerComplete || !online || !navigator.onLine)) {
+      statusBtns.forEach(function (b) { if (b.dataset.s === "DONE") b.disabled = true; });
+      allBtn.disabled = true;
+    }
     if (startPage()) { lead = ""; if (s === "DRAFT") $("now").hidden = true; }
     paintLeft(lead && shown && !left.some(function (m) { return m.key === "proposal_catalog"; }) ? left : [], lead);   // never while his calls are still being prepared
     paintReviewActions();
@@ -6414,8 +6508,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     write(false).then(function(){conn("Saved " + when(new Date().toISOString())); $("saved").hidden = false; banner("Saved ✓ Come back any time.","ok");},function(){});
   });
   // Saved means this exact request and payload have a committed receipt.
-  function write(send, keepalive) {
+  function write(send, keepalive, reviewItem) {
     var at = edits, s = state.status, payload = body(send), before, checkedForm;
+    if (reviewItem) payload.review_item = reviewItem;
     payload.request_id = newId();   // one id per action; a retry repeats the same document
     if (tooLong(payload)) { failed({ code: "too_large" }); return Promise.reject({ code: "too_large" }); }
     var doc = JSON.stringify(payload), item = outboxAdd(send ? (s === "DONE" ? "approve" : "start") : "save", doc, payload.request_id);
@@ -6429,7 +6524,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (refusedAs === "calls_open") throw { code: "calls_open", form: r.form, saved: v };
         var seen = JSON.parse(doc).quote;
         var current = r.form && laneForm(r.form, JSON.parse(doc).answers);
-        if (send && s === "DONE" && r.form && (r.form.review || r.form.signoff && !r.form.delivered_at) &&
+        if ((reviewItem || send && s === "DONE") && r.form && (r.form.review || r.form.signoff && !r.form.delivered_at) &&
             (r.form.house_prompts || {}).lane !== "review" &&
             (!reviewMatches(r.form, v) || r.form.review.id !== JSON.parse(doc).review_id))
           throw { code: "review_changed", form: r.form, saved: v };
@@ -6465,7 +6560,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (approved) { item.error = "approved"; outboxSave(); throw { code: "approved" }; }   // keep queued text for review
       before = savedAt;
       if (doc.length > MAX_BODY) { item.error = "too_large"; outboxSave(); throw { code: "too_large" }; }
-      return settle(item, once);   // keeps trying with backoff until a read shows it; a refusal (a code) stops it
+      return settle(item, once, reviewItem ? 3 : undefined);   // keeps trying with backoff until a read shows it; a refusal (a code) stops it
     }).then(function (v) {
       if (send) pendingTaps--;
       savedEdits = Math.max(savedEdits, at); savedAt = v.updatedAt; savedStatus = v.status;
@@ -6538,6 +6633,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return (D.questions || []).filter(function (q) { var v = state.answers["q_" + q.id]; return q.kind !== "confirm" && (v == null || !String(v).trim()); }).length;
   }
   function setStatus(s) {
+    if (s === "DONE" && conversionItems() && !paintSignerChoices()) return;
     if (s === "READY" && startPage() && !readOnly && requiredMissing().length) {   // no Start until the required files arrive
       var need = $("required-missing");
       if (need) need.scrollIntoView({ block: "center" });
@@ -6687,6 +6783,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   // ---------- load ----------
   function apply(saved) {
+    signerReceipts = saved.action_receipts || {};
     walkServer(saved);
     heardFrom(saved);
     savedAt = saved.updatedAt || null;
