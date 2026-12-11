@@ -1261,7 +1261,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     }
   }
   // The quiet marker on an order's row, linking straight to its form, where the order's talk plays: "1 question waiting"
-  // while a desk question on it has no later word from him (on its form, or here with its number first), else "New update"
+  // while a desk question on it has no later word from him that the server has (on its form, or here with its number first;
+  // a message still waiting to send never counts), else "New update"
   // while its newest desk message is unread here and has not played on its form on this device.
   function asksHim(m) { return !!m.question || /\?["”’)]*\s*$/.test(String(m.text || "")); }
   function talkMarks() {
@@ -1271,7 +1272,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     rows().concat(delivered()).forEach(function (o) {
       var code = o.order, last = 0, open = 0, newest = null;
       all.forEach(function (m) {
-        if (fromCustomer(m) && (m.order === code || !m.order && String(m.text || "").indexOf(code + ":") === 0)) last = Math.max(last, Date.parse(m.at) || 0);
+        if (fromCustomer(m) && !m.pending && (m.order === code || !m.order && String(m.text || "").indexOf(code + ":") === 0)) last = Math.max(last, Date.parse(m.at) || 0);   // only what the server has
       });
       all.forEach(function (m) {
         if (m.order !== code || !isReply(m) || !Number.isFinite(Date.parse(m.at))) return;

@@ -1365,7 +1365,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     rows().concat(delivered()).forEach(function (o) {
       var code = o.order, last = 0, open = 0, newest = null;
       all.forEach(function (m) {
-        if (fromCustomer(m) && (m.order === code || !m.order && String(m.text || "").indexOf(code + ":") === 0)) last = Math.max(last, Date.parse(m.at) || 0);
+        if (fromCustomer(m) && !m.pending && (m.order === code || !m.order && String(m.text || "").indexOf(code + ":") === 0)) last = Math.max(last, Date.parse(m.at) || 0);   // only what the server has
       });
       all.forEach(function (m) {
         if (m.order !== code || !isReply(m) || !Number.isFinite(Date.parse(m.at))) return;

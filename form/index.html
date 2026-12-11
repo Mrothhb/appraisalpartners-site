@@ -5877,12 +5877,22 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // A desk question with no later word from him stays pinned at the top until he answers: "Waiting on you: 1 question",
   // and a tap opens it again in the talk. It comes from the message log (the desk's questions, and his messages and change
   // requests after them), so it shows on every device; the played record only stops the talk opening by itself.
+  // His later word counts only once the server has it: a message or change request in the server's own record, never a
+  // draft or one still on its way. Each counts at its time, never later than the server's last save of his record.
+  var heard = { answers: {}, posts: {}, at: 0 };
+  function heardFrom(saved) {   // what the server has of his (kept for this visit: a message on the server stays there)
+    if (!saved || typeof saved !== "object") return;
+    var a = saved.answers && typeof saved.answers === "object" ? saved.answers : {};
+    Object.keys(a).forEach(function (k) { if (/^q_fb_/.test(k)) heard.answers[k] = a[k]; });
+    (Array.isArray(saved.post_changes) ? saved.post_changes : []).forEach(function (p) { if (p && p.id && !p.pending) heard.posts[p.id] = p; });
+    heard.at = Math.max(heard.at, Date.parse(saved.updatedAt) || 0);
+  }
   function talkAsks(e) { return !!e.question || /\?["”’)]*\s*$/.test(String(e.text || "")); }
   function openQuestions() {
     var t = function (s) { var n = Date.parse(s); return isNaN(n) ? 0 : n; };
-    var his = ((state && state.post_changes) || []).concat(Object.keys((state && state.answers) || {}).filter(function (k) { return /^q_fb_/.test(k); })
-      .map(function (k) { try { return JSON.parse(state.answers[k]); } catch (x) { return null; } }));
-    var last = his.reduce(function (n, c) { return c && typeof c.text === "string" ? Math.max(n, t(c.at)) : n; }, 0);
+    var his = Object.keys(heard.posts).map(function (k) { return heard.posts[k]; })
+      .concat(Object.keys(heard.answers).map(function (k) { try { return JSON.parse(heard.answers[k]); } catch (x) { return null; } }));
+    var last = his.reduce(function (n, c) { return c && typeof c.text === "string" ? Math.max(n, heard.at ? Math.min(t(c.at), heard.at) : t(c.at)) : n; }, 0);
     return deskEntries().filter(function (e) { return !e.next && talkAsks(e) && t(e.at) > last; })
       .sort(function (a, b) { return t(a.at) - t(b.at); });
   }
@@ -6174,7 +6184,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     function once(){ return post(item.doc).catch(function(){}).then(read).then(function(r){ return verifyAction(item, r); }); }
     // Share the save chain so an in-flight autosave cannot erase the new entry.
     var sent = writing.catch(function(){}).then(function(){ return settle(item, once); });
-    writing = sent.then(function(saved){ state.answers[entry.key] = ((saved || {}).answers || {})[entry.key] || value; own[entry.key] = true; if (!quiet) feedbackSent(); paintFeedback(); }, function(e){ if (e && e.code === "unknown") closed(); });
+    writing = sent.then(function(saved){ heardFrom(saved); state.answers[entry.key] = ((saved || {}).answers || {})[entry.key] || value; own[entry.key] = true; if (!quiet) feedbackSent(); paintFeedback(); }, function(e){ if (e && e.code === "unknown") closed(); });
     return { key: entry.key, sent: sent };
   }
 
@@ -6618,6 +6628,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // ---------- load ----------
   function apply(saved) {
     walkServer(saved);
+    heardFrom(saved);
     savedAt = saved.updatedAt || null;
     savedStatus = saved.status || null;
     state.status = saved.status || state.status;
