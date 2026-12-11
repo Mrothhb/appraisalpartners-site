@@ -19,9 +19,9 @@
   font-display: swap;
   src: url("schibsted-grotesk-700.ttf") format("truetype");
 }
-/* The desk talks, in a panel at the top of the page: the page's own card, with the desk's logo band as its header and the
-   desk's words big in its white body. It sits in the page's flow, as wide as the page's column; the page below stays in
-   view and scrolls as always. Only the site's own colors. */
+/* The desk talks at the top of the page (v3, Matt 12-11): no frame and no box. A small desk logo sits in a soft fade that
+   melts into the page, and the desk's words appear right on the page. It sits in the page's flow, as wide as the page's
+   column; the page below stays in view and scrolls as always. Only the site's own colors. */
 .desk-message {
   --dm-sans: "Desk Message Open Sans", "Open Sans", system-ui, sans-serif;
   --dm-display: "Desk Message Schibsted Grotesk", "Schibsted Grotesk", system-ui, sans-serif;
@@ -45,9 +45,7 @@
     calc(100% + 30000px) calc(100% + 30000px), -30000px calc(100% + 30000px), -30000px 100%, -6px 100%);
   transition: box-shadow .45s ease;
 }
-.desk-message.dm-asking {
-  box-shadow: 0 0 0 1px var(--dm-primary), 0 0 0 4px var(--focus-ring, rgba(10, 110, 193, .25)), 0 0 0 30000px rgba(13, 42, 70, .12);
-}
+.desk-message.dm-asking { box-shadow: 0 0 0 30000px rgba(13, 42, 70, .10); }   /* no ring (no frame): the page below dims a little */
 .desk-message, .desk-message * { box-sizing: border-box; }
 .desk-message[hidden], .desk-message [hidden] { display: none !important; }
 .desk-message:focus { outline: none; }
@@ -62,33 +60,47 @@
   position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
-.desk-message .dm-card {
-  overflow: hidden; border: 1px solid var(--dm-line); border-radius: var(--r-2, 4px); background: #fff;
-  box-shadow: var(--shadow-1, 0 0 10px -6px rgba(0, 0, 0, .1));
+.desk-message .dm-card { position: relative; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+/* a new note: a calm change of state, a soft brand-blue light behind the words that fades out at its edges (no box) */
+.desk-message .dm-card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;   /* inside the talk's own box: no edges */
+  background: radial-gradient(75% 85% at 30% 45%, rgba(10, 110, 193, .13), rgba(10, 110, 193, .05) 55%, rgba(10, 110, 193, 0) 75%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 70%, transparent), linear-gradient(180deg, transparent, #000 30%, #000 55%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 70%, transparent), linear-gradient(180deg, transparent, #000 30%, #000 55%, transparent);
+  mask-composite: intersect;
+  transition: opacity .5s ease;
 }
+.desk-message.dm-new .dm-card::before { opacity: 1; }
 
-/* the header: the desk's logo band; Replay and Close at its end */
+/* the top: a small desk logo (like the email's) in a soft fade that melts into the page; Replay and Hide, quiet, at its end */
 .desk-message .dm-head {
-  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 6px 6px 16px;
-  background: var(--bar-bg, linear-gradient(90deg, #016195, #0073ae 50%, #017dbd)); color: #fff;
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 0 6px; color: var(--dm-navy);
 }
-.desk-message .dm-presence { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
-.desk-message .dm-logo { display: block; flex: none; width: 44px; height: 26px; transform-origin: 50% 50%; }
+/* no bar and no glow: the small logo sits right on the page (Matt 12-11) */
+.desk-message .dm-presence { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: auto; }
+.desk-message .dm-logo { display: block; flex: none; width: 30px; height: 18px; transform-origin: 50% 50%; }
 .desk-message.dm-breathing .dm-logo, .desk-message.dm-speaking .dm-logo { animation: dm-breathe 1.8s ease-in-out infinite; }
 .desk-message .dm-brand { display: grid; }
-.desk-message .dm-brand b { font: 700 22px/1.05 var(--dm-display); letter-spacing: -.01em; color: #fff; }
-.desk-message .dm-brand b span { font: inherit; color: #6fe0d4; }
-.desk-message .dm-brand i { font: italic 400 11px/1.2 var(--dm-sans); letter-spacing: .3px; color: #cfe0f0; }
-.desk-message .dm-corner { display: flex; align-items: center; gap: 2px; flex: none; }
-.desk-message .dm-replay { min-height: 40px; padding: 0 12px; border-radius: var(--r-2, 4px); font: 600 14px/1 var(--dm-sans); color: #fff; }
-.desk-message .dm-close { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-2, 4px); color: #fff; }
-.desk-message .dm-corner button:hover { background: rgba(0, 0, 0, .12); }
-.desk-message .dm-corner :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.desk-message .dm-brand b { font: 700 17px/1.05 var(--dm-display); letter-spacing: -.01em; color: var(--dm-navy); }
+.desk-message .dm-brand b span { font: inherit; color: #14a89b; }
+.desk-message .dm-brand i { font: italic 400 10px/1.2 var(--dm-sans); letter-spacing: .3px; color: var(--dm-ink-2); }
+.desk-message.dm-new .dm-presence::after {   /* a new note: a small teal dot on the logo */
+  content: ""; position: absolute; left: 25px; top: -3px; width: 9px; height: 9px; border-radius: 50%;
+  background: #14a89b; box-shadow: 0 0 0 2px var(--bg, #f3f4f6); animation: dm-pulse 1.8s ease-in-out infinite;
+}
+.desk-message .dm-corner { display: flex; align-items: center; gap: 4px; flex: none; }
+.desk-message .dm-replay, .desk-message .dm-close {
+  min-height: 36px; padding: 0 8px; border-radius: var(--r-2, 4px); font: 600 13px/1 var(--dm-sans); color: var(--dm-ink-2);
+}
+.desk-message .dm-corner button:hover { color: var(--dm-primary); text-decoration: underline; text-underline-offset: 3px; }
+.desk-message.dm-folded .dm-close { display: none; }
 
 /* the body: when the desk wrote, the line before, and the words being said now */
-.desk-message .dm-stage { padding: 16px 24px 22px; }
+.desk-message .dm-stage { padding: 6px 0 14px; }
 .desk-message .dm-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
 .desk-message .dm-label { font: 600 13px/1.4 var(--dm-sans); letter-spacing: .01em; color: var(--dm-ink-2); }
+.desk-message .dm-new-label { font-weight: 700; color: var(--dm-primary); }
 .desk-message .dm-progress { display: flex; align-items: center; gap: 8px; }
 .desk-message .dm-dots { display: flex; gap: 5px; }
 .desk-message .dm-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--dm-line-2); }
@@ -106,6 +118,8 @@
 .desk-message .dm-prev > span { animation: dm-drift .5s ease-out; }
 .desk-message .dm-prev > .dm-his { color: var(--dm-primary); font-style: italic; }
 .desk-message .dm-body { cursor: default; font: 500 32px/1.25 var(--dm-display); letter-spacing: -.012em; color: var(--dm-navy); }
+.desk-message.dm-idle .dm-body { font-size: 26px; }   /* nothing new: the same voice, a little quieter */
+.desk-message.dm-new .dm-body { color: var(--dm-primary); }
 .desk-message .dm-words, .desk-message .dm-sizer > span { overflow-wrap: break-word; }
 .desk-message .dm-body span { font: inherit; }
 .desk-message .dm-warm { color: var(--dm-primary); }
@@ -136,11 +150,28 @@
 .desk-message .dm-choice.dm-first:hover { background: var(--dm-primary-hover); border-color: var(--dm-primary-hover); color: #fff; }
 .desk-message .dm-choice.dm-first:active { background: var(--dm-primary-active); border-color: var(--dm-primary-active); }
 .desk-message .dm-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-left: auto; }
-.desk-message .dm-ask, .desk-message .dm-skip {
+.desk-message .dm-ask, .desk-message .dm-skip, .desk-message .dm-earlier {
   min-height: 40px; font: 600 15px/1.3 var(--dm-sans); color: var(--dm-primary);
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
 }
-.desk-message .dm-ask:hover, .desk-message .dm-skip:hover { color: var(--dm-primary-hover); }
+.desk-message .dm-ask:hover, .desk-message .dm-skip:hover, .desk-message .dm-earlier:hover { color: var(--dm-primary-hover); }
+
+/* Hide or Not now: one quiet line with the way back in */
+.desk-message .dm-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 0 0 12px; font: 600 16px/1.4 var(--dm-sans); color: var(--dm-ink-2); }
+.desk-message.dm-new .dm-quiet { color: var(--dm-primary); }
+.desk-message .dm-quiet-go {
+  min-height: 40px; font: 600 16px/1.3 var(--dm-sans); color: var(--dm-primary);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.desk-message .dm-quiet-go:hover { color: var(--dm-primary-hover); }
+.desk-message .dm-quiet-go:disabled { opacity: .45; cursor: default; }
+
+/* Earlier notes: the conversation so far, calm and small, under the desk's line */
+.desk-message .dm-history { margin: 14px 0 0; padding: 0; list-style: none; max-height: 22em; overflow-y: auto; }
+.desk-message .dm-history li { margin: 0 0 12px; padding: 0 0 0 14px; border-left: 3px solid var(--dm-line-2); animation: dm-rise .35s ease-out both; }
+.desk-message .dm-history-who { display: block; font: 600 13px/1.4 var(--dm-sans); color: var(--dm-ink-2); }
+.desk-message .dm-history-who b { color: var(--dm-ink); }
+.desk-message .dm-history-text { display: block; font: 400 16px/1.5 var(--dm-sans); color: var(--dm-ink); white-space: pre-wrap; overflow-wrap: break-word; }
 
 /* Write back: the writing area opens in the panel, under the line it answers */
 .desk-message .dm-reply { display: flex; flex-direction: column; align-items: stretch; margin: 2px 0 0; }
@@ -173,18 +204,20 @@
 .desk-message .dm-choice:disabled, .desk-message .dm-ask:disabled { opacity: .45; cursor: default; pointer-events: none; }
 .desk-message .dm-staff { margin: 14px 0 0; font: 600 12px/1.4 var(--dm-sans); letter-spacing: .02em; color: var(--dm-ink-2); }
 
-@keyframes dm-breathe { 50% { transform: scale(1.06); filter: drop-shadow(0 0 6px rgba(111, 224, 212, .7)); } }
+@keyframes dm-breathe { 50% { transform: scale(1.06); filter: drop-shadow(0 0 6px rgba(20, 168, 155, .45)); } }
+@keyframes dm-pulse { 50% { transform: scale(1.25); opacity: .75; } }
 @keyframes dm-drift { from { opacity: 0; transform: translateY(10px); } }
 @keyframes dm-rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes dm-blink { 50% { opacity: 0; } }
 
 /* Phones: the panel fills the top part of the screen and the page scrolls below it */
 @media (max-width: 600px) {
-  .desk-message .dm-head { min-height: 48px; padding-left: 12px; }
-  .desk-message .dm-logo { width: 38px; height: 22px; }
-  .desk-message .dm-brand b { font-size: 20px; }
-  .desk-message .dm-stage { padding: 14px 16px 18px; }
+  .desk-message .dm-head { min-height: 40px; }
+  .desk-message .dm-logo { width: 28px; height: 17px; }
+  .desk-message .dm-brand b { font-size: 16px; }
+  .desk-message .dm-stage { padding: 4px 0 12px; }
   .desk-message .dm-body { font-size: 23px; line-height: 1.28; }
+  .desk-message.dm-idle .dm-body { font-size: 20px; }
   .desk-message .dm-prev > span { font-size: 15px; }
   .desk-message .dm-foot { margin-top: 16px; gap: 8px 12px; }
   .desk-message .dm-choice { padding: 0 18px; }

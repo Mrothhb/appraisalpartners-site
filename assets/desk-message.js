@@ -9,15 +9,24 @@
   // a question and Show it all stay up the whole time. While the desk asks him something, the panel gets a quiet ring and
   // the page below it dims a little. He answers with the buttons, or writes back right in the panel, and the desk answers
   // in the same voice. Closed or done, the panel folds away; the message stays in the page's own messages.
-  // API: mount, show, replay, isSeen, isOpen, canonicalId.
+  // API: mount, show, idle, replay, isSeen, isOpen, canonicalId.
   // A staff view (mount with staff: true) sees the same talk, but nothing is written to the device, so it plays again on
   // every visit, and every way of replying is turned off.
-  const defaultLogo = '/assets/aap-mark-light.svg';
-  const LABEL = 'The desk · AI agent · ';
+  // v3 (Matt 12-11): the desk is always there on a pilot page. With nothing new it says so and offers "Write to the desk"
+  // (idle). A new note first asks "Do you have a moment to read it?" (Yes / Not now). No frame: the words sit on the page,
+  // under a soft fade with a small desk logo, and Hide folds it to one quiet line for this visit.
+  const defaultLogo = '/assets/aap-mark.svg';
+  const AI = 'This is the Desk AI agent';   // the AI line rides in the label on every note, never as a beat of its own
+  const LABEL = AI + ' · ';
   const STAFF_NOTE = 'Staff view: replies are off';
-  const REPLIES = new Set(['Yes', 'No', 'Write back']);   // the answers that reply to the desk
+  const REPLIES = new Set(['Yes', 'No', 'Write back', 'Write to the desk']);   // the answers that reply to the desk
   // The first talk on a device opens with one beat that says who is talking; once it has been said there, never again.
   const INTRO = name => 'Hi' + (name ? ' ' + name : '') + ', it’s the desk. We’ll leave you notes right here from now on.';
+  const OFFER = 'If you have a question or anything on your mind, drop it here and I’ll take care of it.';
+  const IDLE = (name, first) => 'Hi' + (name ? ' ' + name : '') + (first ? ', it’s the desk. Nothing new for you right now. ' : ', nothing new for you right now. ') + OFFER;
+  const AFTER = 'That’s everything for now. ' + OFFER;
+  const ASK = name => 'Hi' + (name ? ' ' + name : '') + ', we have something for you. Do you have a moment to read it?';
+  const AI_SENTENCE = /(^|\s)This is the Desk AI agent\.(?=\s|$)/g;
   const GROW = 520;       // a fresh open: the panel grows in at the top of the page, and the page below moves down gently
   const ENTRANCE = 800;   // the first line types once the panel is in
   const FOLD = 420;       // closed or done: the panel folds away
@@ -30,6 +39,10 @@
   let switchingScope = false;
   let staff = false;   // a staff view: the played record and beat progress live in memory only, and replies are off
   const memoryBeats = new Map();
+  // v3: always there. idleConf = { name, onReply } once the page asks for it; later = a note he put off (Not now, or Hide
+  // part way), still unread; folded = he tapped Hide (one quiet line, this visit); historyFn = the page's earlier notes.
+  let idleConf = null, later = null, folded = false, historyFn = null, idleSaid = false, sentHere = false;
+  function synthetic(m) { return !!m && (m.isIdle || m.isAsk); }
 
   // ---- The played record, one per device ----
   // An order's talk plays only on its form and a general one only on the Orders page; both pages keep one device-wide
@@ -65,6 +78,7 @@
     return old;
   }
   function markSeen(id) {
+    if (String(id).startsWith('__')) return;   // the idle line and the ask are never a message to mark
     const key = seenKey(id);
     memorySeen.add(key);
     if (staff) return;
@@ -246,6 +260,7 @@
     return !a || a === document.body || a === document.documentElement || panel.contains(a);
   }
   function hold() {   // his focus stays with the panel while it talks, so Enter continues and Esc closes
+    if (active && active.isIdle) return;   // the idle line never takes his focus
     const a = document.activeElement;
     if (!focusFree() || (a && QUIET.some(n => ui[n] === a) && a.getClientRects().length)) return;
     if (a !== panel) panel.focus({ preventScroll: true });
@@ -270,6 +285,7 @@
     try { const n = parseInt(localStorage.getItem(beatKey(id)), 10); return n > 0 ? n : 0; } catch { return 0; }
   }
   function saveBeat(m) {   // closed mid-way: the next open resumes at this beat (counted in the message, the intro aside)
+    if (synthetic(m)) return;
     const at = m.beat - (m.intro ? 1 : 0);
     if (staff) { if (m.reached || at <= 0) memoryBeats.delete(beatKey(m.id)); else memoryBeats.set(beatKey(m.id), at); return; }
     try { if (m.reached || at <= 0) localStorage.removeItem(beatKey(m.id)); else localStorage.setItem(beatKey(m.id), String(at)); } catch {}
@@ -278,12 +294,18 @@
     if (!active) return;
     const message = active;
     stop();
-    markSeen(message.id);
+    if (!synthetic(message)) markSeen(message.id);
     active = null;
-    if (!switching) fold();   // another message takes its place: the panel stays
-    return message.onClose;
+    panel.removeAttribute('data-talking');
+    if (!switching) {   // another message takes its place: the panel stays
+      if (idleConf && !folded) showIdle(!synthetic(message));   // always there: back to the quiet idle line
+      else if (idleConf) quiet();
+      else fold();
+    }
+    return synthetic(message) ? null : message.onClose;
   }
   function closeCard() { dismiss()?.(); }
+  function finish() { closeCard(); }   // the message is over (typed to the end, Got it): marked, then the idle line
 
   function show_(el, on) { el.hidden = !on; }
   function said(text, cls) {
@@ -327,6 +349,7 @@
 
   function answered(m, i) { return m.answered === i; }
   function asking(m) {   // the desk is asking him something right now: a question beat, its answers, or his reply to it
+    if (synthetic(m)) return false;   // the ask and the idle line are a change of state, not a question that dims the page
     const p = m.phase, last = m.beats.length - 1;
     if (p === 'all') return realQuestion(m, last) && !answered(m, last);
     if (p === 'writing' || p === 'sending') {
@@ -339,21 +362,30 @@
     const m = active, p = m.phase, total = m.beats.length;
     const writing = p === 'writing' || p === 'sending', talking = p === 'breathing' || p === 'speaking' || p === 'answering';
     const reading = p === 'breathing' || p === 'speaking' || p === 'choices';   // the desk's own message is on show
+    const syn = synthetic(m);   // the idle line or the ask: never a message, never marked, no Show it all or Replay
     panel.dataset.phase = p;
-    panel.toggleAttribute('data-reached', !!m.reached);   // the whole message has been said or shown
+    panel.toggleAttribute('data-reached', !!m.reached && !syn);   // the whole message has been said or shown
+    panel.classList.toggle('dm-new', !!m.isAsk);    // a new note: the calm change of state (tint, dot, blue words)
+    panel.classList.toggle('dm-idle', !!m.isIdle);
+    panel.classList.remove('dm-folded');
     panel.classList.toggle('dm-breathing', p === 'breathing' || p === 'waiting');
     panel.classList.toggle('dm-speaking', p === 'speaking' || p === 'answering');
-    panel.classList.toggle('dm-asking', asking(m));   // a quiet ring, and the page below dims a little; an update dims nothing
-    show_(ui.ask, (reading || p === 'all') && replies(m));   // Ask a question and Show it all stay up
+    panel.classList.toggle('dm-asking', asking(m));   // the page below dims a little while he is asked; an update dims nothing
+    show_(ui.ask, (reading || p === 'all') && replies(m) && !syn);   // Ask a question and Show it all stay up
     ui.ask.disabled = staff;
     show_(ui.staff, staff);
-    show_(ui.skip, reading);
-    show_(ui.replay, !talking && p !== 'sending' && (m.beat > 0 || m.reached));
+    show_(ui.skip, reading && !syn);
+    show_(ui.replay, !syn && !talking && p !== 'sending' && (m.beat > 0 || m.reached));
+    show_(ui.earlier, !!m.isIdle && !writing && p !== 'sending' && history().length > 0);
+    show_(ui.history, false);
+    ui.earlier.textContent = 'Earlier notes';
+    show_(ui.quiet, false);
+    show_(ui.stage, true);
     show_(ui.past, p !== 'all');
     show_(ui.body, p !== 'all' && !writing);
     show_(ui.all, p === 'all');
     show_(ui.reply, writing);
-    const counting = total > 2 && reading;
+    const counting = total > 2 && reading && !syn;
     show_(ui.progress, counting);
     if (counting) {
       ui.dots.replaceChildren(...m.beats.map((b, i) => { const d = document.createElement('i'); if (i <= m.beat) d.className = 'dm-on'; return d; }));
@@ -370,31 +402,37 @@
     ui.box.readOnly = p === 'sending';
     ui.send.disabled = staff || p === 'sending' || typeof m.onReply !== 'function';
     ui.send.textContent = p === 'sending' ? 'Sending…' : 'Send';
-    ui.status.textContent = LABEL + (p === 'speaking' || p === 'answering' ? 'writing to you' : stamp(m.at) || 'just now');
+    ui.status.replaceChildren();
+    if (m.isAsk) { const b = document.createElement('b'); b.className = 'dm-new-label'; b.textContent = 'New from the desk'; ui.status.append(b, ' · '); }
+    ui.status.append(syn ? AI : LABEL + (p === 'speaking' || p === 'answering' ? 'writing to you' : stamp(m.at) || 'just now'));
   }
 
   // Continue only moves the talk on; it never approves, starts or pays for anything (those stay the page's own buttons).
   const ACTS = {
     'Continue': m => goOn(m),
     'Write back': m => write(m),
+    'Write to the desk': m => write(m),
     'Got it': m => gotIt(m),
-    'Yes': m => answer(m, 'Yes'),
+    'Yes': m => m.isAsk ? readNow(m.target) : answer(m, 'Yes'),
     'No': m => answer(m, 'No'),
+    'Not now': m => putOff(m.target),
   };
   function replies(m) { return staff || typeof m.onReply === 'function'; }   // a staff view gets the same answers, turned off
   function realQuestion(m, i) {   // beat i asks him something he can answer here
     return replies(m) && i < m.beats.length && (asks(m.beats[i]) || (i === m.beats.length - 1 && m.question));
   }
   function choicesFor(m, i) {   // after beat i: Continue; a real question gets its answers; the end, Got it
+    if (m.isIdle) return ['Write to the desk'];
+    if (m.isAsk) return ['Yes', 'Not now'];
     if (realQuestion(m, i)) return ['Yes', 'No', 'Write back'];
     return i === m.beats.length - 1 ? ['Got it'] : ['Continue'];   // Ask a question is always up
   }
   function choose(m, labels) {
     ui.choices.replaceChildren(...labels.map((label, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'dm-choice' + (i === 0 && label !== 'Continue' ? ' dm-first' : '') + (label === 'Continue' || label === 'Got it' ? ' dm-go' : '');   // Continue stays quiet
+      b.type = 'button'; b.className = 'dm-choice' + (i === 0 && label !== 'Continue' && label !== 'Write to the desk' ? ' dm-first' : '') + (label === 'Continue' || label === 'Got it' || (m.isAsk && label === 'Yes') ? ' dm-go' : '');   // Continue stays quiet
       b.textContent = label;
-      b.disabled = staff && REPLIES.has(label);
+      b.disabled = staff && REPLIES.has(label) && !m.isAsk;   // a staff view can still open a note (Yes) to see it
       b.addEventListener('click', () => { if (active === m) ACTS[label](m); });
       return b;
     }));
@@ -413,14 +451,16 @@
     hold();
     if (warm && !reducedMotion.matches) said(warm, 'dm-warm'); else ui.words.replaceChildren();
     paint();
+    const quick = !!m.instant;   // the idle line, once typed this visit, simply shows after that
+    m.instant = false;
     const done = () => beatSaid(m), turn = typing = { done };
     const speak = () => {
       if (active !== m || typing !== turn) return;
-      if (reducedMotion.matches) { done(); return; }
+      if (reducedMotion.matches || quick) { done(); return; }
       m.phase = 'speaking'; paint();
       type(m.beats[m.beat], done);
     };
-    if (reducedMotion.matches) { whenSeen(speak); return; }
+    if (reducedMotion.matches || quick) { whenSeen(speak); return; }
     timer = setTimeout(() => whenSeen(speak), wait || (warm ? 1000 : 520));
   }
   function beatSaid(m) {
@@ -479,7 +519,7 @@
       }
       m.phase = 'done'; paint();
       hold();
-      timer = setTimeout(() => { if (active === m) closeCard(); }, reducedMotion.matches ? 4000 : 2600);
+      timer = setTimeout(() => { if (active === m) finish(); }, reducedMotion.matches ? 4000 : 2600);
     };
     const say = i => {
       if (active !== m) return;
@@ -497,12 +537,15 @@
     say(0);
   }
   function you(m) { return m.name ? ', ' + m.name : ''; }
-  function replyBeats(m) {   // after he sends: two calm beats, honest about the pace
-    return ['Thanks' + you(m) + '. Let me look into that.',
-      (afterHours(new Date()) ? 'I’ll have your answer right here first thing in the morning.' : 'I’ll have your answer right here in a few minutes.') +
-      ' No need to wait. I’ll send you a quick note when it’s ready.'];
+  function replyBeats(m) {   // after he sends: two calm beats, honest about the pace (Matt 12-11: no need to watch the box)
+    return ['Got it' + you(m) + '. Hang tight, let me go find that for you.',
+      afterHours(new Date()) ? 'Your answer will be waiting right here first thing in the morning. No need to wait on this page.'
+        : 'It takes a few minutes or less. No need to watch this page: come back when you’re ready, and your answer will be waiting right here.'];
   }
-  function gotIt(m) { setPrev(m.beats[m.beats.length - 1], 'desk'); respond(m, 'Great' + you(m) + '. I’m right here if you need me.'); }
+  function gotIt(m) {
+    if (idleConf) { reach(m); finish(); return; }   // always there: back to the quiet line, no extra words
+    setPrev(m.beats[m.beats.length - 1], 'desk'); respond(m, 'Great' + you(m) + '. I’m right here if you need me.');
+  }
   function ask(m) {   // Ask a question, any time: the line being said finishes first, then the writing area opens
     if (staff) return;
     if (typing) hurry();
@@ -538,7 +581,7 @@
     m.phase = 'sending'; m.error = ''; paint();
     hold();
     const heard = note => {
-      m.sent = true; m.draft = ''; m.back = null;
+      m.sent = true; m.draft = ''; m.back = null; sentHere = true;
       if (realQuestion(m, on)) m.answered = on;
       if (active !== m) return;
       ui.box.value = ''; fitBox();
@@ -560,10 +603,15 @@
     const onPreviousClose = active && active !== message ? dismiss(true) : null;
     stop();
     active = message;
-    const from = fromTop || message.reached ? 0 : Math.max((message.beat || 0) - (message.intro ? 1 : 0), savedBeat(message.id));
-    message.intro = !from && !marked(introKey());   // the first talk on this device opens with the intro
-    message.spoken = message.intro ? message.text : greet(message.name, message.text);   // the intro has just said his name
-    message.beats = beats(message.spoken);
+    const syn = synthetic(message);
+    if (later === message) later = null;
+    if (!syn) { folded = false; panel.setAttribute('data-talking', ''); } else panel.removeAttribute('data-talking');
+    const from = syn || fromTop || message.reached ? 0 : Math.max((message.beat || 0) - (message.intro ? 1 : 0), savedBeat(message.id));
+    message.intro = !syn && !from && !marked(introKey());   // the first talk on this device opens with the intro
+    // The AI line is in the label on every note, so a note's own "This is the Desk AI agent." is not said as a beat.
+    const words = syn ? message.text : (String(message.text).replace(AI_SENTENCE, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim() || message.text);
+    message.spoken = syn || message.intro ? words : greet(message.name, words);   // the intro has just said his name
+    message.beats = syn ? [message.spoken] : beats(message.spoken);   // the idle line and the ask are one beat each
     if (!message.beats.length) message.beats = [message.spoken];
     if (message.intro) message.beats.unshift(INTRO(message.name));
     message.beat = message.intro ? 0 : Math.min(from, message.beats.length - 1);
@@ -585,11 +633,121 @@
     onPreviousClose?.();
   }
 
-  // Keys, when the panel or something in it has his focus: Enter finishes the line being said, then continues; Esc closes.
+  // ---- v3: always there ----
+  // Idle: nothing new, the desk says so and offers to take a question. A new note: the ask first (Yes / Not now). Hide (or
+  // Not now): one quiet line for this visit, with the way back in; a note he put off stays unread and comes back on Read it.
+  function idleMessage(after) {
+    const first = !after && !marked(introKey());   // a device that never heard the desk: the idle line says who it is
+    return { id: '__idle__', isIdle: true, text: after ? AFTER : IDLE(idleConf.name, first), at: null, name: idleConf.name,
+      onReply: idleConf.onReply, draft: '', sent: false, error: '', beat: 0, question: false, first };
+  }
+  function showIdle(after) {
+    if (!idleConf) return;
+    if (folded || later) { quiet(); return; }
+    const m = idleMessage(after);
+    m.instant = idleSaid && !after;   // typed once a visit; after that it simply shows
+    idleSaid = true;
+    if (m.first) markIntro();
+    start(m);
+  }
+  function idle({ name, onReply } = {}) {   // the page: "the desk is always here" (pilot pages only)
+    if (switchingScope || !storageKey) return;
+    const first = typeof name === 'string' && /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{0,23}$/.test(name.trim()) ? name.trim() : '';
+    idleConf = { name: first, onReply: typeof onReply === 'function' ? onReply : null };
+    if (!panel) build();
+    if (active || (isOpen() && !ui.quiet.hidden)) return;   // a note, the ask, the idle line or the quiet line is up already
+    if (folded || later) { quiet(); return; }
+    showIdle(false);
+  }
+  function askFor(note) {   // a new note: "we have something for you", and he chooses
+    folded = false;
+    start({ id: '__ask__', isAsk: true, target: note, text: ASK(note.name), at: note.at, name: note.name, onReply: null,
+      draft: '', sent: false, error: '', beat: 0, question: false });
+  }
+  function readNow(note) { if (!note) return; later = null; folded = false; start(note); }
+  function putOff(note) {   // Not now: the note stays unread, one quiet line says it is here when he is ready
+    if (!note) return;
+    later = note;
+    stop(); active = null;
+    panel.removeAttribute('data-talking');
+    quiet();
+    note.onLater?.();
+  }
+  function hideNow() {   // Hide (and Esc): one quiet line for this visit; a note part way stays unread, resumes on Read it
+    if (!idleConf) { closeCard(); return; }   // a page without the always-there talk: the old close
+    const m = active;
+    folded = true;
+    if (!m) { quiet(); return; }
+    if (synthetic(m)) {
+      if (m.isAsk) later = m.target;
+      stop(); active = null; panel.removeAttribute('data-talking');
+      quiet();
+      if (m.isAsk) m.target.onLater?.();
+      return;
+    }
+    if (m.reached) { finish(); return; }   // heard it all: marked as usual, then the quiet line
+    stop(); saveBeat(m); later = m; active = null;
+    panel.removeAttribute('data-talking');
+    quiet();
+    m.onLater?.();
+  }
+  function quiet() {   // one line: what is waiting, and the way back in
+    if (!panel) build();
+    stop();
+    const go = later ? 'Read it' : sentHere ? 'Open' : 'Write to the desk';
+    ui.quietText.textContent = later ? 'New from the desk. It’s here whenever you’re ready.'
+      : sentHere ? 'We’re on it. Your answer will be waiting right here.' : 'Nothing new right now.';
+    ui.quietGo.textContent = go;
+    ui.quietGo.disabled = staff && go === 'Write to the desk';
+    panel.classList.add('dm-folded');
+    panel.classList.toggle('dm-new', !!later);
+    panel.classList.remove('dm-asking', 'dm-idle', 'dm-breathing', 'dm-speaking');
+    panel.removeAttribute('data-reached');
+    panel.dataset.phase = 'quiet';
+    show_(ui.stage, false); show_(ui.replay, false); show_(ui.quiet, true);
+    if (!isOpen()) unfold();
+  }
+  function fromQuiet() {
+    if (later) { readNow(later); return; }
+    folded = false;
+    const writeNow = !sentHere && !staff;
+    showIdle(false);
+    if (writeNow && active && active.isIdle) { if (typing) hurry(); write(active); }
+  }
+  function history() {   // the page's earlier notes, oldest first: [{ who, at, text }]
+    try {
+      const h = typeof historyFn === 'function' ? historyFn() : [];
+      return Array.isArray(h) ? h.filter(x => x && typeof x.text === 'string' && x.text.trim()) : [];
+    } catch { return []; }
+  }
+  function when(at) {   // "Thu 6:46 AM" this week, "Dec 2, 6:46 AM" before that
+    const t = at == null ? NaN : new Date(at).getTime();
+    if (!Number.isFinite(t)) return '';
+    if (Date.now() - t < 6 * 86400000) return stamp(at);
+    return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  function toggleHistory() {
+    const open = ui.history.hidden;
+    if (open) {
+      ui.history.replaceChildren(...history().slice(-30).map(e => {
+        const li = document.createElement('li'), head = document.createElement('span'), who = document.createElement('b');
+        head.className = 'dm-history-who'; who.textContent = e.who || 'Desk'; head.append(who);
+        const t = when(e.at); if (t) head.append(' · ' + t);
+        const text = document.createElement('span');
+        text.className = 'dm-history-text'; text.textContent = String(e.text).replace(AI_SENTENCE, '$1').trim();
+        li.append(head, text);
+        return li;
+      }));
+    }
+    show_(ui.history, open);
+    ui.earlier.textContent = open ? 'Hide earlier notes' : 'Earlier notes';
+  }
+
+  // Keys, when the panel or something in it has his focus: Enter finishes the line being said, then continues; Esc hides.
   // Nothing is trapped: Tab goes on into the page.
   function keys(event) {
     if (event.isComposing || !active) return;
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeCard(); return; }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hideNow(); return; }
     if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target.closest('button, textarea, input, select, a, summary')) return;   // a control answers its own Enter
     if (typing) { event.preventDefault(); hurry(); return; }
@@ -618,21 +776,19 @@
   function build() {
     const host = document.createElement('div');
     host.innerHTML = `
-      <section class="desk-message" role="region" aria-label="Message from the desk" tabindex="-1" hidden>
+      <section class="desk-message" role="region" aria-label="The desk" tabindex="-1" hidden>
         <div class="dm-card">
           <div class="dm-head">
             <div class="dm-presence" aria-hidden="true">
-              <img class="dm-logo" alt="" width="44" height="26">
+              <img class="dm-logo" alt="" width="30" height="18">
               <span class="dm-brand"><b>desk<span>.</span></b><i>Appraisal Partners</i></span>
             </div>
             <div class="dm-corner">
               <button type="button" class="dm-replay" hidden>Replay</button>
-              <button type="button" class="dm-close" aria-label="Close">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
-              </button>
+              <button type="button" class="dm-close">Hide</button>
             </div>
           </div>
+          <div class="dm-quiet" role="status" hidden><span class="dm-quiet-text"></span><button type="button" class="dm-quiet-go"></button></div>
           <div class="dm-stage">
             <div class="dm-top">
               <p class="dm-label dm-status"></p>
@@ -642,10 +798,11 @@
             <div class="dm-past" aria-hidden="true"><div class="dm-prev"></div></div>
             <div class="dm-body" aria-live="polite" aria-atomic="true"><div class="dm-words" aria-hidden="true"></div><div class="dm-sizer" aria-hidden="true"></div><span class="dm-caret" aria-hidden="true" hidden></span><span class="dm-sr dm-announcement"></span></div>
             <ul class="dm-all" role="list" hidden></ul>
+            <ul class="dm-history" role="list" hidden></ul>
             <form class="dm-reply" hidden>
-              <label class="dm-sr" for="desk-message-reply">Write back to the desk</label>
-              <textarea class="dm-box" id="desk-message-reply" rows="2" placeholder="Type your reply…"></textarea>
-              <p class="dm-hint">We usually answer in a few minutes. You can close this; your answer will be right here.</p>
+              <label class="dm-sr" for="desk-message-reply">Write to the desk</label>
+              <textarea class="dm-box" id="desk-message-reply" rows="2" placeholder="Type here…"></textarea>
+              <p class="dm-hint">We answer in a few minutes or less. No need to wait here: your answer will be waiting right here when you come back.</p>
               <div class="dm-actions">
                 <button type="submit" class="dm-send">Send</button>
                 <button type="button" class="dm-back">Back</button>
@@ -660,6 +817,7 @@
               <div class="dm-links">
                 <button type="button" class="dm-ask" hidden>Ask a question</button>
                 <button type="button" class="dm-skip">Show it all</button>
+                <button type="button" class="dm-earlier" hidden>Earlier notes</button>
               </div>
             </div>
             <p class="dm-staff" hidden></p>
@@ -670,10 +828,14 @@
     ui = {};
     for (const name of ['card', 'head', 'corner', 'ask', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'past', 'prev', 'body',
                          'words', 'sizer', 'caret', 'announcement', 'all', 'reply', 'box', 'actions', 'send', 'back', 'error', 'note', 'progress',
-                         'dots', 'count', 'foot', 'prompt', 'choices', 'more', 'staff']) ui[name] = panel.querySelector('.dm-' + name);
+                         'dots', 'count', 'foot', 'prompt', 'choices', 'more', 'staff', 'stage', 'quiet', 'earlier', 'history']) ui[name] = panel.querySelector('.dm-' + name);
+    ui.quietText = panel.querySelector('.dm-quiet-text');
+    ui.quietGo = panel.querySelector('.dm-quiet-go');
     ui.logo.src = logo;
     ui.staff.textContent = STAFF_NOTE;
-    ui.close.addEventListener('click', closeCard);
+    ui.close.addEventListener('click', hideNow);
+    ui.quietGo.addEventListener('click', fromQuiet);
+    ui.earlier.addEventListener('click', toggleHistory);
     ui.ask.addEventListener('click', () => { if (active) ask(active); });
     ui.skip.addEventListener('click', showAll);
     ui.replay.addEventListener('click', () => { if (active) start(active, true); });
@@ -710,10 +872,11 @@
 
   // the record, the logo, the view (staff: true for a staff view) and where the panel goes (place(panel) puts it in the
   // page: under the header, at the top of the page's column); the talk itself is built on first show
-  function mount({ logoSrc = defaultLogo, storageKey: key, staff: staffView = false, place: where = null }) {
+  function mount({ logoSrc = defaultLogo, storageKey: key, staff: staffView = false, place: where = null, history: hist = null }) {
     if (typeof key !== 'string' || !key) throw new TypeError('DeskMessage needs a storageKey.');
     if (switchingScope) return;
-    logo = logoSrc;
+    logo = String(logoSrc).replace(/-light(\.\w+)$/, '$1');   // the small logo sits on the page now: the dark mark
+    if (typeof hist === 'function') historyFn = hist;
     if (typeof where === 'function') place = where;
     if (ui) ui.logo.src = logo;
     if (storageKey !== key || staff !== !!staffView) {
@@ -724,17 +887,25 @@
   }
 
   // legacy: [{ storageKey, id }], the keys an older copy of the talk marked this message under.
-  function show({ id, text, at, onReply, onClose, name, question, force = false, legacy }) {
+  // ask: a new note on an always-there page first asks "Do you have a moment to read it?"; onLater: he put it off (Not now,
+  // or Hide part way): it stays unread.
+  function show({ id, text, at, onReply, onClose, onLater, name, question, force = false, legacy, ask = false }) {
     if (switchingScope) return;
     if (!storageKey) throw new Error('Mount DeskMessage before showing a message.');
     if (id == null || id === '' || typeof text !== 'string') return;
     id = String(id);
     let message = messages.get(id);
-    if (!force && message && message === active) return;
+    if (!force && message && (message === active || (active && active.isAsk && active.target === message))) return;
     if (!message) { message = { id, draft: '', sent: false, error: '', beat: 0 }; messages.set(id, message); }
     const first = typeof name === 'string' && /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{0,23}$/.test(name.trim()) ? name.trim() : '';
-    Object.assign(message, { text, at, onReply, onClose, name: first, question: !!question });
+    Object.assign(message, { text, at, onReply, onClose, onLater: typeof onLater === 'function' ? onLater : null, name: first, question: !!question });
     if (!force && isSeen(id, legacy)) return;   // recorded even when suppressed, so the page can replay it
+    if (ask && !force) {
+      if (!panel) build();
+      if (active && !synthetic(active)) return;   // a note is being read: the new one waits its turn
+      askFor(message);
+      return;
+    }
     start(message);
   }
 
@@ -744,5 +915,7 @@
     if (message) start(message);
   }
 
-  window.DeskMessage = { mount, show, replay, isSeen, isOpen, canonicalId };
+  function isTalking() { return !!active && !synthetic(active); }   // a note is being read (not the idle line, ask or quiet line)
+
+  window.DeskMessage = { mount, show, idle, replay, isSeen, isOpen, isTalking, canonicalId };
 })();

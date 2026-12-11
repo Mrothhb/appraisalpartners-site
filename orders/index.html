@@ -386,7 +386,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       host.textContent = "";
       NAV.forEach(function (n) { var a = h("a", { href: n[0] }, n[1]); if (n[0] === "#" + page) a.setAttribute("aria-current", "page"); host.appendChild(a); });
       var nw = h("a.newbtn", { href: "#new" }, "Start New Order"); if (page === "new") nw.setAttribute("aria-current", "page"); host.appendChild(nw);
-      host.appendChild(msgButton("button.msgbtn"));
+      if (!talkViewer()) host.appendChild(msgButton("button.msgbtn"));   // a pilot board: the desk's talk at the top is where he writes
     });
     if (!document.querySelector(".right .talk")) $("who").before(talk());
     $("who").textContent = B.person || "";
@@ -1206,10 +1206,24 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function talkReady() {   // the played record, mounted for this view; the talk adds itself to the page only when it speaks
     var D = window.DeskMessage, viewer = talkViewer();
     if (!D || typeof D.canonicalId !== "function" || !viewer) return null;
-    if (talkReady.as !== viewer) { talkReady.as = viewer; D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", staff: viewer === "staff", place: talkPlace }); }
+    if (talkReady.as !== viewer) { talkReady.as = viewer; D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", staff: viewer === "staff", place: talkPlace, history: talkHistory }); }
     return D;
   }
   function talkPlace(panel) { $("main").before(panel); }   // the talk's panel: under the header, above the page's column, in its flow
+  function talkHistory() {   // Earlier notes: the board's conversation, oldest first (his messages and the desk's replies)
+    return conversation().filter(inThread).map(function (m) {
+      return { who: (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : ""), at: m.at, text: m.text };
+    });
+  }
+  var generalRetry = "";
+  function generalReply(text) {   // written in the talk with nothing new on show: a general message, as Send us a message sent it
+    return send({ order: "", text: text, id: generalRetry }).then(function (r) {
+      if (r.id) generalRetry = r.id;
+      if (!r.ok) throw new Error(r.error || "Not sent yet.");
+      generalRetry = "";
+    });
+  }
+  function talkName() { return B && typeof B.first_name === "string" ? B.first_name.trim().split(/\s+/)[0] : ""; }
   function talkId(m) { return window.DeskMessage.canonicalId(m.order || "", m.at, m.text); }   // the name its form gives it too
   function shownReply(m) {   // a reply he has seen in the talk is read, the same way as in the open message box
     if (!marksRead()) return;
@@ -1224,16 +1238,19 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     var D = window.DeskMessage, active = document.activeElement, viewer = talkViewer(), customer = viewer === "customer";
     if (cardOpen || !D || !B || !viewer || route() !== "orders" || document.visibilityState === "hidden") return;
     if (document.querySelector("dialog[open]") || (active && active.matches && active.matches("input, textarea, select"))) return;
+    if (!talkReady()) return;
+    var idleNow = function () { if (typeof D.idle === "function") D.idle({ name: talkName(), onReply: customer ? generalReply : null }); };
     var notes = cardNotes();
-    if (!notes.length || !talkReady()) return;   // nothing new: no talk
+    if (!notes.length) { idleNow(); return; }   // nothing new: the desk is still here, with its quiet line
     var m = notes.filter(function (n) { return !D.isSeen(talkId(n)); })[0];
-    if (!m) return;   // it has played on this device (in a staff view: in this visit)
+    if (!m) { idleNow(); return; }   // it has played on this device (in a staff view: in this visit)
     var key = replyKey(m), retry = "", box;
     cardOpen = true;
     D.show({
-      id: talkId(m), text: m.text, at: m.at,   // never forced: a talk that has played stays quiet
-      name: B && typeof B.first_name === "string" ? B.first_name.trim().split(/\s+/)[0] : "",
+      id: talkId(m), text: m.text, at: m.at, ask: true,   // never forced: a talk that has played stays quiet; a new one asks first
+      name: talkName(),
       question: !!m.question,   // the data can mark a message as asking him something
+      onLater: function () { cardOpen = false; cardDone.add(key); },   // Not now: still unread, not again in this visit
       onReply: customer ? function (text) {
         return send({ order: m.order, text: text, id: retry }).then(function (r) {
           if (r.id) retry = r.id;
@@ -1247,6 +1264,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         deskCard();
       }
     });
+    idleNow();   // the desk is always here: after the note (or on Not now) its quiet line stays
     box = document.querySelector(".desk-message[data-open]");
     if (!box) { cardOpen = false; return; }
     if (!customer) return;   // a staff view marks nothing read
