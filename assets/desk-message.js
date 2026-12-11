@@ -903,6 +903,8 @@
     if (ask && !force) {
       if (!panel) build();
       if (active && !synthetic(active)) return;   // a note is being read: the new one waits its turn
+      if (active && active.isIdle && (active.phase === 'waiting' || active.sent)) { sentHere = false; start(message); return; }   // he is waiting on it: no ask
+      if (!active && sentHere && folded) { sentHere = false; folded = false; start(message); return; }   // he wrote, hid the talk, and the answer came
       askFor(message);
       return;
     }

@@ -1361,7 +1361,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function soon() {
     clearTimeout(timer);
-    timer = setTimeout(function () { if (document.visibilityState !== "hidden") load().then(flush); soon(); }, Date.now() - sentAt < 30 * 60000 ? 30000 : 60000);
+    var since = Date.now() - sentAt;   // he just wrote: every 3 s for 3 minutes (a pilot board's desk answers in seconds), then as before
+    timer = setTimeout(function () { if (document.visibilityState !== "hidden") load().then(flush); soon(); }, since < 3 * 60000 && DESK_TALK ? 3000 : since < 30 * 60000 ? 30000 : 60000);
   }
   function showRoute() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();

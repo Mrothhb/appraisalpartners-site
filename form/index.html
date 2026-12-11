@@ -5897,6 +5897,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       talkIdle(card, viewer === "staff");
     });
   }
+  function talkLatest() {   // a desk note that lands while he is on the page (his answer, or any new note): it shows in the talk
+    if (!deskCard.opened || !talkViewer()) return;
+    var newest = deskEntries().filter(function (e) { return !e.next && Date.parse(e.at); })
+      .sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); }).pop();
+    if (!newest || Date.parse(newest.at) <= (deskCard.lastAt || 0)) return;
+    deskCard.lastAt = Date.parse(newest.at);
+    talkPlay(newest, false);
+  }
   function talkPlace(panel) {   // the talk's panel: right under the header, at the top of the page's column, in its flow
     var head = document.querySelector(".wrap > header");
     if (head) head.after(panel); else $("main").before(panel);
@@ -5909,6 +5917,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (!talkViewer()) return;
     var newest = deskEntries().filter(function (e) { return !e.next && Date.parse(e.at); })
       .sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); }).pop();
+    deskCard.lastAt = newest ? Date.parse(newest.at) : 0;   // later notes are new ones (talkLatest)
     if (!newest) { setTimeout(talkIdleOpen, 1000); return; }   // nothing to read: the desk is still here, with its quiet line
     talkPending = true; deskCardFiles();
     var notice = $("prestart");   // a "not started" notice the first paint put up waits for the talk too (it was never drawn)
@@ -5962,7 +5971,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (text.length > FEEDBACK_MAX) return Promise.reject(new Error("too long"));
     var box = $("feedback-text"), draft = box.value, sent = sendFeedback(text).sent;
     if (draft) { box.value = draft; grow(box); }   // his unsent words in the Messages box stay
-    return sent.then(function (saved) { if (!saved) throw new Error("unconfirmed"); });
+    return sent.then(function (saved) {
+      if (!saved) throw new Error("unconfirmed");
+      fastUntil = Date.now() + 3 * 60000; pollSoon();   // he wrote: look for the desk's answer every 2 s for 3 minutes
+    });
   }
   function deskNext(kind) {   // one line from the desk, under Messages, styled as every desk message there
     if (deskCard.said[kind]) return;
@@ -6854,6 +6866,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (r.form && (r.form.closed_at || r.form.stage === "closed")) { closed(); return; }
       var was = state.status;
       if (r.form && newer(r.form)) { refresh(r.form); if (r.saved) apply(r.saved); else if (!savedAt) apply({}); }
+      talkLatest();   // a desk note that just landed opens in the talk (pilot forms only)
       if (r.form && (r.form.stage || "open") !== stage) { D.stage = r.form.stage; setStage(r.form.stage); }
       if (r.form && canon(r.form.usage_bar || null) !== canon(F.usage_bar || null)) { F.usage_bar = r.form.usage_bar; paintStatus(); }   // the usage bar, every 10 minutes
       if (r.saved && (r.saved.updatedAt !== savedAt || r.saved.status !== state.status || JSON.stringify(r.saved.post_changes || []) !== JSON.stringify(state.post_changes || []))) apply(r.saved);
