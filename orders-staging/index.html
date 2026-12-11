@@ -1197,7 +1197,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     document.querySelectorAll("[data-message]").forEach(markButton);
     var banner = document.getElementById("msg-banner");
     if (banner) {
-      banner.hidden = !unread;
+      banner.hidden = !unread || DESK_TALK === true;   // on a pilot board the desk talk says this, so the strip stays down
       document.getElementById("msg-banner-text").textContent = unreadCount === 1 ? "You have a new message from the desk." : "You have " + unreadCount + " new messages from the desk.";
     }
   }
