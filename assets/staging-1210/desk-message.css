@@ -51,9 +51,9 @@ dialog.desk-message::backdrop { background: rgba(9, 28, 48, .3); }
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
 
-/* quiet corner: Show it all, Replay, Close */
-.desk-message .dm-corner { position: fixed; top: 12px; right: 12px; display: flex; align-items: center; gap: 2px; z-index: 1; }
-.desk-message .dm-skip, .desk-message .dm-replay {
+/* quiet corner: Ask a question, Show it all, Replay, Close */
+.desk-message .dm-corner { position: fixed; top: 12px; right: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px; max-width: calc(100% - 24px); z-index: 1; }
+.desk-message .dm-ask, .desk-message .dm-skip, .desk-message .dm-replay {
   padding: 9px 12px; border-radius: 999px; font: 600 13px/1 var(--dm-sans); color: rgba(255, 255, 255, .66);
 }
 .desk-message .dm-close { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: rgba(255, 255, 255, .74); }
@@ -151,6 +151,7 @@ dialog.desk-message::backdrop { background: rgba(9, 28, 48, .3); }
 
 /* Phones: a bigger Send and Back, and a reply font that leaves room above the keyboard */
 .desk-message .dm-send, .desk-message .dm-back { touch-action: manipulation; }
+.desk-message .dm-actions { scroll-margin: 16px 0 20px; }   /* Send, kept in view, sits clear of the keyboard's edge */
 @media (max-width: 600px) {
   .desk-message .dm-box { font-size: 24px; }
   .desk-message .dm-actions { gap: 10px; margin-top: 14px; }

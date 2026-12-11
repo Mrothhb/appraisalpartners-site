@@ -107,6 +107,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .row .act .mini:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
 .row .act .dl { font: 600 15px/1.4 var(--font); color: var(--primary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .row .act .dl:hover { color: var(--primary-hover); }
+.row .act .tk { font: 600 15px/1.4 var(--font); color: var(--primary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }   /* the quiet marker: what waits on its form */
+.row .act .tk:hover { color: var(--primary-hover); }
 @media (max-width: 600px) {
   .row { grid-template-columns: minmax(0, 1fr) fit-content(40%); gap: 2px var(--s-3); padding: 10px 12px; }
   .row .meta { grid-column: 1 / -1; }
@@ -281,10 +283,14 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   HTMLFormElement.prototype.submit = function () { previewOnly(); };
   window.addEventListener("submit", function (event) { event.preventDefault(); }, true);
   // This copy reads what the live page keeps on this device and never changes it: no saved page, draft, queued message or read mark.
+  // Only the desk talk's own played marks (deskmsg:v2:…, read by no live page) are kept, so a talk plays once on a device.
   var kept = null; try { kept = window.localStorage; } catch (e) {}
   ["setItem", "removeItem", "clear"].forEach(function (name) {
     var real = Storage.prototype[name];
-    Storage.prototype[name] = function () { if (this === kept) return; return real.apply(this, arguments); };
+    Storage.prototype[name] = function (key) {
+      if (this === kept && !(name !== "clear" && /^deskmsg:v2:/.test(String(key)))) return;
+      return real.apply(this, arguments);
+    };
   });
 })();
 </script>
@@ -625,19 +631,20 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     if (done || state !== orderStatuses.get("Approved") || actions.querySelector(".dl")) return null;
     return h("p.status", "Approved. Your file will appear right here as soon as it is ready.");
   }
-  function orderRow(o, done) {
-    var state = orderStatus(o, done), actions = h("div.act");
+  function orderRow(o, done, word) {
+    var state = orderStatus(o, done), actions = h("div.act"), mark = talkMark(o, word);
     actions.append(...statusActions(o, state, true));
     actions.append(...approvedFiles(o, state, done));
+    if (mark) actions.append(mark);   // what waits for him on its form
     return h("article.row", { "data-tone": state.tone }, cardTitle(o, done), h("p.meta", [o.city, o.order].filter(Boolean).join(" · ")),
       h("p.state", h("b", done ? deliveryLabel(o) : state.label)), actions.children.length ? actions : null, approvedLine(o, state, done, actions));
   }
   function paintList(page) {   // one list: open orders, then delivered, each newest first as the board sends them
     var host = $("list"); if (!host) return;
     host.textContent = "";
-    var open = rows(), done = delivered();
-    open.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o)); });
-    done.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o, true)); });
+    var open = rows(), done = delivered(), marks = talkMarks();
+    open.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o, false, marks[o.order])); });
+    done.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o, true, marks[o.order])); });
     if (!host.children.length) host.appendChild(h("p.empty", open.length + done.length ? "No order matches that." : "No open orders, and nothing delivered in the last 30 days."));
   }
   // One summary above the list: every order that is waiting on the customer, and what it needs.
@@ -1288,39 +1295,41 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
     msgLog(); msgUi.text.focus();
   }
 
-  // The desk message card (../assets/desk-message.js): each order's newest desk reply while it is unread, one card at a
-  // time, newest first. Only for the board's own customer (the same sure sign that marks replies read), on Orders, never over
-  // an open box or a field he is typing in. Read state is the page's own (isSeen), never the card's local flag. Closing the
-  // card, or its text shown to the end, marks that one reply read through shownReply, the same path as the message box.
-  // With receipts, a reply the server cannot confirm (no id, or an ambiguous one) gets no card and stays in the box.
-  var cardKey = "", cardOpen = false, cardDone = new Set(), cardWatch = null;
-  function cardNotes() {
-    var codes = {}, newest = {};
-    rows().concat(delivered()).forEach(function (o) { codes[o.order] = true; });
-    var mine = replies.filter(function (m) {
-      return m.order && codes[m.order] && Number.isFinite(Date.parse(m.at)) && String(m.text || "").trim();
+  // The desk talk (../assets/desk-message.js) on this page plays only general messages (no order): the newest unread one,
+  // once on this device (the played record deskmsg:v2, shared with the forms). An order's talk plays only on its form; its
+  // row here carries a quiet marker that opens the form (talkMarks). Only for the board's own customer (the same sure sign
+  // that marks replies read), on Orders, never over an open box or a field he is typing in. Closing the talk, or its text
+  // shown to the end, marks that reply read through shownReply, the same path as the message box.
+  // With receipts, a reply the server cannot confirm (no id, or an ambiguous one) gets no talk and stays in the box.
+  var cardOpen = false, cardDone = new Set(), cardWatch = null;
+  function talkReady() {   // the played record, mounted once; the talk adds itself to the page only when it speaks
+    var D = window.DeskMessage;
+    if (!D || typeof D.canonicalId !== "function" || !marksRead()) return null;
+    if (!talkReady.on) { talkReady.on = true; D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2" }); }
+    return D;
+  }
+  function talkId(m) { return window.DeskMessage.canonicalId(m.order || "", m.at, m.text); }   // the name its form gives it too
+  function cardNotes() {   // the newest unread general reply; older ones stay in the message box, a same-time sibling is newest too
+    var mine = replies.filter(function (m) { return !m.order && Number.isFinite(Date.parse(m.at)) && String(m.text || "").trim(); });
+    var newest = mine.reduce(function (n, m) { return Math.max(n, Date.parse(m.at)); }, 0);
+    return mine.filter(function (m) {
+      return Date.parse(m.at) === newest && !isSeen(m) && (!receiptsOn || receiptKeys(m).length) && !cardDone.has(replyKey(m));
     });
-    mine.forEach(function (m) { newest[m.order] = Math.max(newest[m.order] || 0, Date.parse(m.at)); });
-    return mine.filter(function (m) {   // older ones stay in the message box; a same-time sibling is newest too
-      return Date.parse(m.at) === newest[m.order] && !isSeen(m) && (!receiptsOn || receiptKeys(m).length) && !cardDone.has(replyKey(m));
-    }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); });
   }
   function deskCard() {
     var D = window.DeskMessage, active = document.activeElement;
     if (cardOpen || !D || !B || !marksRead() || route() !== "orders" || document.visibilityState === "hidden") return;
     if (document.querySelector("dialog[open]") || (active && active.matches && active.matches("input, textarea, select"))) return;
-    var m = cardNotes()[0];
-    if (!m) return;   // nothing unread: the card's script adds nothing to the page
-    if (!cardKey) {   // the card's own storage is scoped by a hash of the link, never the link itself
-      cardKey = "deskmsg:" + (seenKey ? seenKey.replace("aap-board-seen-", "") : hashKey(T));
-      D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: cardKey });
-    }
-    var id = replyKey(m), retry = "", box;
-    var shownKey = receiptsOn ? window.replyRead.key(m.order || "", m) : undefined;   // the exact text this card shows
+    var notes = cardNotes();
+    if (!notes.length || !talkReady()) return;   // nothing new: no talk
+    var m = notes.filter(function (n) { return !D.isSeen(talkId(n)); })[0];
+    if (!m) return;   // it has played on this device
+    var key = replyKey(m), retry = "", box;
+    var shownKey = receiptsOn ? window.replyRead.key(m.order || "", m) : undefined;   // the exact text this talk shows
     if (receiptsOn && receiptKeys(m).indexOf(shownKey) < 0) shownKey = "";
     cardOpen = true;
     D.show({
-      id: id, text: m.text, at: m.at, force: true,   // the page has decided it is unread
+      id: talkId(m), text: m.text, at: m.at,   // never forced: a talk that has played stays quiet
       name: B && typeof B.first_name === "string" ? B.first_name.trim().split(/\s+/)[0] : "",
       question: !!m.question,   // the data can mark a message as asking him something
       onReply: function (text) {
@@ -1331,22 +1340,48 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
       },
       onClose: function () {
         if (cardWatch) cardWatch.disconnect();
-        cardWatch = null; cardOpen = false; cardDone.add(id);   // not again in this visit, while its receipt is on its way
+        cardWatch = null; cardOpen = false; cardDone.add(key);   // not again in this visit, while its receipt is on its way
         shownReply(m, shownKey); deskCard();
       }
     });
     box = document.querySelector("dialog.desk-message");
     if (!box || !box.open) { cardOpen = false; return; }
-    function typedOut() {   // the whole text is showing: typed to the end, Show it all now, or reduced motion
-      var skip = box.querySelector(".dm-skip");
-      if (!cardOpen || !box.open || !skip || !skip.hidden) return false;
+    function typedOut() {   // the whole text has been shown: typed to the end, Show it all, or reduced motion
+      if (!cardOpen || !box.open || !box.hasAttribute("data-reached")) return false;
       shownReply(m, shownKey);
       return true;
     }
     if (!typedOut() && typeof MutationObserver === "function") {
       cardWatch = new MutationObserver(function () { if (typedOut() && cardWatch) { cardWatch.disconnect(); cardWatch = null; } });
-      cardWatch.observe(box, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+      cardWatch.observe(box, { attributes: true, attributeFilter: ["data-reached"] });
     }
+  }
+  // The quiet marker on an order's row, linking straight to its form, where the order's talk plays: "1 question waiting"
+  // while a desk question on it has no later word from him (on its form, or here with its number first), else "New update"
+  // while its newest desk message is unread here and has not played on its form on this device.
+  function asksHim(m) { return !!m.question || /\?["”’)]*\s*$/.test(String(m.text || "")); }
+  function talkMarks() {
+    var marks = {}, all = conversation(), D = talkReady();
+    rows().concat(delivered()).forEach(function (o) {
+      var code = o.order, last = 0, open = 0, newest = null;
+      all.forEach(function (m) {
+        if (fromCustomer(m) && (m.order === code || !m.order && String(m.text || "").indexOf(code + ":") === 0)) last = Math.max(last, Date.parse(m.at) || 0);
+      });
+      all.forEach(function (m) {
+        if (m.order !== code || !isReply(m) || !Number.isFinite(Date.parse(m.at))) return;
+        if (asksHim(m) && Date.parse(m.at) > last) open++;
+        if (!newest || Date.parse(m.at) >= Date.parse(newest.at)) newest = m;
+      });
+      if (open) marks[code] = open === 1 ? "1 question waiting" : open + " questions waiting";
+      else if (newest && !isSeen(newest) && !(D && D.isSeen(talkId(newest)))) marks[code] = "New update";
+    });
+    return marks;
+  }
+  function talkMark(o, word) {   // the preview's marker opens the preview form
+    var link = formOf(o);
+    if (!word || !link) return null;
+    if (/\/orders-staging\//.test(location.pathname)) link = link.replace("/form/?", "/form-staging/?");
+    return h("a.tk", { href: link, "aria-label": (o.street || o.order) + ": " + word + ". Open its form." }, word);
   }
 
   function newest() {   // the newest open order, for the fourth starter chip

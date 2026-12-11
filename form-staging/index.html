@@ -1176,11 +1176,11 @@ section#feedback li b.staff { color: var(--ink); }
 /* One-button mode (prefill.mode "one-button"): the same page with fewer parts on show. Each rule needs the
    data-one-button attribute, which the page sets only for that mode, so no other form is touched. */
 html[data-one-button] .wrap > :not(header, #main, .foot) { display: none !important; }
-html[data-one-button="start"] #main > :not(#order, #feedback, #action),
+html[data-one-button="start"] #main > :not(#order, #feedback, #action, #talk-pin),
 html[data-one-button="start"] #order > :not(.order-head),
 html[data-one-button="start"] #order .order-head > :not(h1),
 html[data-one-button="start"] #action > :not(.status, [data-terms], #banner, #sync-note, #usage-lock) { display: none !important; }
-html[data-one-button="review"] #main > :not(#rv-card, #payment, #feedback, #action),
+html[data-one-button="review"] #main > :not(#rv-card, #payment, #feedback, #action, #talk-pin),
 html[data-one-button="review"] #rv-card .rv-lender,
 html[data-one-button="review"] #rv-card .rv-know-notes,
 html[data-one-button="review"] #rv-card .rv-know-carried,
@@ -1197,6 +1197,9 @@ html[data-one-button="start"] #feedback a { color: var(--primary); }
 html[data-one-button="start"] #feedback a:hover { color: var(--primary-hover); }
 html[data-one-button="start"] #feedback summary { color: inherit; cursor: inherit; }
 html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* The desk's open question, pinned at the top until he answers: the page's own warning banner, as a button */
+#talk-pin { -webkit-appearance: none; appearance: none; width: 100%; margin: 0 0 var(--gap); font-family: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+#talk-pin[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -1542,7 +1545,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   }
   // Reading and moving around stay on: folds, the two buttons that only move to the message box, report and terms links.
   function reads(control) {
-    if (control.matches("summary, #rv-change, #post-open, #stage-more, #feedback-text, label[for='feedback-text'], #prestart-ok")) return true;
+    if (control.matches("summary, #rv-change, #post-open, #stage-more, #feedback-text, label[for='feedback-text'], #prestart-ok, #talk-pin")) return true;
     // The desk message card: close it, show it all, play it again, and type a reply (Send stays off)
     if (control.matches("dialog.desk-message button, dialog.desk-message textarea, dialog.desk-message label, dialog.desk-message .dm-body, dialog.desk-message .dm-body *")) return true;   // the desk talk; a reply is still never sent
     if (!control.matches("a[href]") || control.matches(".pay-btn, #new-order-link")) return false;
@@ -5773,6 +5776,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
   function paintFeedback() {
     if (!state) return;
+    paintTalkPin();
     var live = feedbackHome();
     $("feedback").hidden = !online || readOnly;
     paintFilesLine();
@@ -5875,20 +5879,50 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     held.forEach(function (m) { if (m.id !== "prestart") { m.hidden = false; document.querySelector(".wrap").inert = true; } });
     if (prestartAfterTalk) { prestartAfterTalk = false; if (same) prestartDone = true; else prestart(true); }
   }
+  // An order's talk plays only here, on its form (the Orders page marks the order's row and links here). The newest desk
+  // message plays by itself once on this device: the played record (deskmsg:v2, under its order, minute and words) also
+  // honors a mark the older talk left on this device.
+  function talkPlay(e, again) {
+    deskCardFiles().then(function (card) {
+      if (!card || typeof card.canonicalId !== "function" || !customerView() || talkOpen()) return;
+      card.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2" });
+      var code = O.code || D.slug || "form", id = card.canonicalId(code, e.at, e.text);
+      var legacy = [{ storageKey: "deskmsg:" + code, id: e.id || (e.re || "") + "@" + e.at }];   // the old key on this device
+      if (!again && card.isSeen(id, legacy)) return;
+      talkSaid = e.text; talkHold();
+      card.show({ id: id, legacy: legacy, text: e.text, at: e.at, name: firstName(), question: !!e.question, onReply: deskCardReply, onClose: talkClosed, force: !!again });
+    });
+  }
   function deskCardOpen() {
     if (deskCard.opened || !customerView()) return;
     deskCard.opened = true;
     var newest = deskEntries().filter(function (e) { return !e.next && Date.parse(e.at); })
       .sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); }).pop();
-    if (!newest) return;
-    deskCardFiles().then(function (card) {
-      if (!card || !customerView()) return;
-      card.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:" + (O.code || D.slug || "form") });
-      var id = newest.id || (newest.re || "") + "@" + newest.at;
-      if (card.isSeen(id)) return;
-      talkSaid = newest.text; talkHold();
-      card.show({ id: id, text: newest.text, at: newest.at, name: firstName(), question: !!newest.question, onReply: deskCardReply, onClose: talkClosed, force: false });
-    });
+    if (newest) talkPlay(newest, false);
+  }
+  // A desk question with no later word from him stays pinned at the top until he answers: "Waiting on you: 1 question",
+  // and a tap opens it again in the talk. It comes from the message log (the desk's questions, and his messages and change
+  // requests after them), so it shows on every device; the played record only stops the talk opening by itself.
+  function talkAsks(e) { return !!e.question || /\?["”’)]*\s*$/.test(String(e.text || "")); }
+  function openQuestions() {
+    var t = function (s) { var n = Date.parse(s); return isNaN(n) ? 0 : n; };
+    var his = ((state && state.post_changes) || []).concat(Object.keys((state && state.answers) || {}).filter(function (k) { return /^q_fb_/.test(k); })
+      .map(function (k) { try { return JSON.parse(state.answers[k]); } catch (x) { return null; } }));
+    var last = his.reduce(function (n, c) { return c && typeof c.text === "string" ? Math.max(n, t(c.at)) : n; }, 0);
+    return deskEntries().filter(function (e) { return !e.next && talkAsks(e) && t(e.at) > last; })
+      .sort(function (a, b) { return t(a.at) - t(b.at); });
+  }
+  var talkPin = null;
+  function paintTalkPin() {
+    var open = state && online && !readOnly && customerView() ? openQuestions() : [];
+    if (!talkPin) {
+      if (!open.length) return;
+      talkPin = el("button", { cls: "banner warn", id: "talk-pin", type: "button" });
+      talkPin.addEventListener("click", function () { var q = openQuestions().pop(); if (q) talkPlay(q, true); });   // the newest one
+      $("main").prepend(talkPin);
+    }
+    talkPin.hidden = !open.length;
+    talkPin.textContent = open.length ? "Waiting on you: " + (open.length === 1 ? "1 question" : open.length + " questions") : "";
   }
   function deskCardReply(text) {   // his reply from the card goes out as a message, exactly as from the Messages box
     if (!customerView()) return Promise.reject(new Error("not the customer"));

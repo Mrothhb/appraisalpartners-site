@@ -3,22 +3,47 @@
   if (window.DeskMessage) return;
 
   // "The desk talks": a stage, not a chat box. The desk's words type out big, like speech (a slowdown at commas, a pause
-  // between sentences); earlier sentences step back, smaller. When it has finished, he answers with big choices, or writes
-  // back in a large writing area, and the desk answers in the same voice. Same API as before: mount, show, replay, isSeen.
+  // between sentences); earlier sentences step back, smaller. One or two lines at a time, then a quiet Continue; Ask a
+  // question and Show it all stay up the whole time. At the end he answers with big choices, or writes back in a large
+  // writing area, and the desk answers in the same voice. API: mount, show, replay, isSeen, canonicalId.
   const defaultLogo = '/assets/aap-mark-light.svg';
   const LABEL = 'The desk · AI agent · ';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const messages = new Map();
   const memorySeen = new Set();
-  let storageKey, dialog, ui, active, timer;
+  let storageKey, logo = defaultLogo, dialog, ui, active, timer;
   let switchingScope = false;
 
-  function seenKey(id) { return storageKey + ':' + encodeURIComponent(String(id)); }
-  function isSeen(id) {
-    if (!storageKey || id == null) return false;
-    const key = seenKey(id);
+  // ---- The played record, one per device ----
+  // An order's talk plays only on its form and a general one only on the Orders page; both pages keep one device-wide
+  // record (storageKey "deskmsg:v2") under one name for a message (canonicalId), so each plays by itself once. Played means
+  // typed to the end, Show it all, or closed. A message marked under an older key on this device counts as played.
+  function hash(s) {
+    let a = 0x811c9dc5, b = 0x9747b28c;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; }
+    return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+  // The order, the minute it was written, and a short hash of its words with the spaces collapsed. The Orders page's copy
+  // of a reply keeps its time to the minute (in Central time) and its first 3000 characters, and may carry another id.
+  function canonicalId(order, at, text) {
+    const t = typeof at === 'number' ? at : Date.parse(at);
+    const minute = Number.isFinite(t) ? new Date(Math.floor(t / 60000) * 60000).toISOString().slice(0, 16) + 'Z' : String(at == null ? '' : at).trim();
+    const words = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 2000);
+    return String(order == null ? '' : order).trim() + '|' + minute + '|' + hash(words);
+  }
+  function keyIn(scope, id) { return scope + ':' + encodeURIComponent(String(id)); }
+  function seenKey(id) { return keyIn(storageKey, id); }
+  function marked(key) {
     if (memorySeen.has(key)) return true;
     try { return localStorage.getItem(key) === '1'; } catch { return false; }
+  }
+  function isSeen(id, legacy) {   // it has played on this device (seen only stops it opening by itself)
+    if (!storageKey || id == null) return false;
+    if (marked(seenKey(id))) return true;
+    const old = [].concat(legacy || []).some(o => o && typeof o.storageKey === 'string' && o.storageKey && o.id != null && o.id !== '' &&
+      marked(keyIn(o.storageKey, o.id)));
+    if (old) markSeen(id);   // seen under its old key: the record moves to the new one
+    return old;
   }
   function markSeen(id) {
     const key = seenKey(id);
@@ -74,10 +99,9 @@
     return 0;
   }
 
-  // ---- Beats: the desk says one or two short lines at a time, then checks in. ----
+  // ---- Beats: the desk says one or two short lines at a time, then a quiet Continue. ----
   const MAX_WORDS = 20;
   const LIST_ITEM = /^\s*(?:[-•*]|\d{1,2}[.)])\s+\S/;
-  const PROMPTS = ['Make sense?', 'Okay to go on?', 'Ready for the next one?', 'Good so far?'];
   const WARM = ['Great.', 'Okay.'];
   function wordCount(s) { return s.split(/\s+/).filter(Boolean).length; }
   function asks(s) { return /\?["”’)]*\s*$/.test(s); }
@@ -190,10 +214,13 @@
   function paint() {
     const m = active, p = m.phase, total = m.beats.length;
     const writing = p === 'writing' || p === 'sending', talking = p === 'breathing' || p === 'speaking' || p === 'answering';
+    const reading = p === 'breathing' || p === 'speaking' || p === 'choices';   // the desk's own message is on screen
     dialog.dataset.phase = p;
+    dialog.toggleAttribute('data-reached', !!m.reached);   // the whole message has been said or shown
     dialog.classList.toggle('dm-breathing', p === 'breathing' || p === 'waiting');
     dialog.classList.toggle('dm-speaking', p === 'speaking' || p === 'answering');
-    show_(ui.skip, !m.reached);
+    show_(ui.ask, (reading || p === 'all') && typeof m.onReply === 'function');   // Ask a question and Show it all stay up
+    show_(ui.skip, reading);
     show_(ui.replay, !talking && p !== 'sending' && (m.beat > 0 || m.reached));
     show_(ui.prev, p !== 'all');
     show_(ui.body, p !== 'all' && !writing);
@@ -218,24 +245,25 @@
     ui.status.textContent = LABEL + (p === 'speaking' || p === 'answering' ? 'writing to you' : stamp(m.at) || 'just now');
   }
 
+  // Continue only moves the talk on; it never approves, starts or pays for anything (those stay the page's own buttons).
   const ACTS = {
-    'Yes, continue': m => goOn(m),
-    'Wait, I have a question': m => write(m),
+    'Continue': m => goOn(m),
     'Write back': m => write(m),
     'Got it': m => gotIt(m),
     'Yes': m => answer(m, 'Yes'),
     'No': m => answer(m, 'No'),
   };
-  function choicesFor(m, text, last) {
-    const r = typeof m.onReply === 'function';
-    if (r && (asks(text) || (last && m.question))) return ['Yes', 'No', 'Write back'];
-    if (last) return r ? ['Got it', 'Write back'] : ['Got it'];
-    return r ? ['Yes, continue', 'Wait, I have a question'] : ['Yes, continue'];
+  function realQuestion(m, i) {   // beat i asks him something he can answer here
+    return typeof m.onReply === 'function' && i < m.beats.length && (asks(m.beats[i]) || (i === m.beats.length - 1 && m.question));
+  }
+  function choicesFor(m, i) {   // after beat i: Continue; a real question gets its answers; the end, Got it
+    if (realQuestion(m, i)) return ['Yes', 'No', 'Write back'];
+    return i === m.beats.length - 1 ? ['Got it'] : ['Continue'];   // Ask a question is always up, in the corner
   }
   function choose(m, labels) {
     ui.choices.replaceChildren(...labels.map((label, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'dm-choice' + (i === 0 ? ' dm-first' : ''); b.textContent = label;
+      b.type = 'button'; b.className = 'dm-choice' + (i === 0 && label !== 'Continue' ? ' dm-first' : ''); b.textContent = label;   // Continue stays quiet
       b.addEventListener('click', () => { if (active === m) ACTS[label](m); });
       return b;
     }));
@@ -271,9 +299,9 @@
     const text = m.beats[m.beat], last = m.beat === m.beats.length - 1;
     said(text);
     if (last) reach(m);
-    const labels = choicesFor(m, text, last);
+    const labels = choicesFor(m, m.beat);
     m.phase = 'choices';
-    m.prompt = labels[0] === 'Yes, continue' ? PROMPTS[m.beat % PROMPTS.length] : '';
+    m.prompt = labels[0] === 'Continue' && realQuestion(m, m.beat + 1) ? 'Make sense?' : '';   // only right before a real question
     choose(m, labels);
     paint();
     focusFirst();
@@ -292,7 +320,7 @@
     reach(m);
     ui.all.replaceChildren(...m.beats.map(b => { const li = document.createElement('li'); li.textContent = b; return li; }));
     m.phase = 'all'; m.prompt = ''; m.note = '';
-    choose(m, choicesFor(m, m.beats[m.beats.length - 1], true));
+    choose(m, choicesFor(m, m.beats.length - 1));
     paint();
     focusFirst();
     dialog.scrollTop = 0;
@@ -308,9 +336,9 @@
     const end = () => {
       stop();
       if (active !== m) return;
-      if (!m.reached) {   // he asked mid-way: the desk offers to go on (one reply per turn)
-        m.phase = 'choices'; m.prompt = 'Shall I go on?';
-        choose(m, ['Yes, continue']);
+      if (!m.reached) {   // he asked mid-way: the desk goes on when he taps Continue (one reply per turn)
+        m.phase = 'choices'; m.prompt = '';
+        choose(m, ['Continue']);
         paint(); focusFirst();
         return;
       }
@@ -346,6 +374,10 @@
       ' No need to wait. I’ll send you a quick note when it’s ready.'];
   }
   function gotIt(m) { setPrev(m.beats[m.beats.length - 1], 'desk'); respond(m, 'Great' + you(m) + '. I’m right here if you need me.'); }
+  function ask(m) {   // Ask a question, any time: the line being said finishes first, then the writing area opens
+    if (typing) hurry();
+    if (active === m && m.phase !== 'writing') write(m);
+  }
   function write(m) {   // just a cursor on the dimmed screen
     stop();
     m.back = { phase: m.phase, prompt: m.prompt, prev: Array.from(ui.prev.childNodes, n => n.cloneNode(true)) };
@@ -389,6 +421,7 @@
   }
 
   function start(message, fromTop) {
+    if (!dialog) build();   // the talk adds itself to the page only when it has something to say
     const onPreviousClose = active && active !== message ? dismiss() : null;
     stop();
     active = message;
@@ -431,6 +464,7 @@
     host.innerHTML = `
       <dialog class="desk-message" aria-label="The desk is talking to you" aria-describedby="desk-message-full" aria-modal="true">
         <div class="dm-corner">
+          <button type="button" class="dm-ask" hidden>Ask a question</button>
           <button type="button" class="dm-skip">Show it all</button>
           <button type="button" class="dm-replay" hidden>Replay</button>
           <button type="button" class="dm-close" aria-label="Close">
@@ -467,10 +501,12 @@
       </dialog>`;
     dialog = host.firstElementChild;
     ui = {};
-    for (const name of ['corner', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'prev', 'body', 'words', 'caret',
-                         'announcement', 'all', 'reply', 'box', 'send', 'back', 'error', 'note', 'progress', 'dots', 'count',
+    for (const name of ['corner', 'ask', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'prev', 'body', 'words', 'caret',
+                         'announcement', 'all', 'reply', 'box', 'actions', 'send', 'back', 'error', 'note', 'progress', 'dots', 'count',
                          'prompt', 'choices', 'more']) ui[name] = dialog.querySelector('.dm-' + name);
+    ui.logo.src = logo;
     ui.close.addEventListener('click', closeCard);
+    ui.ask.addEventListener('click', () => { if (active) ask(active); });
     ui.skip.addEventListener('click', showAll);
     ui.replay.addEventListener('click', () => { if (active) start(active, true); });
     ui.body.addEventListener('click', hurry);
@@ -479,26 +515,31 @@
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); answer(active, ui.box.value); }
     });
     ui.reply.addEventListener('submit', event => { event.preventDefault(); answer(active, ui.box.value); });
-    // Phones: a tap on Send lands before the field loses focus (no keyboard drop, no layout jump, no missed tap),
-    // and the reply with its Send button stays above the on-screen keyboard.
+    // Send answers its own tap, click or key, never through the form's submit (a preview page stops every submit). On
+    // phones a tap on Send lands before the field loses focus (no keyboard drop, no layout jump, no missed tap).
+    const sendNow = () => { if (!ui.send.disabled && active) answer(active, ui.box.value); };
     let tap = null;
     ui.send.addEventListener('touchstart', event => { const t = event.changedTouches[0]; tap = { x: t.clientX, y: t.clientY }; }, { passive: true });
     ui.send.addEventListener('touchend', event => {
       const t = event.changedTouches[0], start = tap; tap = null;
       if (!start || Math.abs(t.clientX - start.x) > 12 || Math.abs(t.clientY - start.y) > 12) return;   // a scroll, not a tap
       event.preventDefault();   // keeps the field focused and stops the delayed click
-      if (!ui.send.disabled && active) answer(active, ui.box.value);
+      sendNow();
     });
     ui.send.addEventListener('mousedown', event => event.preventDefault());
+    ui.send.addEventListener('click', event => { event.preventDefault(); sendNow(); });
+    // Send stays on screen above the on-screen keyboard, whether the browser shrinks only what is visible (iOS, Android
+    // Chrome) or the whole page: the talk fits the visible part, and Send is scrolled into view there.
     const viewport = window.visualViewport;
     const fit = () => {
-      if (!viewport) return;
-      const typing = dialog.open && !ui.reply.hidden && document.activeElement === ui.box && viewport.height < window.innerHeight - 60;
-      dialog.style.top = typing ? viewport.offsetTop + 'px' : '';
-      dialog.style.height = typing ? viewport.height + 'px' : '';
-      if (typing) ui.reply.scrollIntoView({ block: 'end' });
+      const typing = dialog.open && !ui.reply.hidden && document.activeElement === ui.box;
+      const squeezed = typing && !!viewport && viewport.height < window.innerHeight - 60;
+      dialog.style.top = squeezed ? viewport.offsetTop + 'px' : '';
+      dialog.style.height = squeezed ? viewport.height + 'px' : '';
+      if (typing) ui.actions.scrollIntoView({ block: 'nearest' });
     };
     if (viewport) { viewport.addEventListener('resize', fit); viewport.addEventListener('scroll', fit); }
+    window.addEventListener('resize', fit);
     ui.box.addEventListener('focus', () => setTimeout(fit, 300));
     ui.box.addEventListener('blur', () => setTimeout(fit, 300));
     ui.back.addEventListener('click', () => back(active));
@@ -509,18 +550,20 @@
     document.body.append(host);
   }
 
-  function mount({ logoSrc = defaultLogo, storageKey: key }) {
+  function mount({ logoSrc = defaultLogo, storageKey: key }) {   // the record and the logo; the talk itself is built on first show
     if (typeof key !== 'string' || !key) throw new TypeError('DeskMessage needs a storageKey.');
     if (switchingScope) return;
-    if (!dialog) build();
+    logo = logoSrc;
+    if (ui) ui.logo.src = logo;
     if (storageKey !== key) {
       switchingScope = true;   // an outgoing close callback may try to show its next queued message
       try { closeCard(); }
-      finally { messages.clear(); storageKey = key; switchingScope = false; ui.logo.src = logoSrc; }
-    } else ui.logo.src = logoSrc;
+      finally { messages.clear(); storageKey = key; switchingScope = false; }
+    }
   }
 
-  function show({ id, text, at, onReply, onClose, name, question, force = false }) {
+  // legacy: [{ storageKey, id }], the keys an older copy of the talk marked this message under.
+  function show({ id, text, at, onReply, onClose, name, question, force = false, legacy }) {
     if (switchingScope) return;
     if (!storageKey) throw new Error('Mount DeskMessage before showing a message.');
     if (id == null || id === '' || typeof text !== 'string') return;
@@ -530,7 +573,7 @@
     if (!message) { message = { id, draft: '', sent: false, error: '', beat: 0 }; messages.set(id, message); }
     const first = typeof name === 'string' && /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{0,23}$/.test(name.trim()) ? name.trim() : '';
     Object.assign(message, { text, at, onReply, onClose, name: first, question: !!question });
-    if (!force && isSeen(id)) return;   // recorded even when suppressed, so the page can replay it
+    if (!force && isSeen(id, legacy)) return;   // recorded even when suppressed, so the page can replay it
     start(message);
   }
 
@@ -540,5 +583,5 @@
     if (message) start(message);
   }
 
-  window.DeskMessage = { mount, show, replay, isSeen };
+  window.DeskMessage = { mount, show, replay, isSeen, canonicalId };
 })();
