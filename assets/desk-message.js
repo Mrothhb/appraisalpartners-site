@@ -607,7 +607,7 @@
     if (later === message) later = null;
     if (!syn) { folded = false; panel.setAttribute('data-talking', ''); } else panel.removeAttribute('data-talking');
     const from = syn || fromTop || message.reached ? 0 : Math.max((message.beat || 0) - (message.intro ? 1 : 0), savedBeat(message.id));
-    message.intro = !syn && !from && !marked(introKey());   // the first talk on this device opens with the intro
+    message.intro = false;   // no intro beat any more (Matt 12-11: "It's redundant for everybody"): the desk is always there
     // The AI line is in the label on every note, so a note's own "This is the Desk AI agent." is not said as a beat.
     const words = syn ? message.text : (String(message.text).replace(AI_SENTENCE, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim() || message.text);
     message.spoken = syn || message.intro ? words : greet(message.name, words);   // the intro has just said his name
@@ -637,7 +637,7 @@
   // Idle: nothing new, the desk says so and offers to take a question. A new note: the ask first (Yes / Not now). Hide (or
   // Not now): one quiet line for this visit, with the way back in; a note he put off stays unread and comes back on Read it.
   function idleMessage(after) {
-    const first = !after && !marked(introKey());   // a device that never heard the desk: the idle line says who it is
+    const first = false;   // no "it's the desk" intro on the idle line either (Matt 12-11)
     return { id: '__idle__', isIdle: true, text: after ? AFTER : IDLE(idleConf.name, first), at: null, name: idleConf.name,
       onReply: idleConf.onReply, draft: '', sent: false, error: '', beat: 0, question: false, first };
   }
