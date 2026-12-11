@@ -2,10 +2,14 @@
   'use strict';
   if (window.DeskMessage) return;
 
-  // "The desk talks": a stage, not a chat box. The desk's words type out big, like speech (a slowdown at commas, a pause
-  // between sentences); earlier sentences step back, smaller. One or two lines at a time, then a quiet Continue; Ask a
-  // question and Show it all stay up the whole time. At the end he answers with big choices, or writes back in a large
-  // writing area, and the desk answers in the same voice. API: mount, show, replay, isSeen, canonicalId.
+  // "The desk talks", in a panel at the top of the page. The panel is part of the page: it sits under the site's header,
+  // above everything else and as wide as the page's column, and the page below stays in view and scrolls as always. It
+  // grows in gently (the page below moves down), then the desk's words type out big, like speech (a slowdown at commas, a
+  // pause between sentences); the line before steps back, smaller. One or two lines at a time, then a quiet Continue; Ask
+  // a question and Show it all stay up the whole time. While the desk asks him something, the panel gets a quiet ring and
+  // the page below it dims a little. He answers with the buttons, or writes back right in the panel, and the desk answers
+  // in the same voice. Closed or done, the panel folds away; the message stays in the page's own messages.
+  // API: mount, show, replay, isSeen, isOpen, canonicalId.
   // A staff view (mount with staff: true) sees the same talk, but nothing is written to the device, so it plays again on
   // every visit, and every way of replying is turned off.
   const defaultLogo = '/assets/aap-mark-light.svg';
@@ -14,11 +18,15 @@
   const REPLIES = new Set(['Yes', 'No', 'Write back']);   // the answers that reply to the desk
   // The first talk on a device opens with one beat that says who is talking; once it has been said there, never again.
   const INTRO = name => 'Hi' + (name ? ' ' + name : '') + ', it’s the desk. We’ll leave you notes right here from now on.';
-  const ENTRANCE = 1100;   // a fresh open: the page dims and the talk fades in (0.6 s); the mark shows first, then the first line types
+  const GROW = 520;       // a fresh open: the panel grows in at the top of the page, and the page below moves down gently
+  const ENTRANCE = 800;   // the first line types once the panel is in
+  const FOLD = 420;       // closed or done: the panel folds away
+  const FOLLOW = 260;     // a new beat, Show it all, the writing area: the panel's height follows what it shows
+  const EASE = 'cubic-bezier(.2, 0, .2, 1)';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const messages = new Map();
   const memorySeen = new Set();
-  let storageKey, logo = defaultLogo, dialog, ui, active, timer;
+  let storageKey, logo = defaultLogo, place = null, panel, ui, active, timer, fullTimer;
   let switchingScope = false;
   let staff = false;   // a staff view: the played record and beat progress live in memory only, and replies are off
   const memoryBeats = new Map();
@@ -100,7 +108,7 @@
       while (j < n && /["”’)\]]/.test(text[j])) j++;        // closing quotes and brackets stay with it
       if (j < n && !/\s/.test(text[j])) { i = j; continue; } // inside a token: 3.6, a.m., desk@site.com, site.com/start
       let k = j;
-      while (k < n && /[ \t\u00a0]/.test(text[k])) k++;
+      while (k < n && /[ \t ]/.test(text[k])) k++;
       const next = text[k];
       if (next !== undefined && next !== '\n' && !/[A-Z0-9$"“‘'(\[À-Ý]/.test(next)) { i = j; continue; }   // goes on in lower case
       if (ch === '.' && j - i === 1) {
@@ -174,9 +182,88 @@
     return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + time;
   }
 
-  // ---- The stage ----
-  let typing = null;   // what is being said right now: { done }
-  function stop() { clearTimeout(timer); timer = null; typing = null; }
+  // ---- The panel: in the page, then out of it, with the page below moving gently ----
+  function isOpen() { return !!panel && panel.hasAttribute('data-open'); }
+  function still() { return reducedMotion.matches || typeof panel.animate !== 'function'; }   // reduced motion: it simply appears and goes
+  let motion = null, natural = 0;
+  function now() {   // where the panel is right now, part way through a motion or not
+    if (panel.hidden || !panel.isConnected) return { height: 0, opacity: 0, top: '0px', bottom: '0px' };
+    const s = getComputedStyle(panel);
+    return { height: panel.getBoundingClientRect().height, opacity: Number(s.opacity), top: s.marginTop, bottom: s.marginBottom };
+  }
+  function settle() { if (motion) { const m = motion; motion = null; m.cancel(); } panel.classList.remove('dm-moving'); }
+  function move(from, to, duration, done) {   // the panel's height, margins and fade, from where it is to where it goes
+    settle();
+    panel.classList.add('dm-moving');
+    const frame = f => ({ height: f.height + 'px', marginTop: f.top, marginBottom: f.bottom, opacity: f.opacity });
+    const a = motion = panel.animate([frame(from), frame(to)], { duration, easing: EASE, fill: 'both' });
+    a.finished.then(() => {
+      if (motion !== a) return;
+      motion = null;
+      if (done) done();
+      panel.classList.remove('dm-moving');
+      a.cancel();
+    }, () => {});   // turned back: whatever turned it carries on from here
+  }
+  function resting(height) { const s = getComputedStyle(panel); return { height, opacity: 1, top: s.marginTop, bottom: s.marginBottom }; }
+  function put() {   // where the page asks for it (the top of its column), else at the top of the page
+    try { if (typeof place === 'function') place(panel); } catch {}
+    if (!panel.isConnected) document.body.prepend(panel);
+  }
+  function unfold() {   // returns true for a fresh open
+    if (isOpen()) return false;
+    const from = now();   // a fold under way turns back from where it is
+    if (!panel.isConnected) put();
+    panel.setAttribute('data-open', '');
+    panel.hidden = false;
+    settle();
+    natural = ui.card.getBoundingClientRect().height;
+    if (!still()) move(from, resting(natural), GROW);
+    return true;
+  }
+  function fold() {   // closed or done: it folds away and the page below moves back up
+    panel.removeAttribute('data-open');
+    panel.classList.remove('dm-asking');
+    clearTimeout(fullTimer);
+    const gone = () => { panel.hidden = true; ui.full.textContent = ''; };
+    if (still() || panel.hidden) { settle(); gone(); return; }
+    move(now(), { height: 0, opacity: 0, top: '0px', bottom: '0px' }, FOLD, gone);
+  }
+  function follow() {   // what the panel shows changed height: it follows gently instead of jumping
+    const h = ui.card.getBoundingClientRect().height, was = natural;
+    if (Math.abs(h - was) < 0.5) return;
+    natural = h;
+    if (!isOpen() || panel.hidden || !was || !h || still()) return;
+    const from = motion ? now() : null;
+    settle();
+    move(from || resting(was), resting(h), FOLLOW);
+  }
+
+  // Programmatic focus only ever moves inside the panel, or from nowhere into it: the panel never takes it from the page.
+  const QUIET = ['ask', 'skip', 'replay', 'close', 'more'];
+  function focusFree() {
+    const a = document.activeElement;
+    return !a || a === document.body || a === document.documentElement || panel.contains(a);
+  }
+  function hold() {   // his focus stays with the panel while it talks, so Enter continues and Esc closes
+    const a = document.activeElement;
+    if (!focusFree() || (a && QUIET.some(n => ui[n] === a) && a.getClientRects().length)) return;
+    if (a !== panel) panel.focus({ preventScroll: true });
+  }
+
+  // ---- The talk ----
+  let typing = null, seenWatch = null;   // what is being said right now: { done }
+  function stop() { clearTimeout(timer); timer = null; typing = null; if (seenWatch) { seenWatch.disconnect(); seenWatch = null; } }
+  function whenSeen(fn) {   // the desk speaks once its panel is on his screen (he may have scrolled the page past it)
+    const r = panel.getBoundingClientRect();
+    if ((r.bottom > 0 && r.top < window.innerHeight) || typeof IntersectionObserver !== 'function') { fn(); return; }
+    const watch = seenWatch = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting) || seenWatch !== watch) return;
+      watch.disconnect(); seenWatch = null;
+      fn();
+    });
+    watch.observe(panel);
+  }
   function beatKey(id) { return seenKey(id) + ':beat'; }
   function savedBeat(id) {
     if (staff) return memoryBeats.get(beatKey(id)) || 0;
@@ -187,13 +274,13 @@
     if (staff) { if (m.reached || at <= 0) memoryBeats.delete(beatKey(m.id)); else memoryBeats.set(beatKey(m.id), at); return; }
     try { if (m.reached || at <= 0) localStorage.removeItem(beatKey(m.id)); else localStorage.setItem(beatKey(m.id), String(at)); } catch {}
   }
-  function dismiss() {
+  function dismiss(switching) {
     if (!active) return;
     const message = active;
     stop();
     markSeen(message.id);
     active = null;
-    dialog.close();
+    if (!switching) fold();   // another message takes its place: the panel stays
     return message.onClose;
   }
   function closeCard() { dismiss()?.(); }
@@ -204,11 +291,14 @@
     s.className = cls || 'dm-now'; s.textContent = text;
     ui.words.replaceChildren(s);
   }
-  function setPrev(text, who) {   // the line before drifts up and fades; his own words float up too
+  function setPrev(text, who) {   // the line before steps back, smaller, on one line; his own words show there too
     if (!text) { ui.prev.replaceChildren(); return; }
     const s = document.createElement('span');
     s.className = who === 'his' ? 'dm-his' : 'dm-said'; s.textContent = text;
     ui.prev.replaceChildren(s);
+  }
+  function ghosts(box, lines) {   // unseen copies of every beat, so the words keep the height of the longest one
+    box.replaceChildren(...lines.map(t => { const s = document.createElement('span'); s.textContent = t; return s; }));
   }
   function type(text, done) {   // typed like speech; the whole line is laid out first, so nothing jumps
     stop();
@@ -235,32 +325,44 @@
     t.done();
   }
 
+  function answered(m, i) { return m.answered === i; }
+  function asking(m) {   // the desk is asking him something right now: a question beat, its answers, or his reply to it
+    const p = m.phase, last = m.beats.length - 1;
+    if (p === 'all') return realQuestion(m, last) && !answered(m, last);
+    if (p === 'writing' || p === 'sending') {
+      const at = m.back && m.back.phase === 'all' ? last : m.beat;
+      return realQuestion(m, at) && !answered(m, at);
+    }
+    return (p === 'breathing' || p === 'speaking' || p === 'choices') && realQuestion(m, m.beat) && !answered(m, m.beat);
+  }
   function paint() {
     const m = active, p = m.phase, total = m.beats.length;
     const writing = p === 'writing' || p === 'sending', talking = p === 'breathing' || p === 'speaking' || p === 'answering';
-    const reading = p === 'breathing' || p === 'speaking' || p === 'choices';   // the desk's own message is on screen
-    dialog.dataset.phase = p;
-    dialog.toggleAttribute('data-reached', !!m.reached);   // the whole message has been said or shown
-    dialog.classList.toggle('dm-breathing', p === 'breathing' || p === 'waiting');
-    dialog.classList.toggle('dm-speaking', p === 'speaking' || p === 'answering');
+    const reading = p === 'breathing' || p === 'speaking' || p === 'choices';   // the desk's own message is on show
+    panel.dataset.phase = p;
+    panel.toggleAttribute('data-reached', !!m.reached);   // the whole message has been said or shown
+    panel.classList.toggle('dm-breathing', p === 'breathing' || p === 'waiting');
+    panel.classList.toggle('dm-speaking', p === 'speaking' || p === 'answering');
+    panel.classList.toggle('dm-asking', asking(m));   // a quiet ring, and the page below dims a little; an update dims nothing
     show_(ui.ask, (reading || p === 'all') && replies(m));   // Ask a question and Show it all stay up
     ui.ask.disabled = staff;
     show_(ui.staff, staff);
     show_(ui.skip, reading);
     show_(ui.replay, !talking && p !== 'sending' && (m.beat > 0 || m.reached));
-    show_(ui.prev, p !== 'all');
+    show_(ui.past, p !== 'all');
     show_(ui.body, p !== 'all' && !writing);
     show_(ui.all, p === 'all');
     show_(ui.reply, writing);
-    const counting = total > 2 && (p === 'breathing' || p === 'speaking' || p === 'choices');
+    const counting = total > 2 && reading;
     show_(ui.progress, counting);
     if (counting) {
       ui.dots.replaceChildren(...m.beats.map((b, i) => { const d = document.createElement('i'); if (i <= m.beat) d.className = 'dm-on'; return d; }));
       ui.count.textContent = (m.beat + 1) + ' of ' + total;
     }
+    show_(ui.foot, reading || p === 'all');
     show_(ui.prompt, p === 'choices' && !!m.prompt);
     ui.prompt.textContent = m.prompt || '';
-    show_(ui.choices, p === 'choices' || p === 'all');
+    ui.choices.classList.toggle('dm-later', p !== 'choices' && p !== 'all');   // the buttons keep their place while it talks
     show_(ui.more, p === 'waiting' && typeof m.onReply === 'function');
     show_(ui.note, !!m.note && !talking);
     ui.note.textContent = m.note || '';
@@ -285,20 +387,17 @@
   }
   function choicesFor(m, i) {   // after beat i: Continue; a real question gets its answers; the end, Got it
     if (realQuestion(m, i)) return ['Yes', 'No', 'Write back'];
-    return i === m.beats.length - 1 ? ['Got it'] : ['Continue'];   // Ask a question is always up, in the corner
+    return i === m.beats.length - 1 ? ['Got it'] : ['Continue'];   // Ask a question is always up
   }
   function choose(m, labels) {
     ui.choices.replaceChildren(...labels.map((label, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'dm-choice' + (i === 0 && label !== 'Continue' ? ' dm-first' : ''); b.textContent = label;   // Continue stays quiet
+      b.type = 'button'; b.className = 'dm-choice' + (i === 0 && label !== 'Continue' ? ' dm-first' : '') + (label === 'Continue' || label === 'Got it' ? ' dm-go' : '');   // Continue stays quiet
+      b.textContent = label;
       b.disabled = staff && REPLIES.has(label);
       b.addEventListener('click', () => { if (active === m) ACTS[label](m); });
       return b;
     }));
-  }
-  function focusFirst() {
-    const b = ui.choices.querySelector('button:not(:disabled)'), now = document.activeElement;
-    if (b && !ui.choices.hidden && (now === ui.skip || !ui.corner.contains(now))) b.focus({ preventScroll: true });
   }
   function reach(m) {   // this device has been told the whole message
     m.reached = true;
@@ -311,17 +410,18 @@
     stop();
     m.phase = 'breathing'; m.prompt = ''; m.note = '';
     saveBeat(m);
-    if (!ui.corner.contains(document.activeElement)) ui.presence.focus({ preventScroll: true });   // Enter keeps working while it speaks
+    hold();
     if (warm && !reducedMotion.matches) said(warm, 'dm-warm'); else ui.words.replaceChildren();
     paint();
-    const done = () => beatSaid(m);
-    if (reducedMotion.matches) { done(); return; }
-    typing = { done };
-    timer = setTimeout(() => {
-      if (active !== m) return;
+    const done = () => beatSaid(m), turn = typing = { done };
+    const speak = () => {
+      if (active !== m || typing !== turn) return;
+      if (reducedMotion.matches) { done(); return; }
       m.phase = 'speaking'; paint();
       type(m.beats[m.beat], done);
-    }, wait || (warm ? 1000 : 520));
+    };
+    if (reducedMotion.matches) { whenSeen(speak); return; }
+    timer = setTimeout(() => whenSeen(speak), wait || (warm ? 1000 : 520));
   }
   function beatSaid(m) {
     stop();
@@ -334,7 +434,7 @@
     m.prompt = labels[0] === 'Continue' && !intro && realQuestion(m, m.beat + 1) ? 'Make sense?' : '';   // only right before a real question
     choose(m, labels);
     paint();
-    focusFirst();
+    hold();
   }
   function goOn(m) {
     m.continues = (m.continues || 0) + 1;
@@ -343,7 +443,7 @@
     if (m.beat < m.beats.length - 1) m.beat++;
     startBeat(m, warm);
   }
-  function showAll() {   // the whole message as a calm list on the same screen
+  function showAll() {   // the whole message as a calm list, in the same panel
     const m = active;
     if (!m) return;
     stop();
@@ -352,8 +452,7 @@
     m.phase = 'all'; m.prompt = ''; m.note = '';
     choose(m, choicesFor(m, m.beats.length - 1));
     paint();
-    focusFirst();
-    dialog.scrollTop = 0;
+    hold();
   }
 
   function respond(m, words, note, wait) {   // the desk answers him in the same voice, a beat at a time
@@ -361,7 +460,7 @@
     stop();
     m.phase = 'answering'; m.note = note || ''; m.prompt = '';
     paint();
-    if (!ui.corner.contains(document.activeElement)) ui.presence.focus({ preventScroll: true });
+    hold();
     ui.announcement.textContent = lines.join(' ');
     const end = () => {
       stop();
@@ -369,17 +468,17 @@
       if (!m.reached) {   // he asked mid-way: the desk goes on when he taps Continue (one reply per turn)
         m.phase = 'choices'; m.prompt = '';
         choose(m, ['Continue']);
-        paint(); focusFirst();
+        paint(); hold();
         return;
       }
-      if (wait) {   // he stays: a quiet waiting state he can close any time; no composer left open
+      if (wait) {   // he stays: a quiet waiting line he can close any time; no writing area left open
         setPrev(lines[lines.length - 1], 'desk');
         said(WAIT_LINE, 'dm-wait');
         m.phase = 'waiting'; paint();
         return;
       }
       m.phase = 'done'; paint();
-      ui.close.focus({ preventScroll: true });
+      hold();
       timer = setTimeout(() => { if (active === m) closeCard(); }, reducedMotion.matches ? 4000 : 2600);
     };
     const say = i => {
@@ -390,7 +489,7 @@
         said(lines[i]);
         const more = i + 1 < lines.length;
         if (!more && !wait) { end(); return; }
-        typing = { done: more ? () => say(i + 1) : end };   // a short pause, then the next beat or the waiting state
+        typing = { done: more ? () => say(i + 1) : end };   // a short pause, then the next beat or the waiting line
         timer = setTimeout(hurry, more ? 900 : 1600);
       };
       if (reducedMotion.matches) done(); else type(lines[i], done);
@@ -409,7 +508,7 @@
     if (typing) hurry();
     if (active === m && m.phase !== 'writing') write(m);
   }
-  function write(m) {   // just a cursor on the dimmed screen
+  function write(m, quiet) {   // the writing area opens in the panel, under the line it answers (quiet: no keyboard)
     if (staff) return;
     stop();
     m.back = { phase: m.phase, prompt: m.prompt, prev: Array.from(ui.prev.childNodes, n => n.cloneNode(true)) };
@@ -417,27 +516,32 @@
     m.phase = 'writing'; m.error = '';
     paint();
     ui.box.value = m.draft;
+    fitBox();
+    if (quiet) return;
     ui.box.focus({ preventScroll: true });
+    fitSoon();
   }
   function back(m) {
     if (!m || !m.back) return;
     ui.prev.replaceChildren(...m.back.prev);
     m.phase = m.back.phase; m.prompt = m.back.prompt; m.back = null;
     paint();
-    focusFirst();
+    hold();
   }
   async function answer(m, text) {
     if (staff || !m.onReply || m.phase === 'sending') return;
     text = String(text || '').trim();
     if (!text) { ui.box.focus(); return; }
-    if (m.phase !== 'writing') { write(m); ui.box.value = text; }   // a Yes or No: his word floats up like a written reply
+    if (m.phase !== 'writing') { write(m, true); ui.box.value = text; }   // a Yes or No: his word shows like a written reply
     const words = !m.reached && /^(Yes|No)$/.test(text) ? 'Thanks' + you(m) + '. I’ve noted that.' : replyBeats(m);
+    const on = m.back && m.back.phase === 'all' ? m.beats.length - 1 : m.beat;   // the beat his answer belongs to
     m.phase = 'sending'; m.error = ''; paint();
-    ui.close.focus({ preventScroll: true });
+    hold();
     const heard = note => {
       m.sent = true; m.draft = ''; m.back = null;
+      if (realQuestion(m, on)) m.answered = on;
       if (active !== m) return;
-      ui.box.value = '';
+      ui.box.value = ''; fitBox();
       setPrev(text, 'his');
       respond(m, words, note, true);
     };
@@ -447,16 +551,15 @@
     } catch (e) {
       m.error = 'Your reply could not be sent. Try again.';
       m.phase = 'writing';
-      if (active === m) { paint(); ui.box.value = m.draft || text; ui.box.focus(); }
+      if (active === m) { paint(); ui.box.value = m.draft || text; fitBox(); ui.box.focus(); }
     }
   }
 
   function start(message, fromTop) {
-    if (!dialog) build();   // the talk adds itself to the page only when it has something to say
-    const onPreviousClose = active && active !== message ? dismiss() : null;
+    if (!panel) build();   // the talk adds itself to the page only when it has something to say
+    const onPreviousClose = active && active !== message ? dismiss(true) : null;
     stop();
     active = message;
-    const fresh = !dialog.open;   // a fresh open fades in gently, and the mark shows before the first line types
     const from = fromTop || message.reached ? 0 : Math.max((message.beat || 0) - (message.intro ? 1 : 0), savedBeat(message.id));
     message.intro = !from && !marked(introKey());   // the first talk on this device opens with the intro
     message.spoken = message.intro ? message.text : greet(message.name, message.text);   // the intro has just said his name
@@ -464,81 +567,110 @@
     if (!message.beats.length) message.beats = [message.spoken];
     if (message.intro) message.beats.unshift(INTRO(message.name));
     message.beat = message.intro ? 0 : Math.min(from, message.beats.length - 1);
-    Object.assign(message, { reached: false, continues: 0, back: null, note: '', error: '', prompt: '', phase: 'breathing' });
-    ui.full.textContent = (message.intro ? message.beats[0] + ' ' : '') + message.spoken;   // screen readers get the whole message at once
+    Object.assign(message, { reached: false, continues: 0, back: null, note: '', error: '', prompt: '', phase: 'breathing', answered: -1 });
+    const full = (message.intro ? message.beats[0] + ' ' : '') + message.spoken;   // screen readers get the whole message at once
+    clearTimeout(fullTimer);
+    ui.full.textContent = '';
     ui.announcement.textContent = '';
     ui.box.value = message.draft;
+    ghosts(ui.sizer, message.beats);
     setPrev(message.beat > 0 ? message.beats[message.beat - 1] : '', 'desk');
     const time = message.at == null ? NaN : new Date(message.at).getTime();
     ui.status.title = Number.isFinite(time) ? new Date(time).toLocaleString() : '';
     paint();
-    if (!dialog.open) dialog.showModal();
-    ui.presence.focus({ preventScroll: true });
-    dialog.scrollTop = 0;
+    const fresh = unfold();
+    if (focusFree()) panel.focus({ preventScroll: true });
+    fullTimer = setTimeout(() => { if (active === message) ui.full.textContent = full; }, fresh && !still() ? GROW : 60);   // said once it is in
     startBeat(message, '', fresh ? ENTRANCE : 0);
     onPreviousClose?.();
   }
 
-  function trapKeys(event) {
-    if (event.key === 'Escape' && !event.isComposing) {
-      event.preventDefault(); event.stopPropagation(); closeCard(); return;
-    }
-    if (event.key === 'Enter' && typing && !event.isComposing && !event.target.closest('button, textarea')) {
-      event.preventDefault(); hurry(); return;
-    }
-    if (event.key !== 'Tab') return;
-    const controls = Array.from(dialog.querySelectorAll('button, textarea')).filter(c => !c.disabled && c.getClientRects().length);
-    const first = controls[0], last = controls[controls.length - 1], current = document.activeElement;
-    if (event.shiftKey && (current === first || !controls.includes(current))) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && current === last) { event.preventDefault(); first.focus(); }
+  // Keys, when the panel or something in it has his focus: Enter finishes the line being said, then continues; Esc closes.
+  // Nothing is trapped: Tab goes on into the page.
+  function keys(event) {
+    if (event.isComposing || !active) return;
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeCard(); return; }
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target.closest('button, textarea, input, select, a, summary')) return;   // a control answers its own Enter
+    if (typing) { event.preventDefault(); hurry(); return; }
+    const go = ui.choices.querySelector('.dm-go');
+    if ((active.phase === 'choices' || active.phase === 'all') && go && !go.disabled) { event.preventDefault(); go.click(); }
   }
 
+  // His reply: the writing area grows with his words (up to a few lines), and Send stays in view, above the on-screen
+  // keyboard too: whether the browser shrinks only the visible part (iOS, Android Chrome) or the whole page, the page
+  // scrolls just enough to show the writing area's bottom edge with Send.
+  function fitBox() {
+    ui.box.style.height = 'auto';
+    if (ui.box.scrollHeight) ui.box.style.height = ui.box.scrollHeight + 2 + 'px';
+  }
+  function fit() {
+    if (!isOpen() || ui.reply.hidden || document.activeElement !== ui.box) return;
+    ui.actions.scrollIntoView({ block: 'nearest' });
+    const v = window.visualViewport, top = v ? v.offsetTop : 0, bottom = v ? v.offsetTop + v.height : window.innerHeight;
+    const send = ui.actions.getBoundingClientRect(), box = ui.box.getBoundingClientRect();
+    if (send.bottom + 12 > bottom) window.scrollBy(0, send.bottom + 12 - bottom);   // under the keyboard's edge: up
+    else if (box.top - 8 < top) window.scrollBy(0, Math.max(box.top - 8 - top, send.bottom + 12 - bottom));   // the field's top first, Send kept in view
+  }
+  let fitTimer = null;
+  function fitSoon() { clearTimeout(fitTimer); fit(); fitTimer = setTimeout(fit, 320); }   // again once the keyboard is up
+
   function build() {
-    const host = document.createElement('div');   // some host pages style body > dialog
+    const host = document.createElement('div');
     host.innerHTML = `
-      <dialog class="desk-message" aria-label="The desk is talking to you" aria-describedby="desk-message-full" aria-modal="true">
-        <div class="dm-corner">
-          <button type="button" class="dm-ask" hidden>Ask a question</button>
-          <button type="button" class="dm-skip">Show it all</button>
-          <button type="button" class="dm-replay" hidden>Replay</button>
-          <button type="button" class="dm-close" aria-label="Close">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
-        </div>
-        <div class="dm-stage">
-          <div class="dm-presence" tabindex="-1" autofocus>
-            <img class="dm-logo" alt="Appraisal Partners" width="64" height="38">
-            <div class="dm-brand"><span>desk<b>.</b></span><i>Appraisal Partners</i></div>
-          </div>
-          <p class="dm-label dm-status"></p>
-          <p class="dm-sr dm-full" id="desk-message-full"></p>
-          <div class="dm-prev" aria-hidden="true"></div>
-          <div class="dm-body" aria-live="polite" aria-atomic="true"><div class="dm-words" aria-hidden="true"></div><span class="dm-caret" aria-hidden="true" hidden></span><span class="dm-sr dm-announcement"></span></div>
-          <ul class="dm-all" role="list" hidden></ul>
-          <form class="dm-reply" hidden>
-            <label class="dm-sr" for="desk-message-reply">Write back to the desk</label>
-            <textarea class="dm-box" id="desk-message-reply" rows="2" placeholder="Type your reply…"></textarea>
-            <p class="dm-hint">We usually answer in a few minutes. You can close this; your answer will be right here.</p>
-            <div class="dm-actions">
-              <button type="submit" class="dm-send">Send</button>
-              <button type="button" class="dm-back">Back</button>
+      <section class="desk-message" role="region" aria-label="Message from the desk" tabindex="-1" hidden>
+        <div class="dm-card">
+          <div class="dm-head">
+            <div class="dm-presence" aria-hidden="true">
+              <img class="dm-logo" alt="" width="44" height="26">
+              <span class="dm-brand"><b>desk<span>.</span></b><i>Appraisal Partners</i></span>
             </div>
-            <div class="dm-error" role="alert" hidden></div>
-          </form>
-          <div class="dm-note" role="status" hidden></div>
-          <button type="button" class="dm-more" hidden>Add something</button>
-          <div class="dm-progress" aria-hidden="true" hidden><span class="dm-dots"></span><span class="dm-count"></span></div>
-          <div class="dm-prompt" hidden></div>
-          <div class="dm-choices" hidden></div>
-          <p class="dm-staff" hidden></p>
+            <div class="dm-corner">
+              <button type="button" class="dm-replay" hidden>Replay</button>
+              <button type="button" class="dm-close" aria-label="Close">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="dm-stage">
+            <div class="dm-top">
+              <p class="dm-label dm-status"></p>
+              <div class="dm-progress" aria-hidden="true" hidden><span class="dm-dots"></span><span class="dm-count"></span></div>
+            </div>
+            <p class="dm-sr dm-full" id="desk-message-full" aria-live="polite"></p>
+            <div class="dm-past" aria-hidden="true"><div class="dm-prev"></div></div>
+            <div class="dm-body" aria-live="polite" aria-atomic="true"><div class="dm-words" aria-hidden="true"></div><div class="dm-sizer" aria-hidden="true"></div><span class="dm-caret" aria-hidden="true" hidden></span><span class="dm-sr dm-announcement"></span></div>
+            <ul class="dm-all" role="list" hidden></ul>
+            <form class="dm-reply" hidden>
+              <label class="dm-sr" for="desk-message-reply">Write back to the desk</label>
+              <textarea class="dm-box" id="desk-message-reply" rows="2" placeholder="Type your reply…"></textarea>
+              <p class="dm-hint">We usually answer in a few minutes. You can close this; your answer will be right here.</p>
+              <div class="dm-actions">
+                <button type="submit" class="dm-send">Send</button>
+                <button type="button" class="dm-back">Back</button>
+              </div>
+              <div class="dm-error" role="alert" hidden></div>
+            </form>
+            <div class="dm-note" role="status" hidden></div>
+            <button type="button" class="dm-more" hidden>Add something</button>
+            <div class="dm-foot">
+              <div class="dm-prompt" hidden></div>
+              <div class="dm-choices"></div>
+              <div class="dm-links">
+                <button type="button" class="dm-ask" hidden>Ask a question</button>
+                <button type="button" class="dm-skip">Show it all</button>
+              </div>
+            </div>
+            <p class="dm-staff" hidden></p>
+          </div>
         </div>
-      </dialog>`;
-    dialog = host.firstElementChild;
+      </section>`;
+    panel = host.firstElementChild;
     ui = {};
-    for (const name of ['corner', 'ask', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'prev', 'body', 'words', 'caret',
-                         'announcement', 'all', 'reply', 'box', 'actions', 'send', 'back', 'error', 'note', 'progress', 'dots', 'count',
-                         'prompt', 'choices', 'more', 'staff']) ui[name] = dialog.querySelector('.dm-' + name);
+    for (const name of ['card', 'head', 'corner', 'ask', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'past', 'prev', 'body',
+                         'words', 'sizer', 'caret', 'announcement', 'all', 'reply', 'box', 'actions', 'send', 'back', 'error', 'note', 'progress',
+                         'dots', 'count', 'foot', 'prompt', 'choices', 'more', 'staff']) ui[name] = panel.querySelector('.dm-' + name);
     ui.logo.src = logo;
     ui.staff.textContent = STAFF_NOTE;
     ui.close.addEventListener('click', closeCard);
@@ -546,7 +678,7 @@
     ui.skip.addEventListener('click', showAll);
     ui.replay.addEventListener('click', () => { if (active) start(active, true); });
     ui.body.addEventListener('click', hurry);
-    ui.box.addEventListener('input', () => { active.draft = ui.box.value; });
+    ui.box.addEventListener('input', () => { if (active) active.draft = ui.box.value; fitBox(); fit(); });
     ui.box.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); answer(active, ui.box.value); }
     });
@@ -564,33 +696,25 @@
     });
     ui.send.addEventListener('mousedown', event => event.preventDefault());
     ui.send.addEventListener('click', event => { event.preventDefault(); sendNow(); });
-    // Send stays on screen above the on-screen keyboard, whether the browser shrinks only what is visible (iOS, Android
-    // Chrome) or the whole page: the talk fits the visible part, and Send is scrolled into view there.
-    const viewport = window.visualViewport;
-    const fit = () => {
-      const typing = dialog.open && !ui.reply.hidden && document.activeElement === ui.box;
-      const squeezed = typing && !!viewport && viewport.height < window.innerHeight - 60;
-      dialog.style.top = squeezed ? viewport.offsetTop + 'px' : '';
-      dialog.style.height = squeezed ? viewport.height + 'px' : '';
-      if (typing) ui.actions.scrollIntoView({ block: 'nearest' });
-    };
-    if (viewport) { viewport.addEventListener('resize', fit); viewport.addEventListener('scroll', fit); }
-    window.addEventListener('resize', fit);
-    ui.box.addEventListener('focus', () => setTimeout(fit, 300));
-    ui.box.addEventListener('blur', () => setTimeout(fit, 300));
+    // Send in view: when the keyboard comes up or goes, or the window changes size (never on his own scrolling)
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fitSoon);
+    window.addEventListener('resize', fitSoon);
+    ui.box.addEventListener('focus', fitSoon);
     ui.back.addEventListener('click', () => back(active));
     ui.more.addEventListener('click', () => { if (active) write(active); });
-    dialog.addEventListener('keydown', trapKeys);
-    dialog.addEventListener('cancel', event => { event.preventDefault(); closeCard(); });
-    reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) hurry(); });
-    document.body.append(host);
+    panel.addEventListener('keydown', keys);
+    reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) { hurry(); if (motion) motion.finish(); } });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(follow).observe(ui.card);
+    put();
   }
 
-  // the record, the logo and the view (staff: true for a staff view); the talk itself is built on first show
-  function mount({ logoSrc = defaultLogo, storageKey: key, staff: staffView = false }) {
+  // the record, the logo, the view (staff: true for a staff view) and where the panel goes (place(panel) puts it in the
+  // page: under the header, at the top of the page's column); the talk itself is built on first show
+  function mount({ logoSrc = defaultLogo, storageKey: key, staff: staffView = false, place: where = null }) {
     if (typeof key !== 'string' || !key) throw new TypeError('DeskMessage needs a storageKey.');
     if (switchingScope) return;
     logo = logoSrc;
+    if (typeof where === 'function') place = where;
     if (ui) ui.logo.src = logo;
     if (storageKey !== key || staff !== !!staffView) {
       switchingScope = true;   // an outgoing close callback may try to show its next queued message
@@ -620,5 +744,5 @@
     if (message) start(message);
   }
 
-  window.DeskMessage = { mount, show, replay, isSeen, canonicalId };
+  window.DeskMessage = { mount, show, replay, isSeen, isOpen, canonicalId };
 })();

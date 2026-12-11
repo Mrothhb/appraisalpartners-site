@@ -118,8 +118,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* The line after his final Approve: the page's .status text, placed under the order's meta line */
 .row > .status { grid-column: 1; }
 @media (max-width: 600px) { .row > .status { grid-column: 1 / -1; } }
-/* The desk message card keeps the approved mockup's own text rendering, not this page's antialiased smoothing */
-dialog.desk-message { -webkit-font-smoothing: auto; }
+/* The desk talk's panel: at the top of the page's column, under the header */
+body > .desk-message { width: calc(100% - 2 * var(--gutter)); max-width: calc(720px - 2 * var(--gutter)); margin: var(--s-6) auto 0; }
 .foot-note { margin-top: var(--s-4); font-size: 15px; color: var(--ink-2); }
 
 
@@ -1305,7 +1305,7 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
   function talkReady() {   // the played record, mounted once; the talk adds itself to the page only when it speaks
     var D = window.DeskMessage;
     if (!D || typeof D.canonicalId !== "function" || !marksRead()) return null;
-    if (!talkReady.on) { talkReady.on = true; D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2" }); }
+    if (!talkReady.on) { talkReady.on = true; D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", place: function (panel) { $("main").before(panel); } }); }
     return D;
   }
   function talkId(m) { return window.DeskMessage.canonicalId(m.order || "", m.at, m.text); }   // the name its form gives it too
@@ -1344,10 +1344,10 @@ function previewOnly() { var tag = document.getElementById("preview-tag"); if (t
         shownReply(m, shownKey); deskCard();
       }
     });
-    box = document.querySelector("dialog.desk-message");
-    if (!box || !box.open) { cardOpen = false; return; }
+    box = document.querySelector(".desk-message[data-open]");
+    if (!box) { cardOpen = false; return; }
     function typedOut() {   // the whole text has been shown: typed to the end, Show it all, or reduced motion
-      if (!cardOpen || !box.open || !box.hasAttribute("data-reached")) return false;
+      if (!cardOpen || !box.hasAttribute("data-open") || !box.hasAttribute("data-reached")) return false;
       shownReply(m, shownKey);
       return true;
     }

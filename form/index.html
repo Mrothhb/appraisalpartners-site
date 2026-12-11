@@ -1175,7 +1175,7 @@ section#feedback li b.staff { color: var(--ink); }
 #feedback-earlier > summary { margin: 0 0 var(--s-3); }
 /* One-button mode (prefill.mode "one-button"): the same page with fewer parts on show. Each rule needs the
    data-one-button attribute, which the page sets only for that mode, so no other form is touched. */
-html[data-one-button] .wrap > :not(header, #main, .foot) { display: none !important; }
+html[data-one-button] .wrap > :not(header, #main, .foot, .desk-message) { display: none !important; }
 html[data-one-button="start"] #main > :not(#order, #feedback, #action, #talk-pin),
 html[data-one-button="start"] #order > :not(.order-head),
 html[data-one-button="start"] #order .order-head > :not(h1),
@@ -5811,7 +5811,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // One at a time: a notice that is up waits until the talk closes, and a "not started" notice is skipped when the talk
   // has just said the same thing. While the page settles before the talk (talkPending), the "not started" notice waits too.
   var talkHeld = [], prestartAfterTalk = false, talkSaid = "", talkPending = false;
-  function talkOpen() { return !!document.querySelector("dialog.desk-message[open]"); }
+  function talkOpen() { return !!document.querySelector(".desk-message[data-open]"); }
   function firstName() {
     var n = [(F.prefill || {}).first_name, F.first_name, O.first_name].filter(function (x) { return typeof x === "string" && x.trim(); })[0];
     return n ? n.trim().split(/\s+/)[0] : "";
@@ -5839,7 +5839,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return deskCardFiles().then(function (card) {
       if (!card || typeof card.canonicalId !== "function" || talkViewer() !== viewer || talkOpen()) return false;
       var staff = viewer === "staff";
-      card.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", staff: staff });
+      card.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", staff: staff, place: talkPlace });
       var code = O.code || D.slug || "form", id = card.canonicalId(code, e.at, e.text);
       var legacy = staff ? [] : [{ storageKey: "deskmsg:" + code, id: e.id || (e.re || "") + "@" + e.at }];   // the old key on this device
       if (!again && card.isSeen(id, legacy)) return false;
@@ -5848,6 +5848,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         onReply: staff ? null : deskCardReply, onClose: talkClosed, force: !!again });
       return talkOpen();
     });
+  }
+  function talkPlace(panel) {   // the talk's panel: right under the header, at the top of the page's column, in its flow
+    var head = document.querySelector(".wrap > header");
+    if (head) head.after(panel); else $("main").before(panel);
   }
   // The page settles first, about a second, and the talk never opens over a field he is typing in.
   function deskCardOpen() {

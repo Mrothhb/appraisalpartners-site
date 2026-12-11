@@ -109,8 +109,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .row .act .dl:hover { color: var(--primary-hover); }
 .row .act .tk { font: 600 15px/1.4 var(--font); color: var(--primary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }   /* the quiet marker: what waits on its form */
 .row .act .tk:hover { color: var(--primary-hover); }
-/* The desk talk keeps its own text rendering, not this page's antialiased smoothing */
-dialog.desk-message { -webkit-font-smoothing: auto; }
+/* The desk talk's panel: at the top of the page's column, under the header */
+body > .desk-message { width: calc(100% - 2 * var(--gutter)); max-width: calc(720px - 2 * var(--gutter)); margin: var(--s-6) auto 0; }
 @media (max-width: 600px) {
   .row { grid-template-columns: minmax(0, 1fr) fit-content(40%); gap: 2px var(--s-3); padding: 10px 12px; }
   .row .meta { grid-column: 1 / -1; }
@@ -1206,9 +1206,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function talkReady() {   // the played record, mounted for this view; the talk adds itself to the page only when it speaks
     var D = window.DeskMessage, viewer = talkViewer();
     if (!D || typeof D.canonicalId !== "function" || !viewer) return null;
-    if (talkReady.as !== viewer) { talkReady.as = viewer; D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", staff: viewer === "staff" }); }
+    if (talkReady.as !== viewer) { talkReady.as = viewer; D.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", staff: viewer === "staff", place: talkPlace }); }
     return D;
   }
+  function talkPlace(panel) { $("main").before(panel); }   // the talk's panel: under the header, above the page's column, in its flow
   function talkId(m) { return window.DeskMessage.canonicalId(m.order || "", m.at, m.text); }   // the name its form gives it too
   function shownReply(m) {   // a reply he has seen in the talk is read, the same way as in the open message box
     if (!marksRead()) return;
@@ -1246,11 +1247,11 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         deskCard();
       }
     });
-    box = document.querySelector("dialog.desk-message");
-    if (!box || !box.open) { cardOpen = false; return; }
+    box = document.querySelector(".desk-message[data-open]");
+    if (!box) { cardOpen = false; return; }
     if (!customer) return;   // a staff view marks nothing read
     function typedOut() {   // the whole text has been shown: typed to the end, Show it all, or reduced motion
-      if (!cardOpen || !box.open || !box.hasAttribute("data-reached")) return false;
+      if (!cardOpen || !box.hasAttribute("data-open") || !box.hasAttribute("data-reached")) return false;
       shownReply(m);
       return true;
     }
