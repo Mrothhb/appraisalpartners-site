@@ -134,7 +134,8 @@ a:hover { color: var(--primary-hover); text-decoration-color: currentColor; }
 header { display: flex; align-items: center; gap: var(--s-3); height: var(--bar-h); margin: 0 0 var(--gap); color: #fff; }
 header svg { width: 52px; height: 30.5px; flex: none; }
 header svg path { fill: #e8eae6; } header svg path[fill^="url"] { fill: #96aac4; }
-header > div { display: flex; align-items: baseline; gap: var(--s-4); min-width: 0; }
+header > div, header > a.home > div { display: flex; align-items: baseline; gap: var(--s-4); min-width: 0; }
+header > a.home { display: flex; align-items: center; gap: var(--s-3); min-width: 0; color: inherit; text-decoration: none; }   /* the logo goes back to his Orders page */
 .brand { font: 700 20px/1.2 var(--font); color: #fff; letter-spacing: 0; white-space: nowrap; }
 .sub { color: #fff; font-size: 15px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .conn { margin-left: auto; max-width: 42%; font-size: 13px; font-weight: 600; line-height: 1.35; color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
@@ -605,7 +606,7 @@ fieldset:disabled .line input[type="text"], fieldset:disabled .line textarea { b
   .line.wide .taps { flex-direction: column; align-items: stretch; } .line.wide .tap { width: 100%; }
   .comp .rate { margin-left: 0; } .comp .rate .lbl { width: 100%; }
   .order > .order-fact:nth-of-type(2) { font-size: 22px; }
-  header > div { flex-direction: column; align-items: flex-start; gap: 0; }
+  header > div, header > a.home > div { flex-direction: column; align-items: flex-start; gap: 0; }
   .sub { font-size: 13px; }
   .history summary { font-size: 19px; padding-left: var(--s-5); }
   .history ul { padding: var(--s-5) var(--s-5) var(--s-5) calc(var(--s-5) + 1.2em); }
@@ -1147,7 +1148,7 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
 #prestart button:focus-visible { outline: 3px solid #262626; outline-offset: 3px; }
 
 /* header lockup: desk, Appraisal Partners */
-header > div { flex-direction: column; align-items: flex-start; gap: 0; }
+header > div, header > a.home > div { flex-direction: column; align-items: flex-start; gap: 0; }
 header .brand { font: 700 27px/1.05 var(--display); }
 header .sub { font: italic 400 11px/1.05 var(--font); color: #cfe0f0; letter-spacing: .3px; }
 .start-page header .brand { font-size: 22px; }
@@ -5721,8 +5722,22 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (next) line.append(el("a", { href: next, text: "New order on your portal page" }), ".");
     else if (!here) { var mail = el("a", { text: "desk@aandap.com" }); mail.setAttribute("href", "mailto:desk@aandap.com"); line.append(mail, "."); }
   }
+  // The logo goes back to his Orders page (Matt 12-11), when the form knows it (house_prompts.new_order_link). A staff
+  // view keeps its staff mark on the way; a shared or recipient-tagged copy (a lender's, an AMC's) never gets the link.
+  function paintHome() {
+    var head = document.querySelector(".wrap > header");
+    if (!head || head.querySelector("a.home") || INLINE) return;
+    var q = new URLSearchParams(location.search), link = newOrderLink();
+    if (!link || q.has("r") || q.get("view") === "shared") return;
+    var logo = $("logo"), words = logo && logo.nextElementSibling;
+    if (!logo || !words || logo.parentNode !== head) return;
+    var a = el("a", { cls: "home", href: link.replace(/#new$/, (ACTOR || q.has("desk") ? "&desk" : "") + "#orders") });
+    a.setAttribute("aria-label", "Your orders");
+    head.insertBefore(a, logo); a.append(logo, words);
+  }
   function paintFeedback() {
     if (!state) return;
+    paintHome();
     paintTalkPin();
     var live = feedbackHome();
     $("feedback").hidden = !online || readOnly || !!talkViewer();   // a pilot form: the desk's talk at the top is where he writes
