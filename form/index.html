@@ -5727,11 +5727,21 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function paintHome() {
     var head = document.querySelector(".wrap > header");
     if (!head || head.querySelector("a.home") || INLINE) return;
-    var q = new URLSearchParams(location.search), link = newOrderLink();
-    if (!link || q.has("r") || q.get("view") === "shared") return;
+    var q = new URLSearchParams(location.search);
+    if (q.has("r") || q.get("view") === "shared") return;
+    var staff = !!ACTOR || q.has("desk"), href = "", hp = D.house_prompts || {};
+    try { staff = staff || sessionStorage.getItem("aap-desk-tab") === "1" || localStorage.getItem("aap-desk-device") === "1"; } catch (e) {}
+    var own = [hp.orders_link, newOrderLink()].filter(function (x) {   // his Orders page, as the desk gave it to this form
+      return typeof x === "string" && /^https:\/\/appraisalpartners\.net\/orders\/\?t=[A-Za-z0-9_-]{16,80}(?:#orders|#new)?$/.test(x);
+    })[0];
+    if (own) href = own.replace(/#(?:orders|new)$/, "") + (staff ? "&desk" : "") + "#orders";
+    else if (!staff) {   // his own device that has opened his Orders page before: that page (never on a staff device)
+      try { if (localStorage.getItem("aap-orders-token")) href = "../orders/#orders"; } catch (e) {}
+    }
+    if (!href) return;
     var logo = $("logo"), words = logo && logo.nextElementSibling;
     if (!logo || !words || logo.parentNode !== head) return;
-    var a = el("a", { cls: "home", href: link.replace(/#new$/, (ACTOR || q.has("desk") ? "&desk" : "") + "#orders") });
+    var a = el("a", { cls: "home", href: href });
     a.setAttribute("aria-label", "Your orders");
     head.insertBefore(a, logo); a.append(logo, words);
   }
