@@ -5920,6 +5920,43 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     try { if (localStorage.getItem("aap-desk-device") === "1") return "staff"; } catch (e) { sure = false; }
     return sure ? "customer" : "";
   }
+  // Read receipts, from a server that keeps them by each note's exact key (the same key and the same receipt as on his
+  // Orders page). Every full read lists the desk notes on this form it keeps receipts for (available_reply_keys), the ones
+  // he has read (seen_keys) and when he first read each (seen). A note he has read, on any device and on either page,
+  // never asks again and is never new in a staff view; his own talk posts each note he reads to its end; a staff view's
+  // Earlier notes say Read 10:32 AM or Not read yet. A server without the lists keeps no receipts: none of this does
+  // anything, and the page reads and posts exactly as before.
+  var exact = null, reads = null;
+  function takeExact(r) {   // never in the way of the read itself
+    if (!r || !r.form) return;   // only a full read of the form says
+    try {
+      exact = Array.isArray(r.available_reply_keys) && Array.isArray(r.seen_keys) ? { offered: new Set(r.available_reply_keys),
+        seen: new Set(r.seen_keys), at: r.seen && typeof r.seen === "object" && !Array.isArray(r.seen) ? r.seen : {} } : null;
+      if (reads) reads.take(exact);
+    } catch (e) { exact = null; }
+  }
+  function exactKey(e) {   // the server's key for a desk note on this form (its order, exact time, words and id)
+    var card = window.DeskMessage, code = String((F.order && F.order.code) || O.code || "");
+    return card && typeof card.readKey === "function" && code && e ? card.readKey(code, e) : "";
+  }
+  function receiptOf(key) {   // a staff view's receipt for a note: { read, at }, or null when the server keeps none for it
+    if (!exact || !key || !exact.offered.has(key)) return null;
+    var at = exact.at[key];
+    return { read: exact.seen.has(key), at: typeof at === "string" && Number.isFinite(Date.parse(at)) ? at : null };
+  }
+  // His own view only (no desk sign, no tag, no shared view, not a one-file copy): the talk posts each note he reads to
+  // its end, by key, and the next read confirms it.
+  function ownForm() { return talkViewer() === "customer" && !INLINE && !R && !ACTOR && !new URLSearchParams(location.search).has("view"); }
+  function readsFor(card) {
+    if (!reads && ownForm() && card && typeof card.receipts === "function") {
+      reads = card.receipts({ send: function (keys) {
+        if (!ownForm()) return Promise.resolve();
+        return post(JSON.stringify({ t: T, actor: "customer", seen: { surface: "form", keys: keys } })).catch(function () {}).then(function () { return read(); });
+      } });
+      reads.take(exact);
+    }
+    return reads;
+  }
   function deskCardFiles() {
     if (!deskCard.loading) deskCard.loading = new Promise(function (resolve) {
       if (window.DeskMessage) return resolve(window.DeskMessage);
@@ -5965,9 +6002,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       talkMount(card, staff);
       var code = O.code || D.slug || "form", id = card.canonicalId(code, e.at, e.text);
       var legacy = staff ? [] : [{ storageKey: "deskmsg:" + code, id: e.id || (e.re || "") + "@" + e.at }];   // the old key on this device
-      if (!again && card.isSeen(id, legacy)) { talkIdle(card, staff); return false; }
+      var key = exactKey(e), own = !staff && readsFor(card);
+      // Read already: on this device, or (the server's receipt) on any device or his Orders page; in a staff view too
+      if (!again && ((exact && key && exact.seen.has(key)) || card.isSeen(id, legacy))) { talkIdle(card, staff); return false; }
       talkSaid = e.text; talkHold();
       card.show({ id: id, legacy: legacy, text: e.text, at: e.at, name: firstName(), question: !!e.question,
+        onRead: own ? function (shown) { own.read(key, shown); } : null,   // read to its end: the server gets it by key
+        receipt: staff ? function () { return receiptOf(key); } : null,   // a staff view: Read 10:32 AM, or Not read yet
         onReply: staff ? null : deskCardReply, onClose: talkClosed, onLater: talkClosed, force: !!again, ask: !again });
       talkIdle(card, staff);   // the desk is always here: after the note (or on Not now) its quiet line stays
       return talkOpen() || !!document.querySelector(".desk-message.dm-new");   // reading it, or asking him to
@@ -5976,7 +6017,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // v3 (Matt 12-11): on a pilot form the desk is always there. With nothing new it says so and offers to take a question;
   // the Messages card is gone (the talk is the one place), and its conversation lives under "Earlier notes".
   function talkMount(card, staff) {
-    card.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", staff: staff, place: talkPlace, history: talkThread });
+    card.mount({ logoSrc: "../assets/aap-mark-light.svg", storageKey: "deskmsg:v2", staff: staff, place: talkPlace, history: talkEarlier });
+  }
+  function talkEarlier() {   // Earlier notes: the conversation; in a staff view each desk note also says whether he has read it
+    var thread = talkThread();
+    if (talkViewer() !== "staff" || !exact) return thread;
+    var marks = {};   // by its time and words; two notes alike in both say nothing
+    deskEntries().forEach(function (e) { var at = e.at + "\n" + e.text; marks[at] = at in marks ? null : receiptOf(exactKey(e)); });
+    return thread.map(function (m) { var r = m.kind && marks[m.at + "\n" + m.text]; return r ? Object.assign({}, m, { read: r }) : m; });
   }
   function talkIdle(card, staff) {
     if (!card || typeof card.idle !== "function") return;
@@ -6360,7 +6408,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (viaScript) return jsonp(extra);
     return fetch(API + "?t=" + encodeURIComponent(T) + "&client=2" + extra, { credentials: "omit", cache: "no-store", signal: signal })
       .then(function (r) { return r.json(); })
-      .then(function (r) { if (r && r.ok) { chatBootstrap = r.chat || chatBootstrap; return r; } throw { code: (r && r.error) || "bad_reply" }; },
+      .then(function (r) { if (r && r.ok) { takeExact(r); chatBootstrap = r.chat || chatBootstrap; return r; } throw { code: (r && r.error) || "bad_reply" }; },
             function () { if (signal && signal.aborted) throw {}; viaScript = true; return jsonp(extra); });
   }
   function jsonp(extra) {
@@ -6370,7 +6418,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       function end(r) {
         clearTimeout(t); s.remove();
         if (r) delete window[cb]; else window[cb] = function () { delete window[cb]; };   // a late reply clears itself
-        if (r && r.ok) { chatBootstrap = r.chat || chatBootstrap; resolve(r); } else reject({ code: r && r.error });
+        if (r && r.ok) { takeExact(r); chatBootstrap = r.chat || chatBootstrap; resolve(r); } else reject({ code: r && r.error });
       }
       window[cb] = end;
       s.onerror = function () { end(null); };

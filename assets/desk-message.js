@@ -61,6 +61,23 @@
     const words = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 2000);
     return String(order == null ? '' : order).trim() + '|' + minute + '|' + hash(words);
   }
+  // A note's read key on the server (replyReadKey_, word for word): the order it belongs to ('' for a general note), its
+  // exact time (the original instant a mirrored copy carries in source_at), its words and its id. '' when it has none.
+  function readKey(scope, row) {
+    const t = row ? Date.parse(row.source_at || row.at) : NaN;
+    if (!Number.isFinite(t) || typeof row.text !== 'string' || !row.text) return '';
+    const parts = [scope, t, row.text];
+    if (typeof row.id === 'string' && row.id) parts.push(row.id);
+    const text = JSON.stringify(parts);
+    let a = 0x811c9dc5, b = 0x9747b28c;
+    for (let i = 0; i < text.length; i++) {
+      const n = text.charCodeAt(i);
+      a = Math.imul(a ^ n, 0x01000193);
+      b = Math.imul(b ^ n, 0x5bd1e995);
+      b ^= b >>> 13;
+    }
+    return 'd:' + (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36);
+  }
   function keyIn(scope, id) { return scope + ':' + encodeURIComponent(String(id)); }
   function seenKey(id) { return keyIn(storageKey, id); }
   function marked(key) {
@@ -407,6 +424,23 @@
     ui.status.replaceChildren();
     if (m.isAsk) { const b = document.createElement('b'); b.className = 'dm-new-label'; b.textContent = 'New from the desk'; ui.status.append(b, ' · '); }
     ui.status.append(syn ? AI : LABEL + (p === 'speaking' || p === 'answering' ? 'writing to you' : stamp(m.at) || 'just now'));
+    if (!syn) receiptIn(ui.status, m.receipt);
+  }
+  // A staff view only: whether he has read this note, from the server's receipt. { read, at } (at: the first read, or
+  // none for a receipt kept before read times were); null or absent: no receipt is known for it, so nothing shows.
+  function receiptWords(r) {
+    if (typeof r === 'function') { try { r = r(); } catch { r = null; } }
+    if (!staff || !r || typeof r !== 'object') return '';
+    if (!r.read) return 'Not read yet';
+    const t = when(r.at);
+    return t ? 'Read ' + t : 'Read';
+  }
+  function receiptIn(line, r) {   // after the line's own words, in its own (label) style
+    const words = receiptWords(r);
+    if (!words) return;
+    const s = document.createElement('span');
+    s.className = 'dm-receipt'; s.textContent = ' · ' + words;
+    line.append(s);
   }
 
   // Continue only moves the talk on; it never approves, starts or pays for anything (those stay the page's own buttons).
@@ -439,11 +473,28 @@
       return b;
     }));
   }
-  function reach(m) {   // this device has been told the whole message
+  function reach(m, tapped) {   // this device has been told the whole message
     m.reached = true;
     saveBeat(m);
     markSeen(m.id);
     if (m.intro) markIntro();
+    // Read to its end: his own page records the read (it is sent once). Show it all and Got it are his own taps; a note
+    // that types itself out to the end counts only while he is on the page (not in another app or tab). Never a staff
+    // view, the idle line or the ask; Not now and Hide part way never get here.
+    const here = tapped || (document.visibilityState === 'visible' && (typeof document.hasFocus !== 'function' || document.hasFocus()));
+    if (here && !staff && !synthetic(m) && typeof m.onRead === 'function') { try { m.onRead(() => endShown(m)); } catch {} }
+  }
+  // He can still see this note's end: it is the note on show, at its last part or shown in full, on his screen and not
+  // covered (an open box over the page), on a page in view. A read the server has not confirmed is sent again only then.
+  function endShown(m) {
+    if (active !== m || !m.reached || !panel || document.visibilityState !== 'visible') return false;
+    const end = m.phase === 'all' ? ui.all.lastElementChild : m.phase === 'choices' && m.beat === m.beats.length - 1 ? ui.words : null;
+    if (!end || !end.isConnected) return false;
+    const r = end.getBoundingClientRect(), left = Math.max(0, r.left), right = Math.min(window.innerWidth, r.right);
+    const top = Math.max(0, r.top), bottom = Math.min(window.innerHeight, r.bottom);
+    if (right <= left || bottom <= top) return false;
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return !!hit && end.contains(hit);
   }
 
   function startBeat(m, warm, wait) {   // a breath of presence, then the beat
@@ -489,7 +540,7 @@
     const m = active;
     if (!m) return;
     stop();
-    reach(m);
+    reach(m, true);
     ui.all.replaceChildren(...m.beats.map(b => { const li = document.createElement('li'); li.textContent = b; return li; }));
     m.phase = 'all'; m.prompt = ''; m.note = '';
     choose(m, choicesFor(m, m.beats.length - 1));
@@ -545,7 +596,8 @@
         : 'It takes a few minutes or less. No need to watch this page: come back when you’re ready, and your answer will be waiting right here.'];
   }
   function gotIt(m) {
-    if (idleConf) { reach(m); finish(); return; }   // always there: back to the quiet line, no extra words
+    if (idleConf) { reach(m, true); finish(); return; }   // always there: back to the quiet line, no extra words
+    if (!staff && !synthetic(m) && typeof m.onRead === 'function') { try { m.onRead(() => endShown(m)); } catch {} }   // his tap: he has read it
     setPrev(m.beats[m.beats.length - 1], 'desk'); respond(m, 'Great' + you(m) + '. I’m right here if you need me.');
   }
   function ask(m) {   // Ask a question, any time: the line being said finishes first, then the writing area opens
@@ -735,6 +787,7 @@
         const li = document.createElement('li'), head = document.createElement('span'), who = document.createElement('b');
         head.className = 'dm-history-who'; who.textContent = e.who || 'Desk'; head.append(who);
         const t = when(e.at); if (t) head.append(' · ' + t);
+        receiptIn(head, e.read);   // a staff view: Read 10:32 AM, or Not read yet
         const text = document.createElement('span');
         text.className = 'dm-history-text'; text.textContent = String(e.text).replace(AI_SENTENCE, '$1').trim();
         li.append(head, text);
@@ -891,7 +944,9 @@
   // legacy: [{ storageKey, id }], the keys an older copy of the talk marked this message under.
   // ask: a new note on an always-there page first asks "Read it now?"; onLater: he put it off (Not now,
   // or Hide part way): it stays unread.
-  function show({ id, text, at, onReply, onClose, onLater, name, question, force = false, legacy, ask = false }) {
+  // onRead(shown): he has read it to its end (his own page posts the read; shown() says whether he can still see its end);
+  // receipt: a staff view's { read, at } for it, or a function that returns the latest.
+  function show({ id, text, at, onReply, onClose, onLater, onRead, receipt, name, question, force = false, legacy, ask = false }) {
     if (switchingScope) return;
     if (!storageKey) throw new Error('Mount DeskMessage before showing a message.');
     if (id == null || id === '' || typeof text !== 'string') return;
@@ -900,7 +955,8 @@
     if (!force && message && (message === active || (active && active.isAsk && active.target === message))) return;
     if (!message) { message = { id, draft: '', sent: false, error: '', beat: 0 }; messages.set(id, message); }
     const first = typeof name === 'string' && /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{0,23}$/.test(name.trim()) ? name.trim() : '';
-    Object.assign(message, { text, at, onReply, onClose, onLater: typeof onLater === 'function' ? onLater : null, name: first, question: !!question });
+    Object.assign(message, { text, at, onReply, onClose, onLater: typeof onLater === 'function' ? onLater : null, name: first, question: !!question,
+      onRead: typeof onRead === 'function' ? onRead : null, receipt: receipt || null });
     if (!force && isSeen(id, legacy)) return;   // recorded even when suppressed, so the page can replay it
     if (ask && !force) {
       if (!panel) build();
@@ -921,5 +977,54 @@
 
   function isTalking() { return !!active && !synthetic(active); }   // a note is being read (not the idle line, ask or quiet line)
 
-  window.DeskMessage = { mount, show, idle, replay, isSeen, isOpen, isTalking, canonicalId };
+  // ---- Read receipts: his own page tells the server which notes he has read to its end ----
+  // Made only for his own view (never a staff view, a tagged link or a shared view). take(server) after every full read
+  // of the page: { offered: Set, seen: Set } from the server (the keys it keeps receipts for, and the ones he has read),
+  // or null: this server keeps no receipts, so nothing is ever sent. read(key, shown): he has read that note to its end,
+  // and shown() says whether he can still see its end. The keys go out together through send(keys) (the page posts them,
+  // then reads the page again and hands the result to take). A busy or unconfirmed post is no proof the read was kept, and
+  // a read is sent again only while he can still see that note's end (the server's rule): a key still unconfirmed is
+  // tried again 15 s later, at most three times a visit, and goes only if its end is on his screen then (or when it is
+  // next). A note he has closed or moved away from never sends a late read; nothing is kept on the device for a later visit.
+  const READS_TRIES = 3, READS_WAIT = 20000;
+  function receipts({ send }) {
+    const tries = new Map(), here = new Map();   // here: this visit's reads, key -> shown()
+    const held = new Set();   // read while a post or retry was out: it goes later only if he can still see its end
+    let server = null, busy = false, timer = null;
+    const open = k => !!server && server.offered.has(k) && !server.seen.has(k);
+    const waiting = k => open(k) && (tries.get(k) || 0) < READS_TRIES;
+    const shown = k => { try { const f = here.get(k); return typeof f === 'function' && !!f(); } catch { return false; } };
+    // the first time as soon as he has read it; a read that had to wait (held), and every retry, only while its end is on his screen
+    function due() { return Array.from(here.keys()).filter(k => waiting(k) && ((!tries.has(k) && !held.has(k)) || shown(k))).slice(0, 128); }
+    function flush() {
+      if (busy || timer || !server) return;
+      const keys = due();
+      if (!keys.length) return;
+      busy = true;
+      keys.forEach(k => tries.set(k, (tries.get(k) || 0) + 1));
+      let wait = null;   // a post or read that never answers frees the next try
+      Promise.race([Promise.resolve().then(() => send(keys)), new Promise((_, no) => { wait = setTimeout(no, READS_WAIT); })]).catch(() => {}).then(() => {
+        clearTimeout(wait);
+        busy = false;
+        const left = Array.from(here.keys()).filter(waiting);
+        if (left.some(k => !tries.has(k))) flush();   // read while that one was out: it goes now
+        else if (left.length) timer = setTimeout(() => { timer = null; flush(); }, 15000);   // unconfirmed: again, if he still sees it
+      });
+    }
+    function take(state) {
+      server = state && state.offered instanceof Set && state.seen instanceof Set ? state : null;
+      if (!server) return;
+      here.forEach((f, k) => { if (!open(k)) here.delete(k); });   // confirmed, or no longer his to read: off the list
+      flush();
+    }
+    function read(key, seen) {
+      if (!key || !open(key)) return;
+      here.set(key, typeof seen === 'function' ? seen : null);   // the latest way to tell whether he still sees it
+      if (busy || timer) held.add(key); else held.delete(key);   // a post is out: this one waits, and must still be in view when it goes
+      flush();
+    }
+    return { take, read };
+  }
+
+  window.DeskMessage = { mount, show, idle, replay, isSeen, isOpen, isTalking, canonicalId, readKey, receipts };
 })();

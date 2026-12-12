@@ -858,7 +858,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       try { var e = JSON.parse(answers[k]); if (e && e.text) all.push({ at: e.at, who: "customer", text: e.text, key: k, order: "" }); } catch (x) {}
     });
     ((r.form && r.form.log) || []).forEach(function (e) {
-      if (e && e.what === "reply" && e.text) all.push({ at: e.at, who: e.who || "desk", text: e.text, order: "", re: e.re || "", id: e.id, by: e.by, ack: acknowledgement(e), placeholder: e.placeholder, handoff: !!e.handoff });
+      if (e && e.what === "reply" && e.text) all.push({ at: e.at, who: e.who || "desk", text: e.text, order: "", re: e.re || "", id: e.id, by: e.by, ack: acknowledgement(e), placeholder: e.placeholder, handoff: !!e.handoff, source_at: e.source_at });
     });
     return all;
   }
@@ -963,7 +963,35 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     while (upto && i < list.length && upto.t === list[i].t) upto = list.filter(function (x) { return x.t < list[i].t; }).pop() || null;
     return upto;
   }
+  // Read receipts, from a server that keeps them by each note's exact key. On every read it lists the desk notes it keeps
+  // receipts for (available_reply_keys), the ones he has read (seen_keys) and when he first read each (seen). A note he
+  // has read, on any device and on this page or its form, is read here in every view; his own talk posts each note he
+  // reads to its end (reads, below), and a staff view's Earlier notes say Read 10:32 AM or Not read yet. A server without
+  // the lists keeps no receipts: then none of this does anything, and the page reads and posts exactly as before.
+  var exact = null, reads = null;
+  function takeExact(r) {   // never in the way of the read itself
+    try {
+      exact = r && Array.isArray(r.available_reply_keys) && Array.isArray(r.seen_keys) ? { offered: new Set(r.available_reply_keys),
+        seen: new Set(r.seen_keys), at: r.seen && typeof r.seen === "object" && !Array.isArray(r.seen) ? r.seen : {} } : null;
+      if (reads) reads.take(exact);
+    } catch (e) { exact = null; }
+  }
+  function exactKey(m) {   // the server's key for a note (replyReadKey_): its order, exact time, words and id
+    var t = Date.parse(m.source_at || m.at);
+    if (!Number.isFinite(t) || typeof m.text !== "string" || !m.text) return "";
+    var parts = [m.order || "", t, m.text];
+    if (typeof m.id === "string" && m.id) parts.push(m.id);
+    return "d:" + hashKey(JSON.stringify(parts));
+  }
+  function exactRead(m) { var k = exact && exactKey(m); return !!k && exact.seen.has(k); }
+  function receipt(m) {   // a staff view's receipt for a desk note: { read, at }, or null when the server keeps none for it
+    var k = exact && isReply(m) && exactKey(m);
+    if (!k || !exact.offered.has(k)) return null;
+    var at = exact.at[k];
+    return { read: exact.seen.has(k), at: typeof at === "string" && Number.isFinite(Date.parse(at)) ? at : null };
+  }
   function postSeen() {   // his mark moves forward on the server; never from a desk viewer of a customer's board
+    if (exact) return;   // a receipts server takes his reads by key (reads), never this mark
     if (!marksRead() || !T) return;
     var upto = seenUpTo();
     if (!upto || upto.t <= (serverSeen ? serverSeen.at : 0)) return;
@@ -1052,7 +1080,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     legacySeenAt = 0;
   }
   function isSeen(m) {
-    if (serverRead(m)) return true;
+    if (serverRead(m) || exactRead(m)) return true;
     if (!marksRead()) return false;   // a desk viewer of a customer's board: the customer's own mark only
     if (seenReplies.has(replyKey(m)) || seenReplies.has(replyKey(m, true))) return true;
     // previous read keys
@@ -1114,16 +1142,38 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         msgUi.rows.set(key, row);
       } else {
         if (row.firstChild.textContent !== label) row.firstChild.textContent = label;
-        if (row.lastChild.data !== "\n" + m.text) row.lastChild.data = "\n" + m.text;
+        if (row.childNodes[1].data !== "\n" + m.text) row.childNodes[1].data = "\n" + m.text;
       }
       if (isReply(m) && !isSeen(m) && marksRead()) {   // every reply shown in the open box is read, whichever way it opened
         seenReplies.set(replyKey(m), at);
         changed = true;
       }
+      if (reads && exact && isReply(m)) boxRead(row, m);   // his own view, a receipts server: read once its end is on screen
     });
     msgUi.log.hidden = !msgUi.log.children.length;
     if (changed) saveSeen();
     syncDots(); postSeen();
+  }
+  // A desk note in the open box is read once its last line has been on his screen, with the box open and the page in view:
+  // then the server gets it by key, as from the talk (reads). Only in his own view on a receipts server, so no other page
+  // gains anything; a note the server keeps no receipt for, or has as read already, is left alone. Its end stays watched:
+  // a read the server has not confirmed is sent again only while that end is still on his screen in the open box.
+  var boxEnds = null, boxShown = null;
+  function boxRead(row, m) {
+    var key = exactKey(m);
+    if (!key || !exact.offered.has(key) || exact.seen.has(key) || typeof IntersectionObserver !== "function") return;
+    var end = row.querySelector(".reply-end");
+    if (!end) { end = h("span.reply-end"); row.appendChild(end); }
+    end.dataset.key = key;
+    if (!boxEnds) { boxShown = new WeakMap(); boxEnds = new IntersectionObserver(function (seen) {
+      seen.forEach(function (e) {
+        var end = e.target;
+        boxShown.set(end, e.isIntersecting);
+        if (!e.isIntersecting || !reads || !msgUi || !msgUi.box.open || document.visibilityState !== "visible" || !end.isConnected) return;
+        reads.read(end.dataset.key, function () { return boxShown.get(end) === true && end.isConnected && !!msgUi && msgUi.box.open && document.visibilityState === "visible"; });
+      });
+    }); }
+    boxEnds.unobserve(end); boxEnds.observe(end);   // looked at afresh on every paint of the open box
   }
   function msgClosed() { if (!msgUi.busy) { msgUi.text.value = ""; msgUi.state.textContent = ""; } }
   function msgDone(words, order) {   // confirmed, by this Send or later by the page's own retry (settle): one message, never a second copy
@@ -1201,7 +1251,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       talkSettled = new Promise(function (resolve) { setTimeout(resolve, 1000); });
       talkFiles().then(function (D) { if (D && B && route() === "orders") paintList("orders"); });
     }
-    Promise.all([talkFiles(), talkSettled]).then(function (got) { if (got[0] && B) deskCard(); });
+    Promise.all([talkFiles(), talkSettled]).then(function (got) { if (got[0] && B) { readsFor(got[0]); deskCard(); } });   // his own view: reads from the talk and the message box
   }
   function talkReady() {   // the played record, mounted for this view; the talk adds itself to the page only when it speaks
     var D = window.DeskMessage, viewer = talkViewer();
@@ -1211,9 +1261,23 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function talkPlace(panel) { $("main").before(panel); }   // the talk's panel: under the header, above the page's column, in its flow
   function talkHistory() {   // Earlier notes: the board's conversation, oldest first (his messages and the desk's replies)
+    var staff = talkViewer() === "staff";   // a staff view: each desk note says whether he has read it
     return conversation().filter(inThread).map(function (m) {
-      return { who: (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : ""), at: m.at, text: m.text };
+      return { who: (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : ""), at: m.at, text: m.text, read: staff ? receipt(m) : null };
     });
+  }
+  // His own view only (his board, no desk sign, no tag, no shared view): the talk posts each note he reads to its end.
+  function ownView() { return talkViewer() === "customer" && CUSTOMER && !Q.has("view") && marksRead(); }
+  function readsFor(D) {
+    if (!reads && ownView() && typeof D.receipts === "function") {
+      reads = D.receipts({ send: function (keys) {   // posted by key, then the next read confirms them
+        if (!ownView()) return Promise.resolve();
+        return post(JSON.stringify({ t: T, actor: "customer", seen: { surface: "orders", keys: keys } })).catch(function () {})
+          .then(function () { return read(); }).then(function (r) { takeExact(r); syncDots(); });
+      } });
+      reads.take(exact);
+    }
+    return reads;
   }
   var generalRetry = "";
   function generalReply(text) {   // written in the talk with nothing new on show: a general message, as Send us a message sent it
@@ -1244,12 +1308,14 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     if (!notes.length) { idleNow(); return; }   // nothing new: the desk is still here, with its quiet line
     var m = notes.filter(function (n) { return !D.isSeen(talkId(n)); })[0];
     if (!m) { idleNow(); return; }   // it has played on this device (in a staff view: in this visit)
-    var key = replyKey(m), retry = "", box;
+    var key = replyKey(m), retry = "", box, own = customer && readsFor(D);
     cardOpen = true;
     D.show({
       id: talkId(m), text: m.text, at: m.at, ask: true,   // never forced: a talk that has played stays quiet; a new one asks first
       name: talkName(),
       question: !!m.question,   // the data can mark a message as asking him something
+      onRead: own ? function (shown) { own.read(exactKey(m), shown); } : null,   // read to its end: the server gets it by key
+      receipt: customer ? null : function () { return receipt(m); },   // a staff view: Read 10:32 AM, or Not read yet
       onLater: function () { cardOpen = false; cardDone.add(key); },   // Not now: still unread, not again in this visit
       onReply: customer ? function (text) {
         return send({ order: m.order, text: text, id: retry }).then(function (r) {
@@ -1345,7 +1411,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       PRACTICE = f.practice === true || f.practice === 1 || f.practice === "1";
       CUSTOMER = f.kind === "customer-board";
       DESK_TALK = (f.house_prompts || {}).talk === true;
-      takeServerSeen(r);
+      takeServerSeen(r); takeExact(r);
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
       talkStart();
       postSeen();   // a reply read on this device before the server kept marks: the server learns it once
