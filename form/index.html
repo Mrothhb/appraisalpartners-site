@@ -869,6 +869,7 @@ html.pv-full-on, html.pv-full-on body { overflow: hidden; }
 .pv-card-act p { margin: 0; }
 .pv-card .pv-approve { width: 100%; min-height: 52px; background: var(--success); color: #fff; border-color: var(--success); font-size: 18px; }
 .pv-card .pv-approve:hover { background: var(--success-ink); border-color: var(--success-ink); color: #fff; }
+.st.staff-grey, .st.staff-grey:hover { opacity: .45; cursor: not-allowed; background: var(--success); border-color: var(--success); color: #fff; }   /* the desk's view: his Approve, greyed */
 .pv-sign .pv-see { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 8px 0; font-size: 17px; }
 @supports not (grid-template-rows: subgrid) { .pv-card { grid-row: auto; grid-template-rows: none; } }
 .pv-done { margin: 0; color: var(--success-ink); font: 600 18px/1.3 var(--font); }
@@ -4858,11 +4859,25 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     try { if (localStorage.getItem("aap-desk-device") === "1") return false; } catch (e) { return false; }
     return true;
   }
-  function lookCan() {
-    return lookOwn() && signoff() && reviewReady() && !signedOff() && !pendingApprove && !pendingTaps && !readOnly && !roundsLocked() &&
+  function lookCan() { return lookOwn() && lookHis(); }
+  function lookHis() {   // lookCan() as his own link has it now
+    return signoff() && reviewReady() && !signedOff() && !pendingApprove && !pendingTaps && !readOnly && !roundsLocked() &&
       !pvDelivered(D.review.id) &&
       online && navigator.onLine !== false;
   }
+  // The desk's view of his form (a desk link, device or tab; never a recipient or shared link or a one-file copy): his
+  // buttons show where he sees them, greyed, and nothing behind them sends.
+  function lookStaff() {
+    var q = new URLSearchParams(location.search);
+    if (INLINE || R || q.has("r") || q.has("view")) return false;
+    if (ACTOR || q.has("desk")) return true;
+    try { return sessionStorage.getItem("aap-desk-tab") === "1"; } catch (e) { return false; }
+  }
+  function staffGrey(b, dim, off) {   // off: a page button he no longer sees loses the grey (its own paint keeps disabled)
+    if (off) { b.removeAttribute("aria-disabled"); b.classList.remove("staff-grey"); return b; }
+    b.disabled = true; b.setAttribute("aria-disabled", "true"); if (dim) b.classList.add("staff-grey"); return b;
+  }
+  function staffNote(id) { return el("p", { cls: "note", id: id, text: "The customer sees these buttons. Only the customer can tap them." }); }
   function lookPick() { var c = pvChoice; return c && D.review && c.review === D.review.id ? c : null; }
   // One version's pages for a section: its own where it has them, else the base print's, each with the words that
   // differ from the other versions boxed. A Look's own grid page takes the columns of the base grid page in the same
@@ -5293,7 +5308,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     bar.textContent = "";
     if (!L) { bar.hidden = true; pvConfirm(null); return; }   // the versions went away (a value question, a new review): no old buttons
     bar.hidden = false;
-    var pick = lookPick(), can = lookCan();
+    var pick = lookPick(), can = lookCan(), grey = !can && lookStaff() && lookHis();
+    var change = !done && signoff() && reviewReady() && !roundsLocked() && !changesClosed();   // his "I want to change some"
     var picked = pick ? L.items.filter(function (it) { return it.id === pick.look; })[0] : null;
     if (!can) pvConfirm(null);
     if (done && picked) {   // approved: one line, and his version's report
@@ -5303,7 +5319,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     }
     bar.appendChild(el("h3", { cls: "pv-sign-title", text: "Which report would you sign?" }));
     if (pvLookNote && !done) bar.appendChild(el("p", { cls: "note pv-note", role: "status", text: pvLookNote }));
-    else if (!lookOwn()) bar.appendChild(el("p", { cls: "note pv-note", text: "Approve shows only on the customer's own link." }));
+    else if (grey || change && lookStaff()) bar.appendChild(el("p", { cls: "note pv-note", text: "The customer sees these buttons. Only the customer can tap them." }));
+    else if (!lookOwn() && !lookStaff()) bar.appendChild(el("p", { cls: "note pv-note", text: "Approve shows only on the customer's own link." }));
     else if (!done && !can && pendingTaps) bar.appendChild(el("p", { cls: "note pv-note", role: "status", text: "Still sending. Keep this page open." }));
     // one card per version, A first, the same rows on every card: its name, its value, one line per difference (the
     // same topics in the same order, the biggest three), how many more, its Approve, its report
@@ -5328,6 +5345,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         act.appendChild(b);
         if (pvLookError === it.id) act.appendChild(el("p", { cls: "note", role: "status", text: "Not saved yet. Tap Approve again." }));
       }
+      else if (grey) act.appendChild(staffGrey(el("button", { type: "button", cls: "st pv-approve", text: "Approve " + pvShort(it) }), true));
       card.appendChild(act);
       card.appendChild(r ? pvSeeLink(L, r, it) : el("span"));
       cards.appendChild(card);
@@ -5342,7 +5360,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       });
       bar.appendChild(c);
     }
-    if (!done && (can || bar.querySelector(".pv-change"))) {
+    else if (change && lookStaff()) bar.appendChild(staffGrey(el("button", { type: "button", cls: "link-btn pv-change", text: "I want to change some" }), false));
+    if (!done && (can || bar.querySelector(".pv-change:not([disabled])"))) {
       var line = bar.appendChild(el("p", { cls: "terms-line pv-terms", hidden: "" }));
       var copyTerms = function () {   // the page's own terms line, beside these Approves too (after the page paints it)
         var terms = document.querySelector("#action [data-terms]");
@@ -5361,6 +5380,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // The confirm sheet (the page's own pop-up): "Approve Version A at $482,000?" Yes, or Go back.
   var pvAsk = null;
   function pvConfirm(it, opener) {
+    if (it && lookStaff()) return;   // the desk's view: his Approve is greyed, and nothing behind it sends
     if (pvAsk) {
       var was = pvAsk;
       pvAsk = null;
@@ -5394,7 +5414,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // shows this request's receipt, his pick, and the same review and PDF he was looking at.
   // pvPendingPick: a pick whose answer never came back; his next tap on it resends the same request.
   function approveLook(it) {
-    if (pvLookBusy || !lookCan()) return;
+    if (pvLookBusy || !lookCan() || lookStaff()) return;
     var review = D.review.id, pdf = D.report_pdf, asks = JSON.stringify(D.review.request_ids || []);
     var again = pvPendingPick && pvPendingPick.look === it.id && pvPendingPick.review === review && pvPendingPick.sha256 === it.sha256;
     var rid = again ? pvPendingPick.rid : newId(), shown = { sha256: it.sha256, pdf: it.pdf, value: it.value };
