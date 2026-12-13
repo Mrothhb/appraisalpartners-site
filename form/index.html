@@ -791,6 +791,113 @@ details.pc-fold > summary .pc-open::after {content:"Open";font:600 15px/1.5 var(
 details.pc-fold[open] > summary .pc-open::after {content:"Close";}
 
 #report .changes, #report details.report-full { flex: 1 1 100%; min-width: 0; }
+/* Page buttons and versions (orders with report_pages / looks only). New pieces on the page's own tokens and controls.
+   #pv-host is the report box's twin (same classes, same box rules), placed ahead of the review card. Text 17-18px,
+   tap targets 44px or more (Matt 12-12: easy to navigate, quick choices, a simple clean page). */
+#pv-host { display: flex; flex-wrap: wrap; gap: var(--s-3); width: min(1100px, calc(100vw - 2 * var(--gutter))); margin-left: 50%; transform: translateX(-50%); }
+#pv-host h2 { flex: 1 1 100%; margin-bottom: 0; }
+#pv-host .pdf-btn { flex: 1 1 200px; }
+#pv-host .note { flex: 1 1 100%; margin: 0; }
+#pv-host [hidden] { display: none; }
+#pv-host .changes { flex: 1 1 100%; min-width: 0; }
+#pv-host .changes-what { flex: 1 1 100%; padding: 0 16px 12px; font-weight: 600; color: var(--ink); }
+@media (max-width: 480px) { #pv-host { --card-px: 8px; } }
+#pv-host .pv-row, #pv-host .pv-comps { flex: 1 1 100%; flex-wrap: wrap; margin-inline: 0; }
+#pv-host .pv-row button, #pv-host .pv-row .pv-pdf, .pv-report .pv-row button, .pv-report .pv-row .pv-pdf { flex: 1 1 auto; padding: 8px 14px; }
+#pv-host .pv-row .pv-pdf, .pv-report .pv-row .pv-pdf { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 4px; color: var(--primary); font: 600 16px var(--font); text-decoration: none; }
+#pv-host .pv-view { position: relative; }
+#pv-host .pv-view > .pv-comps { margin-bottom: 8px; }
+.pv-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
+.pv-strip::-webkit-scrollbar { display: none; }
+.pv-strip > .pv-fig { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+.total-pages .pv-fig { margin: 0 0 12px; }
+.pv-open { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: var(--card); cursor: zoom-in; }
+.pv-clip { position: relative; overflow: hidden; background: var(--card); }
+.pv-sheet { position: absolute; left: 0; top: 0; }
+.total-pages .pv-sheet img, .pv-full .pv-sheet img { display: block; width: 100%; max-width: none !important; height: auto; }
+.pv-box { position: absolute; border: 2px solid var(--warning-edge); border-radius: var(--r-1); background: rgba(229, 165, 58, .22); pointer-events: none; }
+.pv-cols { display: flex; gap: 2px; background: var(--line); }
+.pv-part { min-width: 0; }
+.pv-nav { display: flex; gap: var(--s-2); padding: 0 16px 8px; }
+.pv-nav .st { flex: 1 1 0; min-height: 48px; }
+body.looks-ask #returned-intro { display: none !important; }   /* "Tap Approve and deliver": while he picks a version, the desk's line says it */
+body.looks-on #rv-approve, body.looks-on #rv-change, body.looks-on #rv-pdf, body.looks-on [data-status] .st[data-s="DONE"], body.looks-on #approve-all { display: none !important; }
+.pv-full { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--card); }
+.pv-full-bar { display: flex; align-items: center; gap: var(--s-3); padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.pv-full-bar .st { min-height: 44px; }
+.pv-full-title { flex: 1 1 auto; margin: 0; font: 600 16px/1.3 var(--font); }
+.pv-full-strip { flex: 1 1 auto; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior: contain; }
+.pv-full-page { flex: 0 0 100%; overflow-y: auto; scroll-snap-align: start; touch-action: pan-x pan-y pinch-zoom; }
+.pv-full-page .pv-clip { max-width: 1000px; margin: 0 auto; }
+html.pv-full-on, html.pv-full-on body { overflow: hidden; }
+#pv-host .pv-comps .pv-comps-label { align-self: center; padding: 0 2px 0 8px; color: var(--ink-2); font: 600 16px var(--font); }
+#pv-host .pv-comps button { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+#pv-host .pv-comps .pv-break { flex-basis: 100%; height: 0; }
+.pv-sr { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (max-width: 700px) {
+  #pv-host .pv-row .pv-pdf { display: none; }   /* Open full screen and Download PDF sit below the page */
+  #pv-host .pv-comps button { padding: 8px 6px; }
+  #pv-host .pv-comps .pv-comps-label { padding: 0 0 0 6px; }
+  #pv-host .pv-comps { gap: 2px; }
+  .pv-nav { padding-inline: 8px; }
+}
+/* Looks, round 3 (Matt 12-12, the final design): one page, three parts, top to bottom. The desk's line (the talk's own
+   styles, typed, never in the way), where the versions differ (real page crops stacked A over B, a letter tab at the
+   left of each strip, or a plain table for the weighting), and one card per version. Nothing sticky, nothing floats. */
+#pv-host.pv-r3 { gap: 0; }
+#pv-host.pv-r3 > * { flex: 1 1 100%; min-width: 0; }
+#pv-host.pv-r3 > h2 { margin-bottom: var(--s-4); }
+#pv-host .pv-talk { margin: 0 0 var(--s-2); }
+#pv-host .pv-talk .dm-head { padding-top: 0; }
+#pv-host .pv-talk .dm-stage { padding-bottom: 0; }
+#pv-host .pv-talk .dm-body { cursor: pointer; }
+.pv-sign { display: flex; flex-direction: column; gap: var(--s-3); padding-top: var(--s-5); border-top: 1px solid var(--line); }
+.pv-sign .pv-sign-title { margin: 0; font: 700 20px/1.3 var(--display); color: var(--ink); }
+.pv-sign .pv-note { margin: 0; font-weight: 600; color: var(--ink); }
+/* the cards: one per version, the same rows on every card (name, value, its lines, the rest's count, Approve, its
+   report); side by side on a wider screen, where the rows line up across the cards (subgrid), stacked on a phone */
+.pv-cards { display: grid; grid-template-columns: repeat(var(--pv-n, 2), minmax(0, 1fr)); column-gap: var(--s-3); }
+.pv-card { display: grid; grid-row: span var(--pv-r, 5); grid-template-rows: subgrid; row-gap: 10px; align-content: start; min-width: 0;
+  padding: 14px 16px 16px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--card); }
+.pv-card > * { margin: 0; min-width: 0; }
+.pv-card-name { font: 700 18px/1.3 var(--font); color: var(--primary); }
+.pv-value { font: 700 24px/1.2 var(--display); color: var(--ink); }
+.pv-line { position: relative; padding-left: 16px; font: 400 17px/1.45 var(--font); color: var(--ink); }
+.pv-line::before { content: ""; position: absolute; left: 3px; top: .66em; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-2); }
+.pv-more-note { font: 400 17px/1.45 var(--font); color: var(--ink-2); }
+.pv-card-act { display: flex; flex-direction: column; justify-content: end; gap: 6px; }
+.pv-card-act p { margin: 0; }
+.pv-card .pv-approve { width: 100%; min-height: 52px; background: var(--success); color: #fff; border-color: var(--success); font-size: 18px; }
+.pv-card .pv-approve:hover { background: var(--success-ink); border-color: var(--success-ink); color: #fff; }
+.pv-sign .pv-see { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 8px 0; font-size: 17px; }
+@supports not (grid-template-rows: subgrid) { .pv-card { grid-row: auto; grid-template-rows: none; } }
+.pv-done { margin: 0; color: var(--success-ink); font: 600 18px/1.3 var(--font); }
+.pv-sign .pv-change { min-height: 44px; font-size: 17px; }
+.pv-sign .pv-terms { margin: 0; text-align: center; }
+/* the full report: Back to the comparison, the page buttons, the A/B/C flip and the zoom; the pages one under another */
+.pv-report .pv-rhead { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px 10px; border-bottom: 1px solid var(--line); background: var(--card); }
+.pv-report .pv-back { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; margin: 0 auto 0 0; padding: 8px 4px; font-size: 17px; }
+.pv-report .pv-rsecs { flex: 1 1 100%; flex-wrap: wrap; margin: 0; }
+.pv-report .pv-rtools { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pv-report .pv-flip { flex: 1 1 auto; margin: 0; }
+.pv-report .pv-flip button { flex: 1 1 0; min-height: 48px; padding: 8px 12px; font-size: 17px; }
+.pv-zooms { display: flex; gap: 4px; }
+.pv-zooms .st { min-width: 52px; min-height: 52px; padding: 0 12px; font-size: 22px; }
+.pv-rpages { position: relative; flex: 1 1 auto; overflow: auto; background: var(--canvas); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pv-rinner { width: calc(var(--z, 1) * min(100%, 1000px)); margin: 0 auto; padding: 12px 0 24px; }
+.pv-rpage { position: relative; margin: 0 0 12px; background: var(--card); box-shadow: var(--shadow-1); }
+.pv-rpage img { position: absolute; top: 0; left: 0; display: block; width: 100%; height: auto; max-width: none !important; }
+.pv-rpage:not(.pv-ready) .pv-box { visibility: hidden; }
+.pv-rinner > .pv-rnone { margin: 24px 16px; font-size: 17px; color: var(--ink); }
+@media (max-width: 700px) {
+  .pv-cards { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+  .pv-card { grid-row: auto; grid-template-rows: none; }
+  .pv-report .pv-rhead { padding: 4px 8px 8px; gap: 6px; }
+  .pv-report .pv-rsecs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .pv-report .pv-rsecs::-webkit-scrollbar { display: none; }
+  .pv-report .pv-rsecs button, .pv-report .pv-rsecs .pv-pdf { flex: 0 0 auto; }
+  .pv-report .pv-flip button { padding-inline: 6px; }
+}
 #report .changes-what { padding: 0 16px 12px; font-weight: 600; color: var(--ink); }
 #report details.report-full { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 #report details.report-full > summary { flex: 1 1 100%; min-height: 48px; margin-inline: 16px; padding: var(--s-3) var(--s-4); border: 1px solid var(--primary); border-radius: var(--r-2); color: var(--primary); font: 600 16px/1.5 var(--font); cursor: pointer; list-style: none; text-align: center; }
@@ -4404,6 +4511,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       reviewListSlot.replaceWith(list);
       reviewListSlot = null;
     }
+    var shipped = pvShipped(), url = String(shipped ? shipped.pdf || "" : D.report_pdf || (D.review || {}).pdf || ""), pdf = $("rv-pdf");
+    pdf.hidden = !/^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(url);
+    pdf.textContent = shipped && shipped.pdf ? "View " + pvShort(shipped) + " PDF" : "View the PDF";
+    if (pdf.hidden) pdf.removeAttribute("href"); else pdf.href = url;
     if (card.hidden) return;
     if (know && !reviewListSlot) {
       var panel = reviewKnowPanel("h2", "rv-know-card-title");
@@ -4426,9 +4537,6 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (conversionItems()) addSignerRow(row, it);
       list.appendChild(row);
     });
-    var url = String(D.report_pdf || D.review.pdf || ""), pdf = $("rv-pdf");
-    pdf.hidden = !/^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(url);
-    if (!pdf.hidden) pdf.href = url;
     paintReviewActions();
     paintOneButton();
   }
@@ -4652,27 +4760,742 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     });
   }
   window.addEventListener("resize", sizeTotalImages);
+  // ---------- page buttons and Looks (per order: report_pages and looks, both bound to this review's PDF) ----------
+  // The real pages of the review print, by section: Value, Grid, Comments, Reconciliation, Cost, Map, Photos, plus the
+  // full PDF. Looks are the same report with a different judgment layer (adjustments, comments, reconciliation, value).
+  // Looks, round 4 (Matt 12-12): the desk's line (typed in the talk's voice, never in the way), then straight to "Which
+  // report would you sign?": one card per version, each carrying its own differences (at most three short lines, the
+  // same topics in the same order on every card), its Approve (a confirm sheet) and "See Version X's report": the page
+  // buttons and an A/B/C flip that keeps the page, the scroll and the zoom (it opens at the start, like any document).
+  var PV = { section: "", page: 0, comp: 0, full: null, look: "" }, pvLookBusy = "", pvLookError = "", pvChoice = null;
+  var pvLookNote = "", pvWhole = false, pvFocus = "", pvPendingPick = null;   // pvWhole: he chose the whole grid page on a phone
+  var PV_ID = /^[A-Za-z0-9_-]{10,}$/, PV_PDF = /^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})\/view$/;
+  var PV_LOOK = /^[a-z][a-z0-9-]{0,23}$/;   // the same rule in the builder and the writer
+  var PV_NAME = /^Version ([A-C])( \((your calls|with our suggestions)\))?$/;   // letters only, by position (Matt 12-12)
+  function pvNum(v) { return typeof v === "number" && isFinite(v) && v >= 0; }
+  function pagesBound() {
+    var r = D.report_pages;
+    if (!r || r.v !== 1 || !D.review || !D.review.id || r.pdf !== D.report_pdf || r.review_id !== D.review.id || ssLane()) return null;
+    if (!Array.isArray(r.sections) || !r.sections.length || !r.pages || typeof r.pages !== "object" ||
+        !Array.isArray(r.size) || !pvNum(r.size[0]) || !pvNum(r.size[1]) || !(r.size[0] > 0) || !(r.size[1] > 0)) return null;
+    if (!r.sections.some(function (s) { return s && Array.isArray(s.pages) && s.pages.length; })) return null;   // at least one real page
+    return pvSectionsOk(r.sections, r.pages, r.size) ? r : null;
+  }
+  function pvSectionsOk(sections, pages, size) {
+    return sections.every(function (s) {
+      return s && typeof s.key === "string" && typeof s.label === "string" && Array.isArray(s.pages) && s.pages.every(function (p) {
+        var pic = p && typeof p.n === "number" && pages[String(p.n)];
+        return !!pic && pvNum(p.y) && pvNum(p.y1) && p.y1 > p.y && p.y1 <= size[1] + 1 && typeof pic.id === "string" && PV_ID.test(pic.id) &&
+          pvNum(pic.w) && pvNum(pic.h) && pic.w > 0 && pic.h > 0;
+      });
+    });
+  }
+  function looksBound() {
+    var L = D.looks, r = pagesBound();
+    if (!r || !L || L.v !== 2 || L.review_id !== D.review.id || !Array.isArray(L.items) || L.items.length < 2 || L.items.length > 3) return null;
+    if (pvAgree()) return null;   // he would sign one stated value
+    if (pvDelivered(D.review.id)) return null;   // delivered: the report he has is the one he approved
+    if (conversionItems() || /conversion/.test(pvLane(D, null))) return null;   // a conversion signs through its signer links (v1)
+    var ids = Object.create(null), bases = 0;
+    var ok = L.items.every(function (it, i) {
+      var name = it && typeof it.label === "string" ? PV_NAME.exec(it.label) : null;
+      if (!name || name[1] !== "ABC".charAt(i)) return false;   // "Version A" first, then B, C: never a name, never sorted
+      if (!it.boxes || typeof it.boxes !== "object" || Array.isArray(it.boxes)) return false;
+      if (!it || typeof it.id !== "string" || !PV_LOOK.test(it.id) || ids[it.id] || typeof it.label !== "string" || !it.label.trim() ||
+          typeof it.value !== "string" || !it.value.trim() || typeof it.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(it.sha256) || !PV_PDF.test(it.pdf || "")) return false;
+      ids[it.id] = true;
+      if (it.base) { bases++; if (it.pdf !== D.report_pdf) return false; }
+      if (it.pages !== undefined && (!it.pages || typeof it.pages !== "object" || Array.isArray(it.pages))) return false;
+      return it.sections === undefined || Array.isArray(it.sections) && pvSectionsOk(it.sections, Object.assign({}, r.pages, it.pages || {}), r.size);
+    });
+    return ok && bases === 1 ? L : null;
+  }
+  function pvLetter(it) { return it.label.charAt(8); }   // "Version A ..." -> "A"
+  function pvShort(it) { return "Version " + pvLetter(it); }
+  // The blocks the page can show: a label, an answer (and a why) for every version, and where each shows.
+  function pvRows(L) {
+    var d = L && L.diff, ids = L ? L.items.map(function (it) { return it.id; }) : [];
+    return (d && Array.isArray(d.rows) ? d.rows : []).filter(function (row) {
+      return row && typeof row.key === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(row.key) && typeof row.q === "string" && row.q && row.answers && row.at &&
+        ids.every(function (id) { var a = row.answers[id]; return a && typeof a.a === "string" && Array.isArray(row.at[id]); });
+    });
+  }
+  function pvLane(f, saved) {   // the effective lane: his own latest choice, else the root lane (as ssLane() reads it)
+    var sub = saved ? (saved.customer_submission || {}) : (ssSubmission || {});
+    return String(f.selected_lane || ((sub.quote || {}).lane) || ((f.accepted_quote || {}).lane) || ((f.house_prompts || {}).lane) || "");
+  }
+  // The whole Look test on a form as read from the server (the read-back right before his approval): the same review,
+  // PDF and request list, still his to sign, no value question, not delivered, not self-service or a conversion, and
+  // the very Look version he saw.
+  function pvFormOk(f, saved, review, pdf, asks, it, shown) {
+    if (!f || !f.review || f.review.id !== review || f.report_pdf !== pdf || JSON.stringify(f.review.request_ids || []) !== asks) return false;
+    if (f.signoff !== true || (f.house_prompts || {}).lane === "review" || f.delivered_at || (f.deliveries || []).some(function (d) { return d && d.review_id === review; })) return false;
+    if ((f.questions || []).some(function (q) { return q && q.kind === "confirm"; })) return false;
+    var lane = pvLane(f, saved);
+    if (/^self-service|conversion/.test(lane) || (f.review.scope || {}).kind === "conversion") return false;
+    var now = f.looks && f.looks.review_id === review && Array.isArray(f.looks.items) ? f.looks.items.filter(function (x) { return x && x.id === it.id; })[0] : null;
+    return !!now && now.sha256 === shown.sha256 && now.pdf === shown.pdf && now.value === shown.value;
+  }
+  function pvAgree() { return (D.questions || []).some(function (q) { return q && q.kind === "confirm"; }); }
+  function pvShipped() {
+    var review = D.review, last = (D.deliveries || []).slice(-1)[0], looks = D.looks;
+    if (!review || !last || last.review_id !== review.id || !last.look) return null;
+    // A named delivery with missing or stale data must not lead to another print.
+    if (!looks || looks.v !== 2 || looks.review_id !== review.id || !Array.isArray(looks.items)) return {};
+    var matches = looks.items.filter(function (item) { return item && item.id === last.look; });
+    var item = matches[0], pos = looks.items.indexOf(item);
+    if (matches.length !== 1 || pos > 2 || !PV_NAME.test(item.label || "") ||
+        pvLetter(item) !== "ABC".charAt(pos) || !PV_PDF.test(item.pdf || "") ||
+        (!!item.base !== (item.pdf === review.pdf)) || review.pdf !== D.report_pdf) return {};
+    return item;
+  }
+  function pvDelivered(review) { return !!D.delivered_at || (D.deliveries || []).some(function (d) { return d && d.review_id === review; }); }
+  // His own form, as he would sign it: never a desk view or device, a recipient (r=) or shared (view) link, or a one-file copy.
+  function lookOwn() {
+    var q = new URLSearchParams(location.search);
+    if (ACTOR || INLINE || R || q.has("r") || q.has("desk") || q.has("view")) return false;
+    try { if (sessionStorage.getItem("aap-desk-tab") === "1") return false; } catch (e) { return false; }
+    try { if (localStorage.getItem("aap-desk-device") === "1") return false; } catch (e) { return false; }
+    return true;
+  }
+  function lookCan() {
+    return lookOwn() && signoff() && reviewReady() && !signedOff() && !pendingApprove && !pendingTaps && !readOnly && !roundsLocked() &&
+      !pvDelivered(D.review.id) &&
+      online && navigator.onLine !== false;
+  }
+  function lookPick() { var c = pvChoice; return c && D.review && c.review === D.review.id ? c : null; }
+  // One version's pages for a section: its own where it has them, else the base print's, each with the words that
+  // differ from the other versions boxed. A Look's own grid page takes the columns of the base grid page in the same
+  // place (the comps are the same in every Look).
+  function pvPages(r, item, key, vs, row) {
+    var own = item && !item.base && Array.isArray(item.sections) ? item.sections.filter(function (s) { return s.key === key; })[0] : null;
+    var base = r.sections.filter(function (s) { return s.key === key; })[0], sec = own || base;
+    if (!sec) return [];
+    var pics = own ? Object.assign({}, r.pages, item.pages || {}) : r.pages, pairs = (item && item.boxes) || {};
+    var boxesOn = function (n) {
+      if (row) return [].concat.apply([], (row.at[item.id] || []).filter(function (pl) { return pl && pl.n === n && Array.isArray(pl.boxes); })
+        .map(function (pl) { return pl.boxes; }));
+      var from = vs ? [vs] : Object.keys(pairs);
+      return [].concat.apply([], from.map(function (o) { var b = (pairs[o] || {})[String(n)]; return Array.isArray(b) ? b : []; }));
+    };
+    var paired = !own || (base && base.pages.length === own.pages.length);
+    return sec.pages.map(function (p, i) {
+      var pic = pics[String(p.n)], at = !own ? p.n : paired ? base.pages[i].n : null;
+      return { n: p.n, y: p.y, y1: p.y1, id: pic.id, w: pic.w, h: pic.h, cols: at === null ? null : (r.columns || {})[String(at)] || null,
+               boxes: boxesOn(p.n) };
+    });
+  }
+  function pvSections(r, L) {   // every section any Look has, in the base print's order, then a Look's own extras
+    var out = r.sections.slice(), keys = out.map(function (s) { return s.key; });
+    (L ? L.items : []).forEach(function (it) {
+      (it.sections || []).forEach(function (s) { if (keys.indexOf(s.key) < 0) { keys.push(s.key); out.push(s); } });
+    });
+    return out;
+  }
+  function pvPdf(item) { var m = PV_PDF.exec(item ? item.pdf : ""); return m ? m[1] : ""; }
+  function pvSrc(id) { return "https://lh3.googleusercontent.com/d/" + id + "=s0"; }   // a page's picture
+  function pvBoxOk(b) { return Array.isArray(b) && b.length === 4 && b.every(pvNum) && b[2] > b[0] && b[3] > b[1]; }
+  function pvMark(b, W, H) {   // the page's own box around words that differ
+    var m = el("span", { cls: "pv-box", "aria-hidden": "true" });
+    m.style.left = ((b[0] - 2) / W * 100) + "%"; m.style.top = ((b[1] - 1.5) / H * 100) + "%";
+    m.style.width = ((b[2] - b[0] + 4) / W * 100) + "%"; m.style.height = ((b[3] - b[1] + 3) / H * 100) + "%";
+    return m;
+  }
+  // A part of a page picture: the sheet is the whole page; the box shows x0..x1 by y0..y1 (points), boxed words on top.
+  function pvClip(pg, r, x0, x1, y0, y1, label, eager) {
+    var W = r.size[0], H = r.size[1];
+    var sheet = el("div", { cls: "pv-sheet" }, [el("img", { src: pvSrc(pg.id), alt: label, loading: eager ? "eager" : "lazy", decoding: "async", width: String(pg.w), height: String(pg.h) })]);
+    sheet.style.width = (W / (x1 - x0) * 100) + "%";
+    sheet.style.transform = "translate(" + (-x0 / W * 100) + "%, " + (-y0 / H * 100) + "%)";
+    pg.boxes.forEach(function (b) { if (Array.isArray(b) && b.length === 4 && b.every(pvNum)) sheet.appendChild(pvMark(b, W, H)); });
+    var clip = el("div", { cls: "pv-clip" }, [sheet]);
+    clip.style.paddingTop = ((y1 - y0) / (x1 - x0) * 100) + "%";   // of its own box's width
+    return clip;
+  }
+  function pvBand(pg, r) {   // the section's part of the page, with a little air above and below
+    return [Math.max(0, pg.y - 6), Math.min(r.size[1], pg.y1 + 6)];
+  }
+  function pvFigure(pg, r, caption, i, list, all) {
+    var band = pvBand(pg, r), cols = PV.comp && pg.cols, body, eager = all || Math.abs(i - PV.page) <= 1;
+    if (cols && cols.comps && cols.comps[String(PV.comp)]) {   // phone: the labels, the subject and one comp, cut from the same page
+      var s0 = cols.subject[0], parts = [[Math.max(0, s0 - (cols.subject[1] - s0) - 3), s0], cols.subject, cols.comps[String(PV.comp)]];
+      body = el("div", { cls: "pv-cols" }, parts.map(function (c) {
+        var part = el("div", { cls: "pv-part" }, [pvClip(pg, r, c[0] - 2, c[1] + 2, band[0], band[1], caption, eager)]);
+        part.style.flex = (c[1] - c[0] + 4) + " 1 0";
+        return part;
+      }));
+    } else body = pvClip(pg, r, 0, r.size[0], band[0], band[1], caption, eager);
+    var open = el("button", { type: "button", cls: "pv-open", "aria-label": caption + ": open full screen" }, [body]);
+    open.addEventListener("click", function () { pvFull(list, i, r, caption.replace(/ · page \d+ of \d+$/, ""), open); });
+    return el("figure", { cls: "pv-fig", "data-page": String(pg.n) }, [el("figcaption", { text: caption }), open]);
+  }
+  function pvScroll(node, x, smooth) {
+    if (smooth && node.scrollTo) { try { node.scrollTo({ left: x, behavior: "smooth" }); return; } catch (e) {} }
+    node.scrollLeft = x;
+  }
+  function pvStrip(list, r, name) {   // one section's pages, side to side: he swipes between them
+    var strip = el("div", { cls: "pv-strip", tabindex: "0", "aria-label": name + " pages" });
+    list.forEach(function (pg, i) {
+      strip.appendChild(pvFigure(pg, r, name + (list.length > 1 ? " · page " + (i + 1) + " of " + list.length : ""), i, list));
+    });
+    strip.addEventListener("scroll", function () {
+      var w = strip.clientWidth || 1, i = Math.round(strip.scrollLeft / w);
+      if (i !== PV.page && i >= 0 && i < list.length) { PV.page = i; pvArrows(strip.parentNode, list.length); }
+    }, { passive: true });
+    return strip;
+  }
+  function pvGo(view, n, count) {
+    var strip = view.querySelector(".pv-strip");
+    if (!strip) return;
+    PV.page = Math.max(0, Math.min(count - 1, n));
+    pvScroll(strip, PV.page * strip.clientWidth, true);
+    pvArrows(view, count);
+    if (strip.getBoundingClientRect().top < 0) strip.scrollIntoView({ behavior: "smooth", block: "start" });   // the new page from its top
+  }
+  function pvArrows(view, count) {
+    var prev = view.querySelector(".pv-prev"), next = view.querySelector(".pv-next");
+    if (prev) prev.disabled = PV.page <= 0;
+    if (next) next.disabled = PV.page >= count - 1;
+  }
+  // One screen over the page (the pages-only full screen, and the Looks full report): Escape or Back closes it, focus
+  // stays inside, and the phone's own Back button closes it too.
+  function pvSheetOpen(box, opener, extraKey) {
+    PV.full = { box: box, opener: opener, key: function (e) {
+      if (e.key === "Tab") {
+        var keys = Array.prototype.filter.call(box.querySelectorAll("button, a[href], [tabindex='0']"), function (b) { return !b.disabled && b.getClientRects().length; });
+        if (keys.length) {
+          var i = keys.indexOf(document.activeElement);
+          if (e.shiftKey ? i <= 0 : i === keys.length - 1) { e.preventDefault(); keys[e.shiftKey ? keys.length - 1 : 0].focus(); }
+        }
+      } else if (e.key === "Escape") pvClose();
+      else if (extraKey) extraKey(e);
+    } };
+    document.addEventListener("keydown", PV.full.key);
+    PV.full.pop = function () { pvClose(true); };
+    try { history.pushState({ pvFull: 1 }, ""); window.addEventListener("popstate", PV.full.pop); } catch (e) {}
+    document.body.appendChild(box);
+    document.documentElement.classList.add("pv-full-on");
+  }
+  // Full screen (pages only): the whole page, filling the screen; pinch to zoom, swipe for the section's other pages.
+  function pvFull(list, start, r, name0, opener) {
+    pvClose();
+    var title = el("p", { cls: "pv-full-title" }), strip = el("div", { cls: "pv-full-strip" });
+    var close = el("button", { type: "button", cls: "st", text: "Close" });
+    var prev = el("button", { type: "button", cls: "st pv-full-prev", text: "‹ Previous", "aria-label": "Previous page" });
+    var next = el("button", { type: "button", cls: "st pv-full-next", text: "Next ›", "aria-label": "Next page" });
+    list.forEach(function (pg, i) { strip.appendChild(el("div", { cls: "pv-full-page" }, [pvClip(pg, r, 0, r.size[0], 0, r.size[1], name0 + ", page " + (i + 1), Math.abs(i - start) <= 1)])); });
+    var box = el("div", { cls: "pv-full", role: "dialog", "aria-modal": "true", "aria-label": name0 },
+      [el("div", { cls: "pv-full-bar" }, [title].concat(list.length > 1 ? [prev, next] : [], [close])), strip]);
+    function name(i) { return name0 + (list.length > 1 ? " · page " + (i + 1) + " of " + list.length : ""); }
+    function at() { return Math.max(0, Math.min(list.length - 1, Math.round(strip.scrollLeft / (strip.clientWidth || 1)))); }
+    function ends(i) { prev.disabled = i <= 0; next.disabled = i >= list.length - 1; }
+    strip.addEventListener("scroll", function () { var i = at(); title.textContent = name(i); ends(i); }, { passive: true });
+    prev.addEventListener("click", function () { pvScroll(strip, (at() - 1) * strip.clientWidth, true); });
+    next.addEventListener("click", function () { pvScroll(strip, (at() + 1) * strip.clientWidth, true); });
+    close.addEventListener("click", function () { pvClose(); });
+    pvSheetOpen(box, opener, function (e) {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") pvScroll(strip, (at() + (e.key === "ArrowRight" ? 1 : -1)) * strip.clientWidth, false);
+    });
+    title.textContent = name(start); ends(start);
+    strip.scrollLeft = start * strip.clientWidth;
+    var page = strip.children[start], top = list[start].y / r.size[1];   // open at the section's start on that page
+    if (page && top > 0.05) page.scrollTop = Math.max(0, page.scrollHeight * top - 12);
+    close.focus();
+  }
+  function pvClose(fromBack) {
+    if (!PV.full) return;
+    var opener = PV.full.opener;
+    document.removeEventListener("keydown", PV.full.key);
+    if (PV.full.pop) window.removeEventListener("popstate", PV.full.pop);
+    if (fromBack !== true && history.state && history.state.pvFull) try { history.back(); } catch (e) {}
+    PV.full.box.remove(); PV.full = null;
+    document.documentElement.classList.remove("pv-full-on");
+    var key = opener && opener.getAttribute && opener.getAttribute("data-pv");   // the page repainted meanwhile: the same control
+    if (opener && !opener.isConnected && key) opener = Array.prototype.filter.call(document.querySelectorAll("[data-pv]"), function (b) { return b.getAttribute("data-pv") === key; })[0];
+    if (opener && opener.isConnected) opener.focus();
+  }
+  function pvButton(text, on, click, cls) {
+    var b = el("button", { type: "button", text: text, "aria-pressed": String(!!on), "data-pv": (cls || "") + "|" + text });
+    if (cls) b.className = cls;
+    b.addEventListener("click", function (e) { pvFocus = b.getAttribute("data-pv"); click(e); });
+    return b;
+  }
+  // Page-first: on these orders the pages get their own box ahead of the review card; the report box keeps its place
+  // (other parts of the page lay out around it) and steps aside while the pages are on.
+  function pvHost(on) {
+    var host = $("pv-host"), card = $("rv-card"), bound = D.review ? D.review.id + "|" + D.report_pdf + "|" + ((pvShipped() || {}).id || "") : "";
+    if (on && !host && card) {
+      host = el("section", { cls: "card report pv-on", id: "pv-host", "aria-label": "Your report" });
+      card.parentNode.insertBefore(host, card);
+    } else if (!on && host) {
+      host.remove(); host = null; pvReset();
+    }
+    if (host) {
+      if (host.getAttribute("data-bound") && host.getAttribute("data-bound") !== bound) pvReset();
+      host.setAttribute("data-bound", bound);
+    }
+    return host;
+  }
+  function pvReset() {
+    pvClose(); pvConfirm(null);
+    PV.section = ""; PV.page = 0; PV.comp = 0; PV.look = "";
+    pvLookBusy = ""; pvLookError = ""; pvLookNote = ""; pvPendingPick = null; pvWhole = false;
+  }
+  function pvWide() { return window.matchMedia ? window.matchMedia("(min-width: 1000px)").matches : (window.innerWidth || 1000) >= 1000; }
+  function pvNarrow() { return window.matchMedia ? window.matchMedia("(max-width: 700px)").matches : (window.innerWidth || 1000) <= 700; }
+  function pvRepaint() { var box = $("report"); if (box) box.removeAttribute("data-shown"); renderReport(); }   // the cache key lives on the report box
+  var pvWasNarrow = null, pvWasWide = null;
+  window.addEventListener("resize", function () {   // crossing the phone width redraws (the comp view, the cards)
+    var now = pvNarrow(), wide = pvWide();
+    if ((pvWasNarrow !== null && now !== pvWasNarrow || pvWasWide !== null && wide !== pvWasWide) && $("pv-host")) { if (!now) PV.comp = 0; pvRepaint(); }
+    pvWasNarrow = now; pvWasWide = wide;
+  });
+  // The report box with page buttons: replaces the scrolling Drive frame on these orders. With Looks, the round-3 page.
+  // what: the re-review's "What changed" line, kept above the pages.
+  function renderPages(box, r, L, due, target, what, shipped) {
+    pvWasNarrow = pvNarrow(); pvWasWide = pvWide();
+    if (L) { renderLooks(box, r, L, due, target, what); return; }
+    box.classList.remove("pv-r3");
+    var sections = r.sections.slice();
+    if (shipped && !shipped.base) {
+      (shipped.sections || []).forEach(function (section) {
+        var i = sections.findIndex(function (s) { return s.key === section.key; });
+        if (i < 0) sections.push(section); else sections[i] = section;
+      });
+      sections = sections.filter(function (s) { return s.pages.length; });
+    }
+    var keys = sections.map(function (s) { return s.key; });
+    if (keys.indexOf(PV.section) < 0) PV.section = keys.indexOf("grid") >= 0 ? "grid" : keys[0];
+    var pdfId = pvPdf(shipped || { pdf: D.report_pdf });
+    box.appendChild(el("h2", { text: shipped ? "Your report · " + pvShort(shipped) : "Your report" }));
+    if (what) box.appendChild(typeof what === "string" ? el("p", { cls: "changes-what", text: what }) : what);   // a change round: its line, or its figures
+    var row = el("div", { cls: "report-switch pv-row", role: "group", "aria-label": "Report pages" });
+    sections.forEach(function (s) {
+      row.appendChild(pvButton(s.label, s.key === PV.section, function () { PV.section = s.key; PV.page = 0; PV.comp = 0; pvRepaint(); }));
+    });
+    row.appendChild(el("a", { cls: "pv-pdf", href: due ? "https://drive.google.com/file/d/" + pdfId + "/view" : "https://drive.google.com/uc?export=download&id=" + pdfId, target: target, rel: "noopener", text: (shipped ? pvShort(shipped) + " PDF" : "Full PDF") + (due ? " (view only)" : "") }));
+    box.appendChild(row);
+    var label = (sections.filter(function (s) { return s.key === PV.section; })[0] || {}).label || "";
+    var view = el("div", { cls: "total-pages pv-view" });
+    var list = pvPages(r, shipped, PV.section, null, null);
+    if (shipped) { label = pvShort(shipped) + " · " + label; list.forEach(function (pg) { pg.boxes = []; }); }
+    PV.page = Math.min(PV.page, Math.max(0, list.length - 1));
+    if (PV.section === "grid" && pvNarrow() && list.some(function (pg) { return pg.cols; })) {
+      var comps = {};
+      list.forEach(function (pg) { if (pg.cols) Object.keys(pg.cols.comps || {}).forEach(function (k) { comps[k] = true; }); });
+      var pick = el("div", { cls: "report-switch pv-comps", role: "group", "aria-label": "Grid view" });
+      var compKeys = Object.keys(comps).sort(function (a, b) { return a - b; });
+      if (!PV.comp && compKeys.length && !pvWhole) PV.comp = +compKeys[0];
+      if (Object.keys(comps).length > 4) pick.appendChild(el("span", { cls: "pv-break", "aria-hidden": "true" }));   // many comps: numbers on their own row
+      pick.appendChild(el("span", { cls: "pv-comps-label", text: "Comp", "aria-hidden": "true" }));
+      compKeys.forEach(function (k) {
+        var b = pvButton(k, PV.comp === +k, function () { PV.comp = +k; PV.page = 0; pvWhole = false; pvRepaint(); });
+        b.setAttribute("aria-label", "Comp " + k);
+        pick.appendChild(b);
+      });
+      view.appendChild(pick);
+      if (PV.comp) list = list.filter(function (pg) { return pg.cols && pg.cols.comps && pg.cols.comps[String(PV.comp)]; });
+      PV.page = Math.min(PV.page, Math.max(0, list.length - 1));
+    }
+    if (list.length) view.appendChild(pvStrip(list, r, label));
+    else view.appendChild(el("p", { cls: "note", text: "This report has no " + label + " page." }));
+    if (list.length > 1) {
+      var nav = el("div", { cls: "pv-nav" });
+      nav.appendChild(pvButton("‹ Previous page", false, function () { pvGo(view, PV.page - 1, list.length); }, "st pv-prev"));
+      nav.appendChild(pvButton("Next page ›", false, function () { pvGo(view, PV.page + 1, list.length); }, "st pv-next"));
+      view.appendChild(nav);
+    }
+    box.appendChild(view);
+    var pdf = el("div", { cls: "report-pdf" });
+    pdf.appendChild(el("a", { cls: "pdf-btn", href: "https://drive.google.com/file/d/" + pdfId + "/view", target: target, rel: "noopener", text: (shipped ? "Open " + pvShort(shipped) + " full screen" : "Open full screen") + (due ? " (view only)" : "") }));
+    if (!due) pdf.appendChild(el("a", { cls: "pdf-btn dl", href: "https://drive.google.com/uc?export=download&id=" + pdfId, target: target, rel: "noopener", text: shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF" }));
+    box.appendChild(pdf);
+    pvRefocus(box);
+    setTimeout(function () {   // after layout: put the strip on the page he was on
+      var strip = view.querySelector(".pv-strip");
+      if (strip && PV.page) strip.scrollLeft = PV.page * strip.clientWidth;
+      pvArrows(view, (strip && strip.children.length) || 0);
+    }, 0);
+    paintLookBar();
+  }
+  function pvRefocus(box) {   // a repaint puts focus back on the button he tapped
+    if (!pvFocus) return;
+    var again = Array.prototype.filter.call(box.querySelectorAll("[data-pv]"), function (b) { return b.getAttribute("data-pv") === pvFocus; })[0];
+    pvFocus = "";
+    if (again) try { again.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  // ---------- Looks, round 4: the desk's line, then one card per version ----------
+  function renderLooks(box, r, L, due, target, what) {
+    box.classList.add("pv-r3");
+    box.appendChild(el("h2", { text: "Your report" }));
+    if (what) box.appendChild(typeof what === "string" ? el("p", { cls: "changes-what", text: what }) : what);
+    box.appendChild(pvTalk(L));
+    box.appendChild(el("div", { cls: "pv-sign", id: "pv-bar", role: "region", "aria-label": "Which report would you sign?" }));
+    pvRefocus(box);
+    paintLookBar();
+  }
+  // The desk's line, typed like the talk (its own styles), while the cards under it are already there to read.
+  var pvSay = { text: "", i: 0, timer: 0 };
+  function pvTalkCss() {
+    if (document.querySelector('link[href$="desk-message.css"]')) return;
+    var css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "../assets/desk-message.css";
+    document.head.appendChild(css);
+  }
+  function pvTalkPaint() {
+    var host = $("pv-host"), now = host && host.querySelector(".pv-talk .dm-now"), rest = host && host.querySelector(".pv-talk .dm-rest");
+    var caret = host && host.querySelector(".pv-talk .dm-caret");
+    if (!now || !rest || !caret) return;
+    now.textContent = pvSay.text.slice(0, pvSay.i); rest.textContent = pvSay.text.slice(pvSay.i); caret.hidden = pvSay.i >= pvSay.text.length;
+  }
+  function pvTalkTick() {
+    if (pvSay.i >= pvSay.text.length) { pvSay.timer = 0; pvTalkPaint(); return; }
+    var ch = pvSay.text.charAt(pvSay.i++);
+    pvTalkPaint();
+    pvSay.timer = setTimeout(pvTalkTick, 26 + (pvSay.i % 3) * 6 + (/[.!?]/.test(ch) ? 280 : /[,;:]/.test(ch) ? 120 : 0));
+  }
+  function pvTalk(L) {
+    var text = "Your report is ready. I made " + (L.items.length === 3 ? "three" : "two") + " versions from the same sales.";
+    pvTalkCss();
+    if (pvSay.text !== text) {
+      clearTimeout(pvSay.timer);
+      var still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      pvSay = { text: text, i: still ? text.length : 0, timer: 0 };
+      if (!still) pvSay.timer = setTimeout(pvTalkTick, 400);
+    }
+    var now = el("span", { cls: "dm-now", text: text.slice(0, pvSay.i) }), rest = el("span", { cls: "dm-rest", text: text.slice(pvSay.i) });
+    var caret = el("span", { cls: "dm-caret", "aria-hidden": "true" });
+    caret.hidden = pvSay.i >= text.length;
+    var body = el("div", { cls: "dm-body" }, [el("p", { cls: "pv-sr", text: text }), el("div", { cls: "dm-words", "aria-hidden": "true" }, [now, caret, rest])]);
+    body.addEventListener("click", function () { pvSay.i = pvSay.text.length; clearTimeout(pvSay.timer); pvSay.timer = 0; pvTalkPaint(); });   // a tap: all of it now
+    var logo = el("img", { cls: "dm-logo", src: "../assets/aap-mark-light.svg", alt: "", width: "30", height: "18" });
+    var brand = el("span", { cls: "dm-brand" }, [el("b", {}, ["desk", el("span", { text: "." })]), el("i", { text: "Appraisal Partners" })]);
+    return el("div", { cls: "desk-message pv-talk", role: "region", "aria-label": "The desk" }, [el("div", { cls: "dm-card" }, [
+      el("div", { cls: "dm-head" }, [el("div", { cls: "dm-presence", "aria-hidden": "true" }, [logo, brand])]),
+      el("div", { cls: "dm-stage" }, [body])])]);
+  }
+  function pvSeeVersion(L, r, it, opener) {   // that version's report from its start, like any document: the first page
+    pvReport(L, r, { look: it.id, section: (pvSections(r, L)[0] || {}).key }, opener);   // button, page 1, the top, fit zoom
+  }
+  // The full report: Back to the comparison, the page buttons, the A/B/C flip and the zoom; the section's pages one under
+  // another. A flip keeps the page, the scroll and the zoom (every page is the same size); every page gets its picture,
+  // one after another from the page in view.
+  var PV_ZOOM = [1, 1.5, 2, 2.5, 3];
+  function pvReport(L, r, opts, opener) {
+    pvClose();
+    var sections = pvSections(r, L), keys = sections.map(function (s) { return s.key; });
+    var V = { section: keys.indexOf(opts.section) >= 0 ? opts.section : keys.indexOf("value") >= 0 ? "value" : keys[0],
+              look: opts.look || (L.items.some(function (it) { return it.id === PV.look; }) ? PV.look : L.items[0].id),
+              zoom: 1, gen: 0, list: [] };
+    var back = el("button", { type: "button", cls: "link-btn pv-back", text: "‹ Back to the comparison" });
+    var secs = el("div", { cls: "report-switch pv-row pv-rsecs", role: "group", "aria-label": "Report pages" });
+    var flip = el("div", { cls: "report-switch pv-flip", role: "group", "aria-label": "Versions" });
+    var out = el("button", { type: "button", cls: "st pv-zoom", text: "−", "aria-label": "Zoom out" });
+    var zin = el("button", { type: "button", cls: "st pv-zoom", text: "+", "aria-label": "Zoom in" });
+    var inner = el("div", { cls: "pv-rinner" }), pages = el("div", { cls: "pv-rpages", tabindex: "0", "aria-label": "Pages" }, [inner]);
+    var box = el("div", { cls: "pv-full pv-report", role: "dialog", "aria-modal": "true", "aria-label": "Your report" }, [
+      el("div", { cls: "pv-rhead" }, [back, secs, el("div", { cls: "pv-rtools" }, [flip, el("div", { cls: "pv-zooms", role: "group", "aria-label": "Zoom" }, [out, zin])])]),
+      pages]);
+    function item() { return L.items.filter(function (it) { return it.id === V.look; })[0] || L.items[0]; }
+    function head() {
+      secs.textContent = ""; flip.textContent = "";
+      sections.forEach(function (s) {
+        var b = el("button", { type: "button", "aria-pressed": String(s.key === V.section), text: s.label });
+        b.addEventListener("click", function () { if (V.section === s.key) return; V.section = s.key; head(); paint(false); toStart(); });
+        secs.appendChild(b);
+      });
+      var id = pvPdf(item());
+      secs.appendChild(el("a", { cls: "pv-pdf", href: "https://drive.google.com/file/d/" + id + "/view", target: "_blank", rel: "noopener", text: "Full PDF" }));
+      L.items.forEach(function (it) {
+        var b = el("button", { type: "button", "aria-pressed": String(it.id === V.look), text: pvShort(it) });
+        b.addEventListener("click", function () { if (V.look === it.id) return; V.look = PV.look = it.id; head(); paint(true); });
+        flip.appendChild(b);
+      });
+      out.disabled = V.zoom <= PV_ZOOM[0]; zin.disabled = V.zoom >= PV_ZOOM[PV_ZOOM.length - 1];
+      inner.style.setProperty("--z", String(V.zoom));
+    }
+    function paint(keep) {   // this version's pages for the section; a flip swaps the pictures in place
+      var list = pvPages(r, item(), V.section, null, null), W = r.size[0], H = r.size[1];
+      var same = keep && list.length && V.list.length === list.length && inner.children.length === list.length;
+      if (!same) {
+        inner.textContent = "";
+        list.forEach(function (pg) {
+          var p = el("div", { cls: "pv-rpage", "data-n": String(pg.n) }, [el("img", { alt: "", decoding: "async", width: String(pg.w), height: String(pg.h) })]);
+          p.style.paddingTop = (pg.h / pg.w * 100) + "%";
+          inner.appendChild(p);
+        });
+      }
+      list.forEach(function (pg, i) {
+        var p = inner.children[i];
+        p.setAttribute("data-n", String(pg.n));
+        p.setAttribute("aria-label", "Page " + pg.n);
+        Array.prototype.slice.call(p.querySelectorAll(".pv-box")).forEach(function (b) { b.remove(); });
+        pg.boxes.filter(pvBoxOk).forEach(function (b) { p.appendChild(pvMark(b, W, H)); });
+      });
+      if (!list.length) {   // this version has no page for the section
+        var name = (sections.filter(function (x) { return x.key === V.section; })[0] || {}).label || "";
+        inner.appendChild(el("p", { cls: "note pv-rnone", text: pvShort(item()) + " has no " + name + " page." }));
+      }
+      V.list = list;
+      load();
+    }
+    function load() {   // every page gets its picture: the page in view first, then outward
+      var list = V.list, gen = ++V.gen, mid = pages.scrollTop + pages.clientHeight / 2, start = 0;
+      Array.prototype.forEach.call(inner.children, function (p, i) { if (p.offsetTop <= mid) start = i; });
+      var order = [];
+      for (var d = 0; d < list.length; d++) [start + d, start - d].forEach(function (i) { if (i >= 0 && i < list.length && order.indexOf(i) < 0) order.push(i); });
+      (function next(k) {
+        if (gen !== V.gen) return;
+        if (k >= order.length) { others(); return; }
+        var p = inner.children[order[k]], img = p && p.querySelector("img"), src = pvSrc(list[order[k]].id);
+        if (!img) { next(k + 1); return; }
+        if (img.getAttribute("src") === src && img.complete && img.naturalWidth) { p.classList.add("pv-ready"); next(k + 1); return; }
+        p.classList.remove("pv-ready");   // a new picture: its boxes wait for it
+        img.onload = img.onerror = function () { img.onload = img.onerror = null; if (img.naturalWidth) p.classList.add("pv-ready"); next(k + 1); };
+        img.setAttribute("src", src);
+      })(0);
+    }
+    function others() {   // the other versions' pictures of this section, ready for a flip
+      L.items.forEach(function (it) {
+        if (it.id !== V.look) pvPages(r, it, V.section, null, null).forEach(function (pg) { var im = new Image(); im.src = pvSrc(pg.id); });
+      });
+    }
+    function toStart() {   // a section opens at its own start on its first page
+      var sec = (item() && !item().base && (item().sections || []).filter(function (s) { return s.key === V.section; })[0]) ||
+        r.sections.filter(function (s) { return s.key === V.section; })[0];
+      var first = sec && sec.pages[0], p = inner.children[0];
+      pages.scrollLeft = 0;
+      pages.scrollTop = first && p ? Math.max(0, p.offsetTop + p.offsetHeight * first.y / r.size[1] - 12) : 0;
+    }
+    function zoom(z) {   // keep the middle of the screen where it is
+      var cx = (pages.scrollLeft + pages.clientWidth / 2) / (inner.offsetWidth || 1), cy = (pages.scrollTop + pages.clientHeight / 2) / (inner.offsetHeight || 1);
+      V.zoom = z; head();
+      pages.scrollLeft = cx * inner.offsetWidth - pages.clientWidth / 2; pages.scrollTop = cy * inner.offsetHeight - pages.clientHeight / 2;
+    }
+    out.addEventListener("click", function () { var i = PV_ZOOM.indexOf(V.zoom); if (i > 0) zoom(PV_ZOOM[i - 1]); });
+    zin.addEventListener("click", function () { var i = PV_ZOOM.indexOf(V.zoom); if (i < PV_ZOOM.length - 1) zoom(PV_ZOOM[i + 1]); });
+    back.addEventListener("click", function () { pvClose(); });
+    pvSheetOpen(box, opener, null);
+    PV.full.report = V;
+    head(); paint(false);
+    toStart(); load();
+    back.focus();
+  }
+  // 3. Which report would you sign? One card per version, the same weight, A first: its value, its lines, its Approve.
+  function paintLookBar() {
+    var L = looksBound();
+    var done = signedOff() && !pendingApprove;
+    document.body.classList.toggle("looks-on", !!L && stage === "returned");
+    document.body.classList.toggle("looks-ask", !!L && stage === "returned" && !done);   // the page's own "Tap Approve and deliver" steps aside
+    var bar = $("pv-bar");
+    if (!bar) return;
+    bar.textContent = "";
+    if (!L) { bar.hidden = true; pvConfirm(null); return; }   // the versions went away (a value question, a new review): no old buttons
+    bar.hidden = false;
+    var pick = lookPick(), can = lookCan();
+    var picked = pick ? L.items.filter(function (it) { return it.id === pick.look; })[0] : null;
+    if (!can) pvConfirm(null);
+    if (done && picked) {   // approved: one line, and his version's report
+      bar.appendChild(el("p", { cls: "pv-done" }, [pvShort(picked) + " · " + picked.value + " · Approved ✓"]));
+      if (pagesBound()) bar.appendChild(pvSeeLink(L, pagesBound(), picked));
+      return;
+    }
+    bar.appendChild(el("h3", { cls: "pv-sign-title", text: "Which report would you sign?" }));
+    if (pvLookNote && !done) bar.appendChild(el("p", { cls: "note pv-note", role: "status", text: pvLookNote }));
+    else if (!lookOwn()) bar.appendChild(el("p", { cls: "note pv-note", text: "Approve shows only on the customer's own link." }));
+    else if (!done && !can && pendingTaps) bar.appendChild(el("p", { cls: "note pv-note", role: "status", text: "Still sending. Keep this page open." }));
+    // one card per version, A first, the same rows on every card: its name, its value, one line per difference (the
+    // same topics in the same order, the biggest three), how many more, its Approve, its report
+    var rows = pvRows(L), top = rows.slice(0, 3), r = pagesBound();
+    var cards = el("div", { cls: "pv-cards" });
+    cards.style.setProperty("--pv-n", String(L.items.length));
+    cards.style.setProperty("--pv-r", String(4 + top.length + (rows.length > 3 ? 1 : 0)));
+    L.items.forEach(function (it) {
+      var card = el("div", { cls: "pv-card", role: "group", "aria-label": pvShort(it), "data-look": it.id },
+        [el("p", { cls: "pv-card-name", text: pvShort(it) }), el("p", { cls: "pv-value", text: it.value })]);
+      top.forEach(function (row) {
+        var a = row.answers[it.id];
+        card.appendChild(el("p", { cls: "pv-line", "data-key": row.key, text: String(a.why || "").trim() || a.a }));
+      });
+      if (rows.length > 3) card.appendChild(el("p", { cls: "pv-more-note", text: "and " + (rows.length - 3) + " more on the pages" }));
+      var act = el("div", { cls: "pv-card-act" });
+      if (picked === it && (pendingApprove || pvLookBusy === it.id)) act.appendChild(el("p", { cls: "pv-done", role: "status", text: "Sending your approval…" }));
+      else if (can) {
+        var b = el("button", { type: "button", cls: "st pv-approve", text: pvLookBusy === it.id ? "Saving…" : "Approve " + pvShort(it) });
+        b.disabled = !!pvLookBusy;
+        b.addEventListener("click", function () { pvConfirm(it, b); });
+        act.appendChild(b);
+        if (pvLookError === it.id) act.appendChild(el("p", { cls: "note", role: "status", text: "Not saved yet. Tap Approve again." }));
+      }
+      card.appendChild(act);
+      card.appendChild(r ? pvSeeLink(L, r, it) : el("span"));
+      cards.appendChild(card);
+    });
+    bar.appendChild(cards);
+    if (!done && signoff() && reviewReady() && !roundsLocked() && !changesClosed() && lookOwn()) {   // the page's own change request, quiet
+      var c = el("button", { type: "button", cls: "link-btn pv-change", text: "I want to change some" });
+      c.addEventListener("click", function () {
+        var open = $("post-open");
+        if (usable(open)) open.click();
+        $("post-request").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      bar.appendChild(c);
+    }
+    if (!done && (can || bar.querySelector(".pv-change"))) {
+      var line = bar.appendChild(el("p", { cls: "terms-line pv-terms", hidden: "" }));
+      var copyTerms = function () {   // the page's own terms line, beside these Approves too (after the page paints it)
+        var terms = document.querySelector("#action [data-terms]");
+        line.textContent = "";
+        if (terms && !terms.hidden && terms.textContent.trim()) Array.prototype.forEach.call(terms.childNodes, function (n) { line.appendChild(n.cloneNode(true)); });
+        line.hidden = !line.childNodes.length;
+      };
+      copyTerms(); setTimeout(copyTerms, 0);
+    }
+  }
+  function pvSeeLink(L, r, it) {   // "See Version A's report": the viewer on that version, from the start
+    var see = el("button", { type: "button", cls: "link-btn pv-see", "data-pv": "see|" + it.id, text: "See " + pvShort(it) + "\u2019s report" });
+    see.addEventListener("click", function () { pvSeeVersion(L, r, it, see); });
+    return see;
+  }
+  // The confirm sheet (the page's own pop-up): "Approve Version A at $482,000?" Yes, or Go back.
+  var pvAsk = null;
+  function pvConfirm(it, opener) {
+    if (pvAsk) {
+      var was = pvAsk;
+      pvAsk = null;
+      document.removeEventListener("keydown", was.key);
+      was.box.remove();
+      var wrap = document.querySelector(".wrap");
+      if (wrap && !document.querySelector(".pop:not([hidden])")) wrap.inert = false;
+      var back = was.opener && was.opener.isConnected ? was.opener : document.querySelector('#pv-bar .pv-card[data-look="' + was.look + '"] .pv-approve');
+      if (!it && back) try { back.focus(); } catch (e) {}
+    }
+    if (!it) return;
+    var yes = el("button", { type: "button", cls: "pop-ok all-yes", text: "Yes, approve " + pvShort(it) });
+    var no = el("button", { type: "button", cls: "pop-ok all-no", text: "Go back" });
+    var box = el("div", { cls: "pop pv-ask", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "pv-ask-title" }, [
+      el("div", { cls: "pop-box" }, [el("p", { cls: "pop-title ok", id: "pv-ask-title", text: "Approve " + pvShort(it) + " at " + it.value + "?" }), yes, no])]);
+    pvAsk = { box: box, opener: opener, look: it.id, key: function (e) {
+      if (e.key === "Escape") { e.preventDefault(); pvConfirm(null); }
+      else if (e.key === "Tab") { e.preventDefault(); (document.activeElement === yes ? no : yes).focus(); }
+    } };
+    yes.addEventListener("click", function () { pvConfirm(null); approveLook(it); });
+    no.addEventListener("click", function () { pvConfirm(null); });
+    box.addEventListener("click", function (e) { if (e.target === box) pvConfirm(null); });
+    document.addEventListener("keydown", pvAsk.key);
+    document.body.appendChild(box);
+    var page = document.querySelector(".wrap");
+    if (page) page.inert = true;
+    no.focus();
+  }
+  // His Approve on one Look: the pick is saved first (the desk ships that Look), then the page's own Approve runs.
+  // The pick is its own small request (look_choice) with one request id for every retry; it counts only when the read
+  // shows this request's receipt, his pick, and the same review and PDF he was looking at.
+  // pvPendingPick: a pick whose answer never came back; his next tap on it resends the same request.
+  function approveLook(it) {
+    if (pvLookBusy || !lookCan()) return;
+    var review = D.review.id, pdf = D.report_pdf, asks = JSON.stringify(D.review.request_ids || []);
+    var again = pvPendingPick && pvPendingPick.look === it.id && pvPendingPick.review === review && pvPendingPick.sha256 === it.sha256;
+    var rid = again ? pvPendingPick.rid : newId(), shown = { sha256: it.sha256, pdf: it.pdf, value: it.value };
+    pvPendingPick = null;
+    var prior = lookPick(), resume = !again && !!prior && prior.look === it.id && prior.sha256 === it.sha256;   // already his saved pick: no new pick
+    var choice = { look: it.id, review: review, sha256: it.sha256 }, doc = JSON.stringify({ t: T, request_id: rid, send: false, actor: "customer", look_choice: choice });
+    var pickHash = "", intent = JSON.parse(doc); delete intent.t;
+    pvLookBusy = it.id; pvLookError = ""; pvLookNote = "";
+    paintLookBar();
+    function same(r) { return pvFormOk(r && r.form, r && r.saved, review, pdf, asks, it, shown); }
+    function landed(r) {
+      var c = r && r.saved && r.saved.look_choice, receipt = r && r.saved && (r.saved.action_receipts || {})[rid];
+      var mine = !!c && c.look === choice.look && c.review === review && c.sha256 === shown.sha256;
+      return mine && (resume || !!receipt && !receipt.refused && !!pickHash && receipt.digest === pickHash);
+    }
+    function check(tries) {
+      return read().then(function (r) {
+        if (r && r.form && !same(r)) throw { code: "review_changed", r: r };
+        var receipt = r && r.saved && (r.saved.action_receipts || {})[rid];
+        if (receipt && receipt.refused) throw { code: "refused", why: receipt.refused, r: r };   // a definite answer: no resend
+        if (landed(r)) return r;
+        if (tries > 1) return wait(1500).then(function () { return check(tries - 1); });
+        throw { code: "unconfirmed" };
+      });
+    }
+    function send() { return post(doc).catch(function () {}).then(function () { return check(4); }); }
+    function hashed() {   // the request's canonical digest, as prepareAction() makes it for every other action
+      if (resume || pickHash) return Promise.resolve();
+      if (typeof crypto === "undefined" || !crypto.subtle || typeof TextEncoder === "undefined") return Promise.reject({ code: "reload_required" });
+      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(canon(intent))).then(function (bytes) {
+        pickHash = Array.prototype.map.call(new Uint8Array(bytes), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+      });
+    }
+    hashed().then(function () { return resume ? check(2) : send(); }).catch(function (e) { if (resume || e && (e.code === "review_changed" || e.code === "refused" || e.code === "reload_required")) throw e; return send(); }).then(function (r) {
+      if (r.form && newer(r.form)) refresh(r.form);
+      apply(r.saved);
+      pvLookBusy = "";
+      // Right before the approval, the whole test again on the saved state: still his own signable review, not delivered,
+      // no value question, the same Looks on the same review.
+      if (!same(r) || !looksBound() || !lookOwn() || !signoff() || !reviewReady() || signedOff() || readOnly || roundsLocked() ||
+          D.review.id !== review || pvDelivered(review) || !online) {
+        if (!signedOff()) pvLookNote = "The report changed. Look it over again before you approve.";
+        paintLookBar(); return;
+      }
+      if (signoff() && proposalReview() && proposalOpen().length) approveAll(); else setStatus("DONE");
+      paintLookBar();
+    }, function (e) {
+      pvLookBusy = "";
+      if (e && (e.code === "review_changed" || e.why === "review_changed")) {
+        if (e.r.form) refresh(e.r.form);
+        if (e.r.saved) apply(e.r.saved);
+        banner("The report changed. Look it over again before you approve.", "warn");
+        pvLookNote = "The report changed. Look it over again before you approve.";
+      } else {
+        if (e && e.r && e.r.form && newer(e.r.form)) refresh(e.r.form);   // the latest saved state decides what he sees
+        if (e && e.r && e.r.saved) apply(e.r.saved);
+        if (e && e.code === "refused" && !signedOff()) pvLookNote = "This can't be approved right now. Reload the page.";
+        else if (!signedOff() && !resume) pvLookError = it.id;   // already approved: the bar shows it, no error
+        if (resume && !signedOff()) pvLookNote = "Not saved yet. Tap Approve again.";
+        if (!resume && !(e && (e.code === "refused" || e.code === "reload_required"))) pvPendingPick = { look: it.id, review: review, sha256: it.sha256, rid: rid };
+        if (e && e.code === "reload_required") pvLookNote = "Please reload the page, then tap Approve again.";
+      }
+      paintLookBar();
+    });
+  }
   function renderReport() {
-    var box = $("report"), m = /^https:\/\/drive\.google\.com\/(?:file\/d\/([A-Za-z0-9_-]+)|(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]+))/.exec(D.report_pdf || "");
+    var shipped = pvShipped(), reportPdf = shipped ? shipped.pdf || "" : D.report_pdf;
+    var box = $("report"), m = /^https:\/\/drive\.google\.com\/(?:file\/d\/([A-Za-z0-9_-]+)|(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]+))/.exec(reportPdf || "");
     var due = !!String(O.payment_due || "").trim();
-    var bound = function (list) { return (Array.isArray(list) ? list : []).filter(function (p) { return p && p.pdf === D.report_pdf && /^[A-Za-z0-9_-]+$/.test(p.id || "") && p.label; }); };
+    var bound = function (list) { return (Array.isArray(list) ? list : []).filter(function (p) { return p && p.pdf === reportPdf && /^[A-Za-z0-9_-]+$/.test(p.id || "") && p.label; }); };
     var images = bound(D.report_images);
 
 
-    var ch = D.review_changes && D.review && D.review_changes.review_id === D.review.id ? D.review_changes : null;
+    var ch = !(shipped && !shipped.base) && D.review_changes && D.review && D.review_changes.review_id === D.review.id ? D.review_changes : null;
     var changed = ch && !ch.fallback ? bound(ch.total).concat(bound(ch.pages)) : [];
     if (ch && changed.length !== (ch.total || []).length + (ch.pages || []).length) changed = [];   // any image not bound to this PDF: the full view
     var last = (D.deliveries || []).slice(-1)[0] || {};
     var finalPdf = last.instant && delivered() && D.review && D.review.id === last.review_id && last.at === D.delivered_at &&
       (D.log || []).find(function (e) { return e && e.what === "delivery-pdf" && e.review_id === last.review_id &&
         e.delivery_at === last.at && e.delivery_sha256 === last.sha256 && /^[A-Za-z0-9_-]{10,}$/.test(e.id); });
-    var shown = stage === "returned" && m ? [m[1] || m[2], finalPdf && finalPdf.id, due, D.review && D.review.pdf === D.report_pdf ? D.review.id : "", JSON.stringify(images), JSON.stringify(ch)].join(" ") : "";
+    var shown = stage === "returned" && m ? [m[1] || m[2], finalPdf && finalPdf.id, due, D.review && D.review.pdf === D.report_pdf ? D.review.id : "", JSON.stringify(images), JSON.stringify(ch)].join(" ") + (D.report_pages || D.looks ? " " + JSON.stringify([D.report_pages || null, D.looks || null, !!pagesBound(), !!looksBound(), shipped && shipped.id]) : "") : "";
     if (shown && box.getAttribute("data-shown") === shown) return;
     box.textContent = ""; box.hidden = !shown; box.setAttribute("data-shown", shown);
     box.classList.toggle("has-total", !!images.length);
-    if (box.hidden) return;
+    if (box.hidden) { if ($("pv-host")) pvHost(false); paintLookBar(); return; }
     var id = m[1] || m[2], target = !!INLINE && location.protocol === "file:" ? "_self" : "_blank";
-    box.appendChild(el("h2", { text: "Your report" }));
+    var pages = pagesBound();
+    if (pages && shipped && !shipped.base && (!Array.isArray(shipped.sections) ||
+        !pvSectionsOk(shipped.sections, Object.assign({}, pages.pages, shipped.pages || {}), pages.size))) pages = null;
+    var host = pages && pvHost(true);
+    if (host) {   // page-first: the pages box leads; the report box steps aside, keeping its place
+      box.hidden = true; host.hidden = false; host.textContent = "";
+      var lead = null;   // a change round leads as it does without page buttons: the changed figures, or its line
+      if (changed.length) { lead = el("div", { cls: "total-pages changes" }, [el("p", { cls: "changes-what", text: "What changed: " + ch.what })]); changed.forEach(function (p) { lead.appendChild(figure(p)); }); }
+      else if (ch && !ch.fallback && ch.what && !(ch.total || []).length && !(ch.pages || []).length) lead = el("p", { cls: "changes-what", text: "What changed: " + ch.what });
+      else if (ch) lead = el("p", { cls: "note", text: "Updated with your changes. Check the full report." });
+      renderPages(host, pages, looksBound(), due, target, lead, shipped);
+      return;
+    }
+    if ($("pv-host")) pvHost(false);
+    box.appendChild(el("h2", { text: shipped ? "Your report · " + pvShort(shipped) : "Your report" }));
     function figure(p) {
       var img = el("img", { src: "https://lh3.googleusercontent.com/d/" + p.id + "=s0", alt: p.label, loading: "lazy", decoding: "async" });
       if (p.width && p.height) { img.width = p.width; img.height = p.height; img.style.maxWidth = (p.width / (window.devicePixelRatio || 1)) + "px"; }
@@ -4687,9 +5510,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     } else if (ch && !ch.fallback && ch.what && !(ch.total || []).length && !(ch.pages || []).length) box.appendChild(el("p", { cls: "changes-what", text: "What changed: " + ch.what }));   // a PDF-only review
     else if (ch) box.appendChild(el("p", { cls: "note", text: "Updated with your changes. Check the full report." }));
     var pdf = el("div", { cls: "report-pdf" });
-    pdf.appendChild(el("a", { cls: "pdf-btn", href: "https://drive.google.com/file/d/" + id + "/view", target: target, rel: "noopener", text: due ? "Open full screen (view only)" : "Open full screen" }));
-    if (!due) pdf.appendChild(el("a", { cls: "pdf-btn dl", href: "https://drive.google.com/uc?export=download&id=" + (finalPdf ? finalPdf.id : id), target: target, rel: "noopener", text: "Download PDF" }));
-    var frame = el("div", { cls: "pdf-frame" }, [el("iframe", { src: "https://drive.google.com/file/d/" + id + "/preview", title: "Your report PDF", allow: "autoplay", loading: "lazy" })]);
+    pdf.appendChild(el("a", { cls: "pdf-btn", href: "https://drive.google.com/file/d/" + id + "/view", target: target, rel: "noopener", text: (shipped ? "Open " + pvShort(shipped) + " full screen" : "Open full screen") + (due ? " (view only)" : "") }));
+    if (!due) pdf.appendChild(el("a", { cls: "pdf-btn dl", href: "https://drive.google.com/uc?export=download&id=" + (finalPdf ? finalPdf.id : id), target: target, rel: "noopener", text: shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF" }));
+    var frame = el("div", { cls: "pdf-frame" }, [el("iframe", { src: "https://drive.google.com/file/d/" + id + "/preview", title: shipped ? pvShort(shipped) + " PDF" : "Your report PDF", allow: "autoplay", loading: "lazy" })]);
     if (window.ResizeObserver) new ResizeObserver(function () { if (frame.clientWidth) frame.style.setProperty("--pdf-scale", Math.max(1, frame.clientWidth / 860)); }).observe(frame);
     pdf.appendChild(frame);
     if (images.length) {
@@ -4705,7 +5528,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     }
     full.appendChild(pdf);
     if (D.review && D.review.pdf === D.report_pdf) box.appendChild(el("p", { cls: "note", "data-review-version": D.review.id,
-      text: "Review version " + D.review.id.slice(0, 8) }));
+      text: shipped ? pvShort(shipped) : "Review version " + D.review.id.slice(0, 8) }));
   }
   function paintAll() {
     if (valueLast()) Object.keys(controls).forEach(function (k) {
@@ -4775,7 +5598,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       .filter(function (k) { return /^q_fb_/.test(k); }).map(function (k) { try { return JSON.parse(state.answers[k]); } catch (e) { return null; } }))
       .some(function (c) { return c && t(c.at) > t(P.waiting.at); });
     if (["files", "answer", "review"].indexOf(asked) >= 0 && !answered && TRACK.indexOf(current) < 4) waiting = { what: asked, target: "#feedback" };
-    if (current === "review" && signoff() && !signedOff() && reviewReady() && !roundsLocked()) waiting = { what: "review", target: "#report" };   // only while Approve is there
+    if (current === "review" && signoff() && !signedOff() && reviewReady() && !roundsLocked()) waiting = { what: "review", target: $("pv-host") ? "#pv-host" : "#report" };   // only while Approve is there
     var times = { started: go.at, files: at.files || (t((D.house_prompts || {}).files_checked_at) >= t(go.at) ? D.house_prompts.files_checked_at : null), building: at.building, checking: ch ? ch.request.at : at.checking, review: review, delivered: done };
     var words = ch && changeWords(ch);
     return { current: current, waiting: waiting, build: P.build ? { current: current === "building" ? P.sub || null : null, at: P.build } : null,
@@ -5166,6 +5989,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   })();
   function paintStatus() {
     paintFeedback();
+    paintLookBar();
     paintChosen();
     $("lane-picker").hidden = !choosingLane();
     var locked = readOnly || approved || pendingTaps > 0 || inProduction() && !roundOpen() || !customerStart() && (answered() || optionSent() && !minimalCalls());
@@ -5512,6 +6336,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function banner(msg, kind) {
     if (msg === MOVED && startPage() && !$("quote").hidden && $("quote").textContent.endsWith(MOVED)) msg = "";
     var b = $("banner"); b.hidden = !msg; b.textContent = msg || ""; b.className = msg ? "banner " + (kind || "ok") : "";
+    if (msg && kind === "warn" && document.body.classList.contains("looks-on") && $("pv-bar")) { pvLookNote = msg; paintLookBar(); }
   }
 
 
@@ -5642,6 +6467,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       }
       return saved;
     }
+    if (receipt && receipt.refused === "look_required") throw { code: "look_required", form: r.form, saved: saved };
     if (receipt && receipt.refused === "calls_open") throw { code: "calls_open", form: r.form, saved: saved };
     if (receipt) throw { code: "request_reused", form: r.form, saved: saved };
     // A saved receipt wins even if the quote changed after the action committed.
@@ -5705,12 +6531,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return outbox.slice().reduce(function (p, item) { return p.then(function () {
       var doc; try { doc = JSON.parse(item.doc); } catch (e) { item.error = "damaged"; outboxSave(); return; }
       if (onlyStarts && !heldStart(item, doc)) return;
+      if (item.error === "look_required") { outboxDrop(item); return; }
       if (item.error) { noteFailure(item, item.error); replayFailed = VERB[item.kind] || "action"; return; }
       if (!doc.request_id || answerAction(item.kind) && !doc.expected_revision) { item.error = "reload_required"; outboxSave(); replayFailed = VERB[item.kind] || "action"; return; }
       function once() {
         return read().then(function (r) {
           var saved = r.saved || {};
           if (landed(item.kind, JSON.parse(item.doc), saved, item.hash)) { verifyAction(item, r); return; }
+          if (((saved.action_receipts || {})[JSON.parse(item.doc).request_id] || {}).refused === "look_required") throw { code: "look_required" };
           if (answerAction(item.kind) && saved._revision !== JSON.parse(item.doc).expected_revision) throw { code: "conflict" };
           var starts = heldStart(item, doc);
           if (starts && compBlocks(r.form, doc.answers)) throw { code: "comps" };
@@ -5718,7 +6546,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
           return post(item.doc).catch(function () {}).then(read).then(function (r2) { verifyAction(item, r2); });
         });
       }
-      return read().then(function (r) { return prepareAction(item, r.saved); }).then(function () { return settle(item, once, 3); }).catch(function (e) { item.error = e && e.code || "unconfirmed"; outboxSave(); paintSync(); if (e && e.code === "unknown") throw e; replayFailed = replayFailed || VERB[item.kind] || "action"; });
+      return read().then(function (r) { return prepareAction(item, r.saved); }).then(function () { return settle(item, once, 3); }).catch(function (e) { if (e && e.code === "look_required") { outboxDrop(item); paintSync(); pvLookNote = "Pick a version first: tap its Approve button."; return; } item.error = e && e.code || "unconfirmed"; outboxSave(); paintSync(); if (e && e.code === "unknown") throw e; replayFailed = replayFailed || VERB[item.kind] || "action"; });
     }); }, Promise.resolve());
   }
 
@@ -6637,6 +7465,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     } else if (code === "stage") {
       state.status = e.status; paintStatus();
       banner(STAGES[stage].refused, "warn");
+    } else if (code === "look_required") {
+      if (e.form) refresh(e.form);
+      if (e.saved) apply(e.saved);
+      paintStatus();
+      outbox.slice().forEach(function (i) { if (i.error === "look_required") outboxDrop(i); });   // a definite answer: never re-posted
+      paintSync();
+      pvLookNote = looksBound() ? "Pick a version first: tap its Approve button." : "This report isn’t ready to approve yet. Please check back soon.";
+      banner(pvLookNote, "warn");
+      paintLookBar();
     } else if (code === "review_changed") {
       if (e.form) refresh(e.form);
       if (e.saved) apply(e.saved);
@@ -6855,6 +7692,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     state.customer_submissions = saved.customer_submissions || [];
     state.invalidated_check = saved.invalidated_check || null;
     state.calls = saved.calls && typeof saved.calls === "object" ? saved.calls : {};
+    pvChoice = saved.look_choice && typeof saved.look_choice === "object" ? saved.look_choice : null;
     approved = stage === "returned" && (D.house_prompts || {}).lane === "review" && state.status === "DONE";
     conn(approved ? "Approved" : "");
     if (approved) { clearTimeout(timer); timer = null; tapped = null; pop(false); }
@@ -6879,7 +7717,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
   function gate(msg) { $("gate-msg").textContent = msg; }
   // A Workfile copy made before the run learns the questions and answers added since from the backend.
-  function newer(f) { return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.launch || null) !== canon(F.launch || null) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
+  function newer(f) { return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.launch || null) !== canon(F.launch || null) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.report_pages || null) !== canon(F.report_pages || null) || canon(f.looks || null) !== canon(F.looks || null) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
   function canon(v) { return JSON.stringify(v, function (k, x) { return x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce(function (o, j) { o[j] = x[j]; return o; }, {}) : x; }); }
 
 
