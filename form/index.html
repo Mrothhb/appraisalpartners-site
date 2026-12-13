@@ -1298,6 +1298,17 @@ html[data-one-button="review"] #rv-card .rv-know-notes,
 html[data-one-button="review"] #rv-card .rv-know-carried,
 html[data-one-button="review"] #action > :not(#post-request, [data-terms], #banner, #sync-note) { display: none !important; }
 html[data-one-button="review"] #post-request:has(#post-box[hidden]) { display: none !important; }
+/* The next view, on every form: once he has approved the current review, or the report is delivered and
+   no newer review waits, his form shows only what comes next. The address line, where it stands, the pay cards, the
+   Files box, a pinned ask from the desk, the message box with its recent messages (earlier ones stay folded), and once delivered the report to
+   download. Like one-button mode it only hides, and each rule needs the data-next attribute, which the page sets only
+   then; a new review takes it off and the full form returns. The desk's own view adds one link (#next-full). */
+html[data-next] .wrap > :not(header, #main, .foot, .desk-message, #files-card, #past-due),
+html[data-next="approved"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #feedback, #files-card),
+html[data-next="delivered"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #feedback, #files-card, #pv-host, #report),
+html[data-next] #order > :not(.order-head + .order-fact),
+html[data-next] #feedback > :is(#feedback-earlier, #feedback-empty),
+html[data-next] .wrap > .desk-message :is(.dm-earlier, .dm-history) { display: none !important; }
 /* At Start this mode shows the Messages card in place of the "Questions or feedback" fold. The start page's own type
    and colours (the .start-page rules above) never reach that card on any page today, so these lines keep it exactly as
    it looks everywhere else: the values of the html/body, h2, .note, a, a:hover and :focus-visible rules above. */
@@ -4540,6 +4551,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     });
     paintReviewActions();
     paintOneButton();
+    paintNext();
   }
   function paintReviewActions() {
     if ($("rv-card").hidden) return;
@@ -4551,11 +4563,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // On show as on any other form. One-button mode only hides; a control it hides still counts as there, so the review
   // card's Approve and change buttons keep working through the controls they stand for.
   function laidOut(b) {
-    var root = document.documentElement, view = root.getAttribute("data-one-button");
-    if (!view) return b.getClientRects().length > 0;
-    root.removeAttribute("data-one-button");
+    var root = document.documentElement, view = root.getAttribute("data-one-button"), next = root.getAttribute("data-next");
+    if (!view && !next) return b.getClientRects().length > 0;
+    if (view) root.removeAttribute("data-one-button");
+    if (next) root.removeAttribute("data-next");   // the next view only hides too
     var shown = b.getClientRects().length > 0;
-    root.setAttribute("data-one-button", view);
+    if (view) root.setAttribute("data-one-button", view);
+    if (next) root.setAttribute("data-next", next);
     return shown;
   }
   // One-button mode, per customer: prefill.mode "one-button". It shows fewer parts of this page and adds none.
@@ -4603,6 +4617,34 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     }
     var start = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "READY"; })[0];
     if (start && start.textContent === "Start" && O.price) start.textContent = "Start · " + O.price;
+  }
+  // The next view, on every form: "approved" once he has approved the current review, "delivered" once the
+  // delivered report is the current one (no newer review waiting), else "". A new review brings the full form back.
+  // The desk's view (lookStaff) shows it too, with one link that turns it off for that tab only; never on his own link.
+  function nextView() {
+    if (!F || !state) return "";
+    return signedOff() ? "approved" : delivered() ? "delivered" : "";
+  }
+  function nextFullTab() { try { return sessionStorage.getItem("aap-next-full") === "1"; } catch (e) { return false; } }
+  function nextShown() { var v = nextView(); return v && !(lookStaff() && nextFullTab()) ? v : ""; }
+  var nextFull = null;
+  function paintNext() {
+    var root = document.documentElement, want = nextView(), view = nextShown(), was = root.getAttribute("data-next") || "";
+    if (view) root.setAttribute("data-next", view); else root.removeAttribute("data-next");
+    if (view !== was) {
+      fileCard();   // the Files box sits where the delivered view keeps it, outside the change box
+      if (!view) regrow();   // off again: a box measured while hidden (the change box) measures again, as on a resize
+    }
+    if (!want || !lookStaff()) { if (nextFull) { nextFull.remove(); nextFull = null; } return; }
+    if (!nextFull) {
+      nextFull = el("p", { cls: "note", id: "next-full" }, [el("button", { type: "button", cls: "link-inline" })]);
+      nextFull.firstChild.addEventListener("click", function () {
+        try { if (nextFullTab()) sessionStorage.removeItem("aap-next-full"); else sessionStorage.setItem("aap-next-full", "1"); } catch (e) {}
+        paintNext(); paintReviewActions();   // its buttons measure the form as now shown
+      });
+    }
+    if ($("main").firstElementChild !== nextFull) $("main").prepend(nextFull);
+    nextFull.firstChild.textContent = view ? "Show the full form (desk only)" : "Show the customer’s view (desk only)";
   }
   function paintPastDue() {
     var past = (D.house_prompts || {}).past_due, box = $("past-due");
@@ -6330,6 +6372,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     paintLeft(lead && shown && !left.some(function (m) { return m.key === "proposal_catalog"; }) ? left : [], lead);   // never while his calls are still being prepared
     paintReviewActions();
     paintOneButton();
+    paintNext();
     deskNextWatch();
   }
 
@@ -7034,7 +7077,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("files-drop").hidden = !active || filePreview;
     $("files-preview").hidden = !filePreview;
     var before = $("need-card");
-    if (delivered()) {
+    if (delivered() || nextShown()) {
       if (card.nextElementSibling !== feedbackFold()) feedbackFold().before(card);
     } else if (customerReturned() && !delivered()) {
       if (card.nextElementSibling !== $("post-send")) $("post-box").insertBefore(card, $("post-send"));
@@ -7836,6 +7879,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("gate").hidden = true; $("main").hidden = false;
     paintReviewActions();   // its buttons follow the status bar's, which only measure once the page shows
     paintOneButton();
+    paintNext();
     regrow(); if (document.fonts) document.fonts.ready.then(regrow);   // again once Open Sans is in
     if (INSTANT_START && !ticket && startPage() && realProduction() && saved && saved.status === "READY" && saved.go && saved.go.by !== "desk") {
       var doc = body(true); doc.request_id = newId();
