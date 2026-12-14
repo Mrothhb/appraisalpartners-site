@@ -377,6 +377,108 @@
     }
     return (p === 'breathing' || p === 'speaking' || p === 'choices') && realQuestion(m, m.beat) && !answered(m, m.beat);
   }
+  // Bounds of an element after clipping by the visual viewport and nested scroll areas.
+  function screenBounds(node) {
+    const r = node.getBoundingClientRect(), view = window.visualViewport;
+    const x = view ? view.offsetLeft : 0, y = view ? view.offsetTop : 0;
+    const clip = {left: Math.max(r.left,x), top: Math.max(r.top,y),
+      right: Math.min(r.right,x+(view ? view.width : innerWidth)), bottom: Math.min(r.bottom,y+(view ? view.height : innerHeight))};
+    let containingBlock = null;
+    for (let el = node; el; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (Number(style.opacity) === 0) return null;
+      if (el === containingBlock) containingBlock = null;
+      if (containingBlock) continue;
+      if (el !== document.scrollingElement && (style.overflowX !== 'visible' || style.overflowY !== 'visible')) {
+        const box = el.getBoundingClientRect();
+        if (style.overflowX !== 'visible') {
+          clip.left = Math.max(clip.left, box.left + el.clientLeft);
+          clip.right = Math.min(clip.right, box.left + el.clientLeft + el.clientWidth);
+        }
+        if (style.overflowY !== 'visible') {
+          clip.top = Math.max(clip.top, box.top + el.clientTop);
+          clip.bottom = Math.min(clip.bottom, box.top + el.clientTop + el.clientHeight);
+        }
+      }
+      // Out-of-flow descendants escape scroll clips between them and their containing block.
+      if (style.position === 'fixed' || style.position === 'absolute') containingBlock = el.offsetParent || document.documentElement;
+    }
+    return clip.right > clip.left && clip.bottom > clip.top ? clip : null;
+  }
+  function textRects(text) {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    return Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+  }
+  const area = rect => rect.width * rect.height;
+
+  // Hit-test the text after clipping. A cover can cross the middle of a line without
+  // touching its corners. Split at overlapping element edges before hit-testing.
+  // All notes checked in the same pass share one snapshot of the page's rectangles.
+  function screenSample() {
+    let boxes;
+    function pageBoxes() {
+      if (boxes) return boxes;
+      boxes = [];
+      const root = document.querySelector('dialog[open]') || document.body;
+      for (const el of root.getElementsByTagName('*')) {
+        for (const rect of el.getClientRects()) {
+          if (rect.width && rect.height && rect.bottom > 0 && rect.top < innerHeight &&
+              rect.right > 0 && rect.left < innerWidth) boxes.push({el, rect});
+        }
+      }
+      return boxes;
+    }
+    function exposed(owner, line, clip) {
+      if (!clip) return 0;
+      const left = Math.max(line.left, clip.left), right = Math.min(line.right, clip.right);
+      const top = Math.max(line.top, clip.top), bottom = Math.min(line.bottom, clip.bottom);
+      if (right <= left || bottom <= top) return 0;
+      const xs = new Set([left, right]), ys = new Set([top, bottom]), untargetable = [];
+      for (const {el, rect} of pageBoxes()) {
+        if (rect.right <= left || rect.left >= right || rect.bottom <= top || rect.top >= bottom || el.contains(owner)) continue;
+        xs.add(Math.max(left, rect.left)); xs.add(Math.min(right, rect.right));
+        ys.add(Math.max(top, rect.top)); ys.add(Math.min(bottom, rect.bottom));
+        // Hit tests pass through pointer-transparent layers. With uncertain stacking
+        // subtract their overlap conservatively, including opaque decorative covers.
+        const style = getComputedStyle(el);
+        if (style.pointerEvents === 'none' && style.visibility === 'visible' && Number(style.opacity) > 0) untargetable.push(rect);
+      }
+      const x = [...xs].sort((a,b) => a-b), y = [...ys].sort((a,b) => a-b);
+      let sum = 0;
+      for (let i = 1; i < x.length; i++) for (let j = 1; j < y.length; j++) {
+        const cx = (x[i-1]+x[i])/2, cy = (y[j-1]+y[j])/2;
+        if (untargetable.some(r => cx >= r.left && cx < r.right && cy >= r.top && cy < r.bottom)) continue;
+        if (document.elementFromPoint(cx, cy) === owner) sum += (x[i]-x[i-1])*(y[j]-y[j-1]);
+      }
+      return sum;
+    }
+    return function measure(text) {
+      const owner = text.parentElement, rects = textRects(text);
+      const style = getComputedStyle(owner);
+      const clip = style.visibility === 'visible' && Number(style.opacity) > 0 ? screenBounds(owner) : null;
+      return {full: rects.reduce((sum,r) => sum + area(r), 0),
+        visible: rects.reduce((sum,r) => sum + exposed(owner,r,clip), 0)};
+    };
+  }
+
+  function talkVisible(measure) {
+    const m = active, now = ui.words.firstElementChild;
+    if (!m || !(m.phase === 'speaking' || m.phase === 'choices') ||
+        !now || !now.matches('.dm-now') || !now.firstChild || now.firstChild.nodeType !== Node.TEXT_NODE) return false;
+    // Invisible sizing spans already lay out every complete beat at the speaking font.
+    // Only actually typed text and the clipped previous desk beat can earn exposure.
+    const weights = Array.from(ui.sizer.children, ghost => textRects(ghost.firstChild).reduce((sum,r) => sum + area(r), 0));
+    const full = weights.reduce((sum, size) => sum + size, 0);
+    let visible = measure(now.firstChild).visible;
+    const prev = ui.prev.firstElementChild;
+    if (m.beat > 0 && prev && prev.matches('.dm-said') && prev.textContent === m.beats[m.beat-1]) {
+      const prior = measure(prev.firstChild);
+      if (prior.full) visible += weights[m.beat-1] * prior.visible / prior.full;
+    }
+    return full > 0 && visible >= full / 2;
+  }
+
   function paint() {
     const m = active, p = m.phase, total = m.beats.length;
     const writing = p === 'writing' || p === 'sending', talking = p === 'breathing' || p === 'speaking' || p === 'answering';
@@ -403,6 +505,9 @@
     show_(ui.past, p !== 'all');
     show_(ui.body, p !== 'all' && !writing);
     show_(ui.all, p === 'all');
+    // Observe the printed beat, or the whole printed note. Prompts and typewriter spacers have no key.
+    noteElement(ui.stage, !syn && !staff && reading ? m.noteKey : '');
+    noteElement(ui.all, !syn && p === 'all' ? m.noteKey : '');
     show_(ui.reply, writing);
     const counting = total > 1 && reading && !syn;   // every note in more than one part: how far along, and how many are left
     show_(ui.progress, counting);
@@ -424,21 +529,20 @@
     ui.status.replaceChildren();
     if (m.isAsk) { const b = document.createElement('b'); b.className = 'dm-new-label'; b.textContent = 'New from the desk'; ui.status.append(b, ' · '); }
     ui.status.append(syn ? AI : LABEL + (p === 'speaking' || p === 'answering' ? 'writing to you' : stamp(m.at) || 'just now'));
-    if (!syn) receiptIn(ui.status, m.receipt);
+    if (!syn) receiptIn(ui.status, m.receipt, m.noteKey);
   }
   // A staff view only: whether he has read this note, from the server's receipt. { read, at } (at: the first read, or
   // none for a receipt kept before read times were); null or absent: no receipt is known for it, so nothing shows.
   function receiptWords(r) {
     if (typeof r === 'function') { try { r = r(); } catch { r = null; } }
     if (!staff || !r || typeof r !== 'object') return '';
-    if (!r.read) return 'Not read yet';
-    const t = when(r.at);
-    return t ? 'Read ' + t : 'Read';
+    return seenWords(r);
   }
-  function receiptIn(line, r) {   // after the line's own words, in its own (label) style
+  function receiptIn(line, r, key) {   // after the line's own words, in its own (label) style
     const words = receiptWords(r);
     if (!words) return;
     const s = document.createElement('span');
+    if (key) s.dataset.staffSeen = key;
     s.className = 'dm-receipt'; s.textContent = ' · ' + words;
     line.append(s);
   }
@@ -787,9 +891,10 @@
         const li = document.createElement('li'), head = document.createElement('span'), who = document.createElement('b');
         head.className = 'dm-history-who'; who.textContent = e.who || 'Desk'; head.append(who);
         const t = when(e.at); if (t) head.append(' · ' + t);
-        receiptIn(head, e.read);   // a staff view: Read 10:32 AM, or Not read yet
+        receiptIn(head, e.read, e.noteKey);   // a staff view: Seen 10:32 AM, or Not seen yet
         const text = document.createElement('span');
         text.className = 'dm-history-text'; text.textContent = String(e.text).replace(AI_SENTENCE, '$1').trim();
+        noteElement(text, e.noteKey);
         li.append(head, text);
         return li;
       }));
@@ -884,6 +989,7 @@
     for (const name of ['card', 'head', 'corner', 'ask', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'past', 'prev', 'body',
                          'words', 'sizer', 'caret', 'announcement', 'all', 'reply', 'box', 'actions', 'send', 'back', 'error', 'note', 'progress',
                          'dots', 'count', 'foot', 'prompt', 'choices', 'more', 'staff', 'stage', 'quiet', 'earlier', 'history']) ui[name] = panel.querySelector('.dm-' + name);
+
     ui.quietText = panel.querySelector('.dm-quiet-text');
     ui.quietGo = panel.querySelector('.dm-quiet-go');
     ui.logo.src = logo;
@@ -946,7 +1052,7 @@
   // or Hide part way): it stays unread.
   // onRead(shown): he has read it to its end (his own page posts the read; shown() says whether he can still see its end);
   // receipt: a staff view's { read, at } for it, or a function that returns the latest.
-  function show({ id, text, at, onReply, onClose, onLater, onRead, receipt, name, question, force = false, legacy, ask = false }) {
+  function show({ id, text, at, onReply, onClose, onLater, onRead, receipt, noteKey, name, question, force = false, legacy, ask = false }) {
     if (switchingScope) return;
     if (!storageKey) throw new Error('Mount DeskMessage before showing a message.');
     if (id == null || id === '' || typeof text !== 'string') return;
@@ -955,7 +1061,7 @@
     if (!force && message && (message === active || (active && active.isAsk && active.target === message))) return;
     if (!message) { message = { id, draft: '', sent: false, error: '', beat: 0 }; messages.set(id, message); }
     const first = typeof name === 'string' && /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{0,23}$/.test(name.trim()) ? name.trim() : '';
-    Object.assign(message, { text, at, onReply, onClose, onLater: typeof onLater === 'function' ? onLater : null, name: first, question: !!question,
+    Object.assign(message, { text, at, noteKey, onReply, onClose, onLater: typeof onLater === 'function' ? onLater : null, name: first, question: !!question,
       onRead: typeof onRead === 'function' ? onRead : null, receipt: receipt || null });
     if (!force && isSeen(id, legacy)) return;   // recorded even when suppressed, so the page can replay it
     if (ask && !force) {
@@ -987,7 +1093,7 @@
   // tried again 15 s later, at most three times a visit, and goes only if its end is on his screen then (or when it is
   // next). A note he has closed or moved away from never sends a late read; nothing is kept on the device for a later visit.
   const READS_TRIES = 3, READS_WAIT = 20000;
-  function receipts({ send }) {
+  function receipts({ send, keepFirst = false }) {
     const tries = new Map(), here = new Map();   // here: this visit's reads, key -> shown()
     const held = new Set();   // read while a post or retry was out: it goes later only if he can still see its end
     let server = null, busy = false, timer = null;
@@ -995,7 +1101,7 @@
     const waiting = k => open(k) && (tries.get(k) || 0) < READS_TRIES;
     const shown = k => { try { const f = here.get(k); return typeof f === 'function' && !!f(); } catch { return false; } };
     // the first time as soon as he has read it; a read that had to wait (held), and every retry, only while its end is on his screen
-    function due() { return Array.from(here.keys()).filter(k => waiting(k) && ((!tries.has(k) && !held.has(k)) || shown(k))).slice(0, 128); }
+    function due() { return Array.from(here.keys()).filter(k => waiting(k) && ((!tries.has(k) && (keepFirst || !held.has(k))) || shown(k))).slice(0, 128); }
     function flush() {
       if (busy || timer || !server) return;
       const keys = due();
@@ -1026,5 +1132,162 @@
     return { take, read };
   }
 
-  window.DeskMessage = { mount, show, idle, replay, isSeen, isOpen, isTalking, canonicalId, readKey, receipts };
+  // Only renderers that know which published note they drew attach a key.
+  const sourceNotes = new WeakMap();
+  function noteElement(node, key, source) {
+    if (source) sourceNotes.set(node, source.trim().replace(/\s+/g,' '));
+    else sourceNotes.delete(node);
+    if (key) { if (node.dataset.noteKey !== key) node.dataset.noteKey = key; }
+    else if (node.hasAttribute('data-note-key')) node.removeAttribute('data-note-key');
+    return node;
+  }
+
+  function seenWords(receipt) {
+    if (!receipt) return '';
+    if (!receipt.read) return 'Not seen yet';
+    const at = Date.parse(receipt.at);
+    return Number.isFinite(at) ? 'Seen ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'Seen';
+  }
+
+  function refreshSeen(exact) {
+    document.querySelectorAll('[data-staff-seen]').forEach(label => {
+      const key = label.dataset.staffSeen;
+      const words = exact && (exact.offered.has(key) || exact.seen.has(key))
+        ? seenWords({read: exact.seen.has(key), at: exact.at[key]}) : '';
+      const value = words ? ' · ' + words : '';
+      if (value !== label.textContent) label.textContent = value;
+    });
+  }
+
+  function screenReceipts({own, send}) {
+    const queue = receipts({send, keepFirst: true});
+    const targets = new Map(), earned = new Set();
+    const selector = '[data-note-key]';
+    let exact = null, observer = null, frame = 0;
+    function offered(key) { return !!exact && exact.offered.has(key) && !exact.seen.has(key); }
+    function visible(node, measure) {
+      if (!node.isConnected || document.visibilityState !== 'visible' || !own() ||
+          node.closest('[inert],[hidden],details:not([open]) > :not(summary)')) return false;
+      const modal = document.querySelector('dialog[open]');
+      if (modal && !modal.contains(node)) return false;
+      if (ui && node === ui.stage) return talkVisible(measure);
+      const source = sourceNotes.get(node), tree = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      let full = 0, shown = 0, offset = 0;
+      for (let leaf = tree.nextNode(); leaf; leaf = tree.nextNode()) {
+        const words = leaf.data.trim().replace(/\s+/g,' ');
+        if (!words || leaf.parentElement.closest('.received,[data-staff-seen]')) continue;
+        if (source) {
+          const at = source.indexOf(words, offset);
+          if (at < 0) continue;  // renderer-added headings do not belong to the note
+          if (/[^\s•*-]/.test(source.slice(offset, at))) return false;
+          offset = at + words.length;
+        }
+        const ink = measure(leaf);
+        if (!ink.full) return false;  // hidden text with unknown area
+        full += ink.full;
+        shown += ink.visible;
+      }
+      return full > 0 && shown >= full / 2 && (!source || !/[^\s•*-]/.test(source.slice(offset)));
+    }
+    function intersections(entries) {
+      for (const entry of entries) {
+        const slot = targets.get(entry.target);
+        if (!slot) continue;
+        slot.inside = entry.isIntersecting;
+        if (!slot.inside) slot.since = null;
+      }
+    }
+    function schedule() {
+      if (!frame && document.visibilityState === 'visible') frame = requestAnimationFrame(sample);
+    }
+    function sample() {
+      frame = 0;
+      intersections(observer.takeRecords());
+      const measure = screenSample(), now = performance.now();
+      let belowThreshold = false;
+      for (const [node,slot] of targets) {
+        if (!slot.inside || earned.has(slot.key)) continue;
+        if (node.dataset.noteKey !== slot.key || !offered(slot.key) || !visible(node, measure)) {
+          slot.since = null;
+          belowThreshold = true;
+          continue;
+        }
+        if (slot.since === null) slot.since = now;
+        if (now - slot.since < 2000) { schedule(); continue; }
+        earned.add(slot.key);
+        queue.read(slot.key, () => [...targets].some(([n,s]) => s.key === slot.key && s.inside && visible(n,screenSample())));
+      }
+      // A CSS transition can reveal more text without a DOM or intersection change.
+      if (belowThreshold && !frame && document.getAnimations &&
+          document.getAnimations().some(a => a.playState === 'running')) schedule();
+    }
+    function forget(node) {
+      observer.unobserve(node);
+      targets.delete(node);
+    }
+    function watch(node, carry) {
+      const key = node.dataset.noteKey, old = targets.get(node);
+      if (old && old.key === key && offered(key) && node.isConnected) return;
+      if (old) forget(node);
+      if (!node.isConnected || !offered(key) || !own()) return;
+      targets.set(node, {key, inside: false, since: carry && carry.has(key) ? carry.get(key) : null});
+      observer.observe(node);
+    }
+    function scan(root, carry) {
+      if (root.nodeType !== 1) return;
+      if (root.matches(selector)) watch(root, carry);
+      root.querySelectorAll(selector).forEach(n => watch(n, carry));
+    }
+    function take(state) {
+      exact = state;
+      if (state) for (const key of earned) if (!state.seen.has(key) && !state.offered.has(key)) earned.delete(key);
+      queue.take(state);
+      if (!observer && state && own() && typeof IntersectionObserver === 'function') {
+        observer = new IntersectionObserver(entries => { intersections(entries); schedule(); });
+        new MutationObserver(changes => {
+          // Consume queued exits before a synchronous redraw detaches its old nodes.
+          intersections(observer.takeRecords());
+          const carry = new Map();
+          for (const [n,s] of targets) if (!n.isConnected) {
+            if (s.since !== null && s.inside) carry.set(s.key,s.since);
+            forget(n);
+          }
+          for (const change of changes) {
+            if (change.type === 'childList') change.addedNodes.forEach(n => scan(n,carry));
+            else if (change.attributeName === 'data-note-key') watch(change.target);
+          }
+          // A cover can appear after this frame's animation callback and leave before
+          // the next one. Invalidate active intervals as soon as its layout is observable.
+          const measure = screenSample();
+          for (const [node,slot] of targets) {
+            if (slot.since !== null && !earned.has(slot.key) && !visible(node,measure)) slot.since = null;
+          }
+          schedule();
+        }).observe(document.documentElement, {subtree: true, childList: true, characterData: true, attributes: true});
+        function restart() {
+          cancelAnimationFrame(frame); frame = 0;
+          for (const node of targets.keys()) forget(node);
+          if (document.visibilityState === 'visible') scan(document.documentElement);
+        }
+        for (const event of ['scroll','resize','transitionrun','transitionend','animationstart','animationend','load','toggle']) {
+          window.addEventListener(event, schedule, {capture:true, passive:true});
+        }
+        if (window.visualViewport) {
+          visualViewport.addEventListener('scroll', schedule);
+          visualViewport.addEventListener('resize', schedule);
+        }
+        if (document.fonts) document.fonts.addEventListener('loadingdone', schedule);
+        window.addEventListener('storage', e => { if (e.key === null || e.key === 'aap-desk-device') restart(); });
+        document.addEventListener('visibilitychange', restart);
+        window.addEventListener('pagehide', () => { for (const node of targets.keys()) forget(node); });
+        window.addEventListener('pageshow', restart);
+      }
+      if (!observer) return;
+      for (const [node, slot] of targets) if (!offered(slot.key) || !own()) forget(node);
+      if (state && own()) scan(document.documentElement);
+    }
+    return {take};
+  }
+
+  window.DeskMessage = { noteElement, seenWords, refreshSeen, screenReceipts, mount, show, idle, replay, isSeen, isOpen, isTalking, canonicalId, readKey, receipts };
 })();
