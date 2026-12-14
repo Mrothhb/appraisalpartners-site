@@ -1285,6 +1285,27 @@ section#feedback li b.desk { color: var(--primary); }
 section#feedback li b.staff { color: var(--ink); }
 #feedback-earlier { margin: 0 0 var(--s-4); }
 #feedback-earlier > summary { margin: 0 0 var(--s-3); }
+/* The single-page needs review uses the same panel geometry and report image as the regular review. */
+.needs-panel { border-color: var(--needs-edge); background: var(--needs-fill); color: var(--needs-ink); }
+.needs-panel .rv-know-heading { color: inherit; }
+.needs-panel ul { margin: var(--s-3) 0; padding-inline-start: 1.3em; font-weight: 700; }
+.needs-panel li + li { margin-top: var(--s-2); }
+.needs-panel .received { display: inline-block; margin-inline-start: .6em; font-size: .88em; }
+#needs-review .needs-grid { display: block; width: min(100%, 36rem); margin: 0 auto var(--s-4); border: 1px solid var(--line); }
+#needs-review .pv-sheet img { display: block; width: 100%; height: auto; }
+#needs-review .pdf-btn { display: flex; }
+#needs-signers { margin-top: var(--s-4); }
+#needs-signers #rv-card { padding: 0; margin: 0; box-shadow: none; border: 0; }
+#needs-signers .rv-know-panel { background: transparent; border: 0; padding: 0; }
+#needs-signers :is(.rv-know-heading, .rv-know-notes, .rv-know-sub, .rv-lender, .rv-actions, #rv-list > li > b) { display: none; }
+#needs-review .pv-sign { margin-top: var(--s-4); }
+#needs-review .needs-lock { margin: var(--s-3) 0 0; font-weight: 600; }
+html:not([data-next]) body:has(#needs-review) :is(#main > #rv-card, #dc-card, #guide, #returned-intro, #calls, #left-list, .question-highlight:not(:has(.need))) { display: none !important; }
+body:has(#needs-review) .question-highlight > h2 { display: none; }
+html:not([data-next]) body:has(#needs-review) .st:disabled { opacity: .52; cursor: not-allowed; }
+#needs-review:has(#needs-add[aria-expanded="false"]) + #files-card { display: none; }
+@media (forced-colors: active) { .needs-panel { border-color: CanvasText; background: Canvas; color: CanvasText; } }
+
 /* One-button mode (prefill.mode "one-button"): the same page with fewer parts on show. Each rule needs the
    data-one-button attribute, which the page sets only for that mode, so no other form is touched. */
 html[data-one-button] .wrap > :not(header, #main, .foot, .desk-message) { display: none !important; }
@@ -1304,7 +1325,7 @@ html[data-one-button="review"] #post-request:has(#post-box[hidden]) { display: n
    download. Like one-button mode it only hides, and each rule needs the data-next attribute, which the page sets only
    then; a new review takes it off and the full form returns. The desk's own view adds one link (#next-full). */
 html[data-next] .wrap > :not(header, #main, .foot, .desk-message, #files-card, #past-due),
-html[data-next="approved"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #feedback, #files-card),
+html[data-next="approved"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #approved-needs, #feedback, #files-card),
 html[data-next="delivered"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #feedback, #files-card, #pv-host, #report),
 html[data-next] #order > :not(.order-head + .order-fact),
 html[data-next] #feedback > :is(#feedback-earlier, #feedback-empty),
@@ -4437,7 +4458,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var buttons = ["Approve", "Change"].map(function (choice) {
       var button = el("button", { type: "button", cls: "tap", text: choice, "aria-pressed": "false" });
       button.addEventListener("click", function () {
-        if (button.disabled || signerSending || !conversionItems()) return;
+        if (button.disabled || signerSending || !conversionItems() || choice === "Approve" && needsApprovalBlocked(D)) return;
         var review = D.review;
         signerSending = item.id;
         signerError = "";
@@ -4477,7 +4498,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       row.buttons.forEach(function (button, i) {
         var selected = choice === (i ? "CHANGE" : "APPROVED");
         button.hidden = !current;
-        button.disabled = !canTap || selected;
+        button.disabled = !canTap || selected || !i && !!needsApprovalBlocked(D);
         button.setAttribute("aria-pressed", String(selected));
       });
       row.status.textContent = signerSending === id ? "Saving…" : signerError === id ? "Couldn’t confirm. Try again." :
@@ -4495,6 +4516,114 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function reviewApproveTarget() {
     var all = $("approve-all-btn"), done = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "DONE"; })[0];
     return usable(all) ? all : done;
+  }
+  var NEEDS_DEFAULTS = {
+    heading: "For your review",
+    title: "We need from you",
+    signers: "Review and sign items",
+    received: "✓ Received",
+    add: "Add files",
+    download: "Download your report",
+    view: "View your report",
+    grid: "Grid page",
+    locked: "Approve opens once we've added what we need.",
+    edge: "var(--danger)",
+    fill: "#fdecec",
+    ink: "#7a1010"
+  };
+  // An optional review ID keeps a later PDF from inheriting requests for this one.
+  function reviewNeeds(f) {
+    var hp = f && f.house_prompts, n = hp && hp.needs;
+    if (!n || !Array.isArray(n.items) || !n.items.length || f.stage !== "returned" || f.signoff !== true ||
+        hp.lane === "review" || !f.review || (n.review_id !== undefined && n.review_id !== f.review.id)) return null;
+    if (f.delivered_at && hp.approve_ships !== false && (f.deliveries || []).some(function (d) { return d.review_id === f.review.id; })) return null;
+    return n;
+  }
+  function needsMissing(n) {
+    return n && n.items.some(function (it) { return !it || it.received !== true; });
+  }
+  function needsApprovalBlocked(f) {
+    var n = reviewNeeds(f);
+    return !!(n && (needsMissing(n) || ACTOR || lookStaff()));
+  }
+  // Keep the original conversion checklist (and its signed receipts) available after the files arrive.
+  var needsSignerSlot = null;
+  function restoreNeedSigners() {
+    if (needsSignerSlot) {
+      $("rv-card").setAttribute("aria-labelledby", "rv-lender-title");
+      needsSignerSlot.replaceWith($("rv-card"));
+      needsSignerSlot = null;
+    }
+  }
+  function needsPanel(n, approvedView) {
+    var w = NEEDS_DEFAULTS, colors = n.colors || {}, titleId = approvedView ? "approved-needs-title" : "needs-title";
+    var panel = el("section", { id: approvedView ? "approved-needs" : "needs-panel", cls: "rv-know-panel needs-panel", "aria-labelledby": titleId }, [
+      el(approvedView ? "h2" : "h3", { id: titleId, cls: "rv-know-heading", text: typeof n.title === "string" && n.title.trim() || w.title })
+    ]);
+    ["edge", "fill", "ink"].forEach(function (key) {
+      var color = colors[key];
+      panel.style.setProperty("--needs-" + key, typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) ? color : w[key]);
+    });
+    var list = panel.appendChild(el("ul"));
+    n.items.forEach(function (it) {
+      if (it && typeof it.text === "string" && it.text.trim())
+        list.appendChild(el("li", null, [it.text, it.received === true ? el("span", { cls: "received", text: w.received }) : null]));
+    });
+    var add = el("button", { type: "button", cls: "st", "aria-controls": "files-card", text: w.add });
+    if (!approvedView) { add.id = "needs-add"; add.setAttribute("aria-expanded", "false"); }
+    add.addEventListener("click", function (event) {
+      if (!ACTOR && !lookStaff() && filesReachable()) openFiles(event);
+    });
+    panel.appendChild(add);
+    return panel;
+  }
+  function needsReport(host, n) {
+    var w = NEEDS_DEFAULTS, pages = D.report_pages;
+    host.append(el("h2", { text: w.heading }), needsPanel(n, false));
+    var url = D.report_pdf, id = D.review.pdf === url && reportPdfId(url);
+    var view = id && "https://drive.google.com/file/d/" + id + "/view";
+    var bound = pages && pages.v === 1 && pages.review_id === D.review.id && pages.pdf === url;
+    var grids = (Array.isArray(n.grid_pages) ? n.grid_pages : [n.grid_page]).filter(function (g) { return Number.isInteger(g) && g > 0; }).slice(0, 6);
+    grids.forEach(function (g) {   // one or more report pages, stacked (a 3.6 grid can span several)
+      var page = bound && (pages.pages || {})[g];
+      if (id && page && typeof page.id === "string" && PV_ID.test(page.id) && pvNum(page.w) && page.w > 0 && pvNum(page.h) && page.h > 0) {
+        var label = w.grid + " \u00b7 " + g;
+        host.appendChild(el("a", { cls: "needs-grid", href: view, target: "_blank", rel: "noopener", "aria-label": label + " \u00b7 " + w.view },
+          [pvClip({ id: page.id, w: page.w, h: page.h, boxes: [] }, { size: [page.w, page.h] }, 0, page.w, 0, page.h, label, true)]));
+      }
+    });
+    if (id) {
+      var due = !!String(O.payment_due || "").trim();
+      host.appendChild(due ? el("a", { cls: "pdf-btn", href: view, target: "_blank", rel: "noopener", text: w.view }) : reportDownload(id, "_blank", w.download));
+    }
+    if (needsMissing(n)) host.appendChild(el("p", { cls: "note needs-lock", role: "status", text: w.locked }));
+    if (conversionItems() && !needsMissing(n)) {
+      var signers = host.appendChild(el("details", { id: "needs-signers" }, [el("summary", { id: "needs-signers-title", text: w.signers })]));
+      needsSignerSlot = document.createComment("signer checklist");
+      $("rv-card").before(needsSignerSlot);
+      $("rv-card").setAttribute("aria-labelledby", "needs-signers-title");
+      signers.appendChild($("rv-card"));
+    }
+    if (looksBound()) host.appendChild(el("div", { cls: "pv-sign", id: "pv-bar", role: "region", "aria-label": "Which report would you sign?" }));
+  }
+  // Read this review again immediately before a customer approval POST, including retries.
+  function postApproval(doc, keepalive) {
+    if (!customerReturned() || !D.review || D.signoff !== true) return post(doc, keepalive).catch(function () {});
+    if (needsApprovalBlocked(D)) return Promise.reject({ code: "needs_open" });
+    var review = D.review.id, pdf = D.report_pdf;
+    return read().then(function (r) {
+      if (!r.form || (r.form.review || {}).id !== review || r.form.report_pdf !== pdf)
+        throw { code: "review_changed", form: r.form, saved: r.saved, r: r };
+      if (needsApprovalBlocked(r.form) || needsApprovalBlocked(D)) throw { code: "needs_open", form: r.form, saved: r.saved, r: r };
+      return post(doc, keepalive).catch(function () {});
+    });
+  }
+  function reportPdfId(url) {
+    var match = /^https:\/\/drive\.google\.com\/(?:file\/d\/([A-Za-z0-9_-]+)|(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]+))/.exec(url || "");
+    return match && (match[1] || match[2]);
+  }
+  function reportDownload(id, target, label) {
+    return el("a", { cls: "pdf-btn dl", href: "https://drive.google.com/uc?export=download&id=" + id, target: target, rel: "noopener", text: label });
   }
   function reviewKnowPanel(level, titleId) {
     var raw = (D.review || {}).notes, notes = (Array.isArray(raw) ? raw : []).filter(function (n) { return typeof n === "string" && n.trim(); }).slice(0, 8);
@@ -4597,7 +4726,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return reviewItems().length > 0 && Array.isArray(all) && all.length <= 4;
   }
   function oneButtonView() {
-    if (!oneButton()) return "";
+    if (!oneButton() || reviewNeeds(D)) return "";
     if (startPage()) return startReceived() || realProduction() || launchView() || oneButtonReady() ? "start" : "";
     if (!(signoff() && !signedOff() && !approved && reviewReady() && oneButtonFits())) return "";
     var target = reviewApproveTarget();   // only while Approve is on offer, as the review card shows it
@@ -4627,11 +4756,18 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
   function nextFullTab() { try { return sessionStorage.getItem("aap-next-full") === "1"; } catch (e) { return false; } }
   function nextShown() { var v = nextView(); return v && !(lookStaff() && nextFullTab()) ? v : ""; }
-  var nextFull = null;
+  var nextFull = null, nextNeeds = null;
   function paintNext() {
     var root = document.documentElement, want = nextView(), view = nextShown(), was = root.getAttribute("data-next") || "";
     if (view) root.setAttribute("data-next", view); else root.removeAttribute("data-next");
-    if (view !== was) {
+    var n = view === "approved" ? reviewNeeds(D) : null, needsChanged = n !== nextNeeds;
+    if (needsChanged) {
+      var panel = $("approved-needs");
+      if (panel) panel.remove();
+      if (n) $("returned-intro").after(needsPanel(n, true));
+      nextNeeds = n;
+    }
+    if (view !== was || needsChanged) {
       fileCard();   // the Files box sits where the delivered view keeps it, outside the change box
       if (!view) regrow();   // off again: a box measured while hidden (the change box) measures again, as on a resize
     }
@@ -5165,7 +5301,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     box.appendChild(view);
     var pdf = el("div", { cls: "report-pdf" });
     pdf.appendChild(el("a", { cls: "pdf-btn", href: "https://drive.google.com/file/d/" + pdfId + "/view", target: target, rel: "noopener", text: (shipped ? "Open " + pvShort(shipped) + " full screen" : "Open full screen") + (due ? " (view only)" : "") }));
-    if (!due) pdf.appendChild(el("a", { cls: "pdf-btn dl", href: "https://drive.google.com/uc?export=download&id=" + pdfId, target: target, rel: "noopener", text: shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF" }));
+    if (!due) pdf.appendChild(reportDownload(pdfId, target, shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF"));
     box.appendChild(pdf);
     pvRefocus(box);
     setTimeout(function () {   // after layout: put the strip on the page he was on
@@ -5353,7 +5489,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var pick = lookPick(), can = lookCan(), grey = !can && lookStaff() && lookHis();
     var change = !done && signoff() && reviewReady() && !roundsLocked() && !changesClosed();   // his "I want to change some"
     var picked = pick ? L.items.filter(function (it) { return it.id === pick.look; })[0] : null;
-    if (!can) pvConfirm(null);
+    if (!can || needsApprovalBlocked(D)) pvConfirm(null);
     if (done && picked) {   // approved: one line, and his version's report
       bar.appendChild(el("p", { cls: "pv-done" }, [pvShort(picked) + " · " + picked.value + " · Approved ✓"]));
       if (pagesBound()) bar.appendChild(pvSeeLink(L, pagesBound(), picked));
@@ -5382,7 +5518,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (picked === it && (pendingApprove || pvLookBusy === it.id)) act.appendChild(el("p", { cls: "pv-done", role: "status", text: "Sending your approval…" }));
       else if (can) {
         var b = el("button", { type: "button", cls: "st pv-approve", text: pvLookBusy === it.id ? "Saving…" : "Approve " + pvShort(it) });
-        b.disabled = !!pvLookBusy;
+        b.disabled = !!pvLookBusy || !!needsApprovalBlocked(D);
         b.addEventListener("click", function () { pvConfirm(it, b); });
         act.appendChild(b);
         if (pvLookError === it.id) act.appendChild(el("p", { cls: "note", role: "status", text: "Not saved yet. Tap Approve again." }));
@@ -5422,7 +5558,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // The confirm sheet (the page's own pop-up): "Approve Version A at $482,000?" Yes, or Go back.
   var pvAsk = null;
   function pvConfirm(it, opener) {
-    if (it && lookStaff()) return;   // the desk's view: his Approve is greyed, and nothing behind it sends
+    if (it && (lookStaff() || needsApprovalBlocked(D))) return;   // the desk's view: his Approve is greyed, and nothing behind it sends
     if (pvAsk) {
       var was = pvAsk;
       pvAsk = null;
@@ -5456,7 +5592,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // shows this request's receipt, his pick, and the same review and PDF he was looking at.
   // pvPendingPick: a pick whose answer never came back; his next tap on it resends the same request.
   function approveLook(it) {
-    if (pvLookBusy || !lookCan() || lookStaff()) return;
+    if (pvLookBusy || !lookCan() || lookStaff() || needsApprovalBlocked(D)) return;
     var review = D.review.id, pdf = D.report_pdf, asks = JSON.stringify(D.review.request_ids || []);
     var again = pvPendingPick && pvPendingPick.look === it.id && pvPendingPick.review === review && pvPendingPick.sha256 === it.sha256;
     var rid = again ? pvPendingPick.rid : newId(), shown = { sha256: it.sha256, pdf: it.pdf, value: it.value };
@@ -5466,7 +5602,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var pickHash = "", intent = JSON.parse(doc); delete intent.t;
     pvLookBusy = it.id; pvLookError = ""; pvLookNote = "";
     paintLookBar();
-    function same(r) { return pvFormOk(r && r.form, r && r.saved, review, pdf, asks, it, shown); }
+    function same(r) { return !needsApprovalBlocked(r && r.form) && pvFormOk(r && r.form, r && r.saved, review, pdf, asks, it, shown); }
     function landed(r) {
       var c = r && r.saved && r.saved.look_choice, receipt = r && r.saved && (r.saved.action_receipts || {})[rid];
       var mine = !!c && c.look === choice.look && c.review === review && c.sha256 === shown.sha256;
@@ -5482,7 +5618,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         throw { code: "unconfirmed" };
       });
     }
-    function send() { return post(doc).catch(function () {}).then(function () { return check(4); }); }
+    function send() { return postApproval(doc).then(function () { return check(4); }); }
     function hashed() {   // the request's canonical digest, as prepareAction() makes it for every other action
       if (resume || pickHash) return Promise.resolve();
       if (typeof crypto === "undefined" || !crypto.subtle || typeof TextEncoder === "undefined") return Promise.reject({ code: "reload_required" });
@@ -5490,7 +5626,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         pickHash = Array.prototype.map.call(new Uint8Array(bytes), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
       });
     }
-    hashed().then(function () { return resume ? check(2) : send(); }).catch(function (e) { if (resume || e && (e.code === "review_changed" || e.code === "refused" || e.code === "reload_required")) throw e; return send(); }).then(function (r) {
+    hashed().then(function () { return resume ? check(2) : send(); }).catch(function (e) { if (resume || e && (e.code === "needs_open" || e.code === "review_changed" || e.code === "refused" || e.code === "reload_required")) throw e; return send(); }).then(function (r) {
       if (r.form && newer(r.form)) refresh(r.form);
       apply(r.saved);
       pvLookBusy = "";
@@ -5513,6 +5649,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       } else {
         if (e && e.r && e.r.form && newer(e.r.form)) refresh(e.r.form);   // the latest saved state decides what he sees
         if (e && e.r && e.r.saved) apply(e.r.saved);
+        if (e && e.code === "needs_open") { paintLookBar(); return; }
         if (e && e.code === "refused" && !signedOff()) pvLookNote = "This can't be approved right now. Reload the page.";
         else if (!signedOff() && !resume) pvLookError = it.id;   // already approved: the bar shows it, no error
         if (resume && !signedOff()) pvLookNote = "Not saved yet. Tap Approve again.";
@@ -5524,7 +5661,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
   function renderReport() {
     var shipped = pvShipped(), reportPdf = shipped ? shipped.pdf || "" : D.report_pdf;
-    var box = $("report"), m = /^https:\/\/drive\.google\.com\/(?:file\/d\/([A-Za-z0-9_-]+)|(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]+))/.exec(reportPdf || "");
+    var box = $("report"), id = reportPdfId(reportPdf);
     var due = !!String(O.payment_due || "").trim();
     var bound = function (list) { return (Array.isArray(list) ? list : []).filter(function (p) { return p && p.pdf === reportPdf && /^[A-Za-z0-9_-]+$/.test(p.id || "") && p.label; }); };
     var images = bound(D.report_images);
@@ -5537,12 +5674,37 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var finalPdf = last.instant && delivered() && D.review && D.review.id === last.review_id && last.at === D.delivered_at &&
       (D.log || []).find(function (e) { return e && e.what === "delivery-pdf" && e.review_id === last.review_id &&
         e.delivery_at === last.at && e.delivery_sha256 === last.sha256 && /^[A-Za-z0-9_-]{10,}$/.test(e.id); });
-    var shown = stage === "returned" && m ? [m[1] || m[2], finalPdf && finalPdf.id, due, D.review && D.review.pdf === D.report_pdf ? D.review.id : "", JSON.stringify(images), JSON.stringify(ch)].join(" ") + (D.report_pages || D.looks ? " " + JSON.stringify([D.report_pages || null, D.looks || null, !!pagesBound(), !!looksBound(), shipped && shipped.id]) : "") : "";
+    var shown = stage === "returned" && id ? [id, finalPdf && finalPdf.id, due, D.review && D.review.pdf === D.report_pdf ? D.review.id : "", JSON.stringify(images), JSON.stringify(ch)].join(" ") + (D.report_pages || D.looks ? " " + JSON.stringify([D.report_pages || null, D.looks || null, !!pagesBound(), !!looksBound(), shipped && shipped.id]) : "") : "";
+    var n = reviewNeeds(D), needsHost = $("needs-review");
+    if (n && !(state.approved_review && state.approved_review.id === D.review.id && savedStatus === "DONE") && !roundsLocked() && reviewReady()) {
+      var key = shown + "|needs|" + JSON.stringify(n) + "|" + !!conversionItems();
+      if (needsHost && box.getAttribute("data-shown") === key) return;
+      if ($("pv-host")) pvHost(false);
+      if (!needsHost) {
+        needsHost = el("section", { id: "needs-review", cls: "card", "aria-label": NEEDS_DEFAULTS.heading });
+        $("order").after(needsHost);
+      }
+      var binding = D.review.id + "|" + reportPdf;
+      if (needsHost.dataset.review && needsHost.dataset.review !== binding) pvReset();
+      restoreNeedSigners();
+      var expanded = needsHost.dataset.review === binding && $("needs-add") && $("needs-add").getAttribute("aria-expanded") === "true";
+      needsHost.dataset.review = binding;
+      needsHost.textContent = "";
+      needsReport(needsHost, n);
+      if (expanded) $("needs-add").setAttribute("aria-expanded", "true");
+      box.textContent = ""; box.hidden = true; box.setAttribute("data-shown", key);
+      paintLookBar();
+      return;
+    }
+    if (needsHost) {
+      restoreNeedSigners();
+      needsHost.remove(); pvReset();
+    }
     if (shown && box.getAttribute("data-shown") === shown) return;
     box.textContent = ""; box.hidden = !shown; box.setAttribute("data-shown", shown);
     box.classList.toggle("has-total", !!images.length);
     if (box.hidden) { if ($("pv-host")) pvHost(false); paintLookBar(); return; }
-    var id = m[1] || m[2], target = !!INLINE && location.protocol === "file:" ? "_self" : "_blank";
+    var target = !!INLINE && location.protocol === "file:" ? "_self" : "_blank";
     var pages = pagesBound();
     if (pages && shipped && !shipped.base && (!Array.isArray(shipped.sections) ||
         !pvSectionsOk(shipped.sections, Object.assign({}, pages.pages, shipped.pages || {}), pages.size))) pages = null;
@@ -5573,7 +5735,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     else if (ch) box.appendChild(el("p", { cls: "note", text: "Updated with your changes. Check the full report." }));
     var pdf = el("div", { cls: "report-pdf" });
     pdf.appendChild(el("a", { cls: "pdf-btn", href: "https://drive.google.com/file/d/" + id + "/view", target: target, rel: "noopener", text: (shipped ? "Open " + pvShort(shipped) + " full screen" : "Open full screen") + (due ? " (view only)" : "") }));
-    if (!due) pdf.appendChild(el("a", { cls: "pdf-btn dl", href: "https://drive.google.com/uc?export=download&id=" + (finalPdf ? finalPdf.id : id), target: target, rel: "noopener", text: shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF" }));
+    if (!due) pdf.appendChild(reportDownload(finalPdf ? finalPdf.id : id, target, shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF"));
     var frame = el("div", { cls: "pdf-frame" }, [el("iframe", { src: "https://drive.google.com/file/d/" + id + "/preview", title: shipped ? pvShort(shipped) + " PDF" : "Your report PDF", allow: "autoplay", loading: "lazy" })]);
     if (window.ResizeObserver) new ResizeObserver(function () { if (frame.clientWidth) frame.style.setProperty("--pdf-scale", Math.max(1, frame.clientWidth / 860)); }).observe(frame);
     pdf.appendChild(frame);
@@ -6167,7 +6329,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     });
     $("history").hidden = !$("history-list").children.length;
     $("post-request").hidden = !customerReturned() && !approved;
-    $("post-open").disabled = $("post-text").disabled = $("post-send").disabled = postBusy || !online || readOnly;
+    $("post-open").disabled = $("post-text").disabled = $("post-send").disabled = postBusy || !online || readOnly || !!(reviewNeeds(D) && (ACTOR || lookStaff()));
 
     $("post-sent").hidden = !pending;
     $("post-sent").textContent = pending ? changeWords(request).join(" ") : "";
@@ -6297,7 +6459,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
 
   function approveAll() {
-    if (readOnly || !online || pendingTaps > 0 || postBusy || !reviewReady() || signedOff() || roundsLocked()) return;
+    if (needsApprovalBlocked(D) || readOnly || !online || pendingTaps > 0 || postBusy || !reviewReady() || signedOff() || roundsLocked()) return;
     var open = proposalOpen(), edited = open.filter(proposalEdited);
     if (edited.length && changesClosed()) { edited.forEach(function (s) { s.calls.forEach(function (c) { put("q_pc_" + s.id + "_" + c.id, String(c.value)); }); }); proposalPainters.forEach(function (f) { f(); }); open = proposalOpen(); edited = []; }
     if (edited.length) {
@@ -6312,6 +6474,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   $("all-pop").addEventListener("click", function (e) { if (e.target === this) allAsk(false); });
   $("all-yes").addEventListener("click", function () {
     allAsk(false);
+    if (needsApprovalBlocked(D)) return;
     var open = proposalOpen();
     if (!open.length || open.some(proposalEdited) || signedOff()) return;
     var record = { review_id: D.review.id, at: new Date().toISOString(), sections: {} };
@@ -6364,7 +6527,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     allBtn.textContent = approveLabel().replace("Approve", "Approve all");
     $("approve-all-note").textContent = "One tap: confirms every section as shown, then " + (approveShips() ? byDownload() ? "sends your report to you by direct link." : "sends your report to your TOTAL folder." : "approves it.");
     allBtn.disabled = readOnly || !online || pendingTaps > 0 || postBusy || !reviewReady();
-    if (conversionItems() && (!signerComplete || !online || !navigator.onLine)) {
+    if (needsApprovalBlocked(D) || conversionItems() && (!signerComplete || !online || !navigator.onLine)) {
       statusBtns.forEach(function (b) { if (b.dataset.s === "DONE") b.disabled = true; });
       allBtn.disabled = true;
     }
@@ -6550,6 +6713,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   function settle(item, once, max) {
     return Promise.resolve().then(function () { return prepareAction(item); }).then(once).then(function (r) { outboxDrop(item); return r; }, function (e) {
+      if (e && e.code === "needs_open") { outboxDrop(item); throw e; }
       if (e && e.code) { item.error = e.code; outboxSave(); noteFailure(item, e.code); paintSync(); throw e; }
       item.tries++; outboxSave(); paintSync();
       if (item.tries >= STUCK_AFTER) noteFailure(item, "unconfirmed");
@@ -6604,12 +6768,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
           if (((saved.action_receipts || {})[JSON.parse(item.doc).request_id] || {}).refused === "look_required") throw { code: "look_required" };
           if (answerAction(item.kind) && saved._revision !== JSON.parse(item.doc).expected_revision) throw { code: "conflict" };
           var starts = heldStart(item, doc);
+          if ((doc.send && doc.status === "DONE" || doc.review_item && doc.review_item.choice === "Approve") &&
+              needsApprovalBlocked(r.form)) throw { code: "needs_open" };
           if (starts && compBlocks(r.form, doc.answers)) throw { code: "comps" };
           if (starts) throw { code: "review" };   // 11-13: a reopened Start never posts by itself; its receipt is read above, else it waits for his own Start tap
           return post(item.doc).catch(function () {}).then(read).then(function (r2) { verifyAction(item, r2); });
         });
       }
-      return read().then(function (r) { return prepareAction(item, r.saved); }).then(function () { return settle(item, once, 3); }).catch(function (e) { if (e && e.code === "look_required") { outboxDrop(item); paintSync(); pvLookNote = "Pick a version first: tap its Approve button."; return; } item.error = e && e.code || "unconfirmed"; outboxSave(); paintSync(); if (e && e.code === "unknown") throw e; replayFailed = replayFailed || VERB[item.kind] || "action"; });
+      return read().then(function (r) { return prepareAction(item, r.saved); }).then(function () { return settle(item, once, 3); }).catch(function (e) { if (e && e.code === "needs_open") return; if (e && e.code === "look_required") { outboxDrop(item); paintSync(); pvLookNote = "Pick a version first: tap its Approve button."; return; } item.error = e && e.code || "unconfirmed"; outboxSave(); paintSync(); if (e && e.code === "unknown") throw e; replayFailed = replayFailed || VERB[item.kind] || "action"; });
     }); }, Promise.resolve());
   }
 
@@ -6692,7 +6858,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function openFiles(event) {
     event.preventDefault();
     var card = $("files-card"), box = card.closest("#post-box");
-    if (box && box.hidden) $("post-open").click();
+    var add = $("needs-add");
+    if (add && card.previousElementSibling === $("needs-review")) {
+      if (ACTOR || lookStaff() || add.disabled) return;
+      add.setAttribute("aria-expanded", "true");
+    } else if (box && box.hidden) $("post-open").click();
     card.scrollIntoView({ block: "start" });
     $("files-choose").focus({ preventScroll: true });
   }
@@ -6740,7 +6910,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var live = feedbackHome();
     $("feedback").hidden = !online || readOnly || !!talkViewer();   // a pilot form: the desk's talk at the top is where he writes
     paintFilesLine();
-    if (!live && $("notready").nextElementSibling !== $("feedback")) $("notready").after($("feedback"));
+    var beforeMessages = $("needs-review") ? $("action") : $("notready");
+    if (!live && beforeMessages.nextElementSibling !== $("feedback")) beforeMessages.after($("feedback"));
     $("files-footer").hidden = !live || $("feedback").hidden;   // the "Questions? Ask the desk on this form." link: Start stage only
     var next = newOrderLink();
     $("new-order").hidden = !next; if (next) $("new-order-link").href = next; else $("new-order-link").removeAttribute("href");
@@ -7077,17 +7248,25 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("files-drop").hidden = !active || filePreview;
     $("files-preview").hidden = !filePreview;
     var before = $("need-card");
-    if (delivered() || nextShown()) {
+    var add = $("needs-add"), next = nextShown();
+    document.querySelectorAll(".needs-panel button").forEach(function (button) {
+      button.disabled = !active || filePreview || !!ACTOR || lookStaff();
+    });
+    if (add && !next) {
+      if (card.previousElementSibling !== $("needs-review")) $("needs-review").after(card);
+    } else if (delivered() || next) {
       if (card.nextElementSibling !== feedbackFold()) feedbackFold().before(card);
     } else if (customerReturned() && !delivered()) {
       if (card.nextElementSibling !== $("post-send")) $("post-box").insertBefore(card, $("post-send"));
     } else if (before.nextElementSibling !== card) before.after(card);
-    var words = stage === "returned" || D.review && D.review.id ? ["Files for your change", "Lender letter, new photos, anything the change needs."] :
+    var orderFiles = ["Your files", "Anything new for this order goes here."];
+    var words = next ? orderFiles : stage === "returned" || D.review && D.review.id ? ["Files for your change", "Lender letter, new photos, anything the change needs."] :
       inProduction() ? (D.progress && (D.progress.started_at || D.progress.step) || launchView() ?   // launched: the build's own words
         ["Add a file", "Files sent now may count as a revision."] : ["Add what’s missing", "We begin as soon as your file checks out."]) :
       stillMissing().length ? ["Add what’s missing", "Add the files listed above here."] :
-        ["Your files", "Anything new for this order goes here."];
-    $("files-heading").textContent = words[0]; $("files-ask").textContent = words[1];
+        orderFiles;
+    $("files-heading").textContent = add && !next ? NEEDS_DEFAULTS.add : words[0];
+    $("files-ask").textContent = add && !next ? "" : words[1];
     paintFilesLine();
   }
   function fileButton(text, click) {
@@ -7343,7 +7522,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var postOpened = false;   // he opened Request a change on a review form; it stays open until he sends
   function postFolded() { return signoff() && !signedOff() && !postOpened && !$("post-text").value.trim() && $("post-error").hidden; }
   $("post-open").addEventListener("click", function () {
-    if ((!customerReturned() && !approved) || postBusy || readOnly || roundsLocked()) return;
+    if (reviewNeeds(D) && (ACTOR || lookStaff()) || (!customerReturned() && !approved) || postBusy || readOnly || roundsLocked()) return;
     postOpened = true; $("post-title").hidden = !customerReturned(); $("post-box").hidden = false; $("post-open").hidden = true;
     grow($("post-text")); $("post-text").focus();
   });
@@ -7355,7 +7534,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
   var NO_CHANGES = /^(?:(?:nothing|none|nope|no|not|n a|no changes?|all good|all set|looks (?:good|great|fine)|ok|okay)(?: (?:no changes?|nothing|needed|requested|to (?:change|add)|(?:for|right) now|at (?:this time|the moment)|yet|here|thanks?|thank you|to me|from me|so far|at all))*)$/;
   $("post-send").addEventListener("click", function () {
-    if ((!customerReturned() && !approved) || postBusy || readOnly || !online || roundsLocked()) return;
+    if (reviewNeeds(D) && (ACTOR || lookStaff()) || (!customerReturned() && !approved) || postBusy || readOnly || !online || roundsLocked()) return;
     var text = $("post-text").value.trim(), none = NO_CHANGES.test((text.toLowerCase().match(/\w+/g) || []).join(" "));
     if (text.length > POST_MAX) { $("post-error").textContent = "Please shorten this request. Your text is still here."; $("post-error").hidden = false; return; }
     $("post-error").classList.toggle("calm", none);
@@ -7452,6 +7631,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // Saved means this exact request and payload have a committed receipt.
   function write(send, keepalive, reviewItem) {
     var at = edits, s = state.status, payload = body(send), before, checkedForm;
+    var approving = send && s === "DONE" || reviewItem && reviewItem.choice === "Approve";
+    if (approving && needsApprovalBlocked(D)) return Promise.reject({ code: "needs_open" });
     if (reviewItem) payload.review_item = reviewItem;
     payload.request_id = newId();   // one id per action; a retry repeats the same document
     if (tooLong(payload)) { failed({ code: "too_large" }); return Promise.reject({ code: "too_large" }); }
@@ -7462,6 +7643,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         var v = r.saved;
         doc = item.doc;
         if (landed(item.kind, JSON.parse(doc), v || {}, item.hash)) { verifyAction(item, r); checkedForm = r.form; return v; }
+        if (approving && needsApprovalBlocked(r.form)) throw { code: "needs_open", form: r.form, saved: v };
         var refusedAs = (((v || {}).action_receipts || {})[JSON.parse(doc).request_id] || {}).refused;
         if (refusedAs === "calls_open") throw { code: "calls_open", form: r.form, saved: v };
         var seen = JSON.parse(doc).quote;
@@ -7497,7 +7679,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         throw {};
       });
     }
-    function once() { return post(item.doc, keepalive).catch(function () {}).then(function () { return confirm(2); }); }
+    function once() {
+      var sent = approving ? postApproval(item.doc, keepalive) : post(item.doc, keepalive).catch(function () {});
+      return sent.then(function () { return confirm(2); });
+    }
     writing = writing.catch(function () {}).then(function () {
       if (approved) { item.error = "approved"; outboxSave(); throw { code: "approved" }; }   // keep queued text for review
       before = savedAt;
@@ -7519,6 +7704,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function failed(e) {
     var code = e && e.code;
     paintStatus();
+    if (code === "needs_open") {
+      if (e.form) refresh(e.form);
+      if (e.saved) apply(e.saved);
+      return;
+    }
     if (code === "approved") {
       if (e.form) refresh(e.form);
       if (e.saved) apply(e.saved);
@@ -7589,7 +7779,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return (D.questions || []).filter(function (q) { var v = state.answers["q_" + q.id]; return q.kind !== "confirm" && (v == null || !String(v).trim()); }).length;
   }
   function setStatus(s) {
-    if (s === "DONE" && conversionItems() && !paintSignerChoices()) return;
+    if (s === "DONE" && (needsApprovalBlocked(D) || conversionItems() && !paintSignerChoices())) return;
     if (s === "READY" && startPage() && !readOnly && requiredMissing().length) {   // no Start until the required files arrive
       var need = $("required-missing");
       if (need) need.scrollIntoView({ block: "center" });
@@ -7775,6 +7965,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       answerBase = JSON.parse(JSON.stringify({ answers: state.answers, changes: state.changes }));
       callsLoadMark();
     }
+    if (reviewNeeds(D) || $("needs-review")) renderReport();
     paintStatus();
     banner(approved ? approvalNote() : customerReturned() || state.status === "DRAFT" ? "" : state.status === "READY" && stage === "open" ? readyNote() : SENT, "ok");
   }
