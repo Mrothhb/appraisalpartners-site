@@ -23,7 +23,7 @@
   };
   // The desk's file rule, as the server applies it: the last part of the name with control characters out and spaces
   // tidied, a base name and one of these extensions, 1 byte to 500 MB.
-  const KINDS = /^(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|docx|txt|eml)$/;
+  const KINDS = /^(zap|ztl|zip|pdf|jpe?g|png|heic|xml|csv|xlsx|xls|docx|doc|txt|eml)$/;   // older Excel and Word too (MLS and county exports), as the backend takes
   const MAX_BYTES = 500 * 1024 * 1024;
   const MAX_FILES = 30;   // the server takes up to 30 files with one order
   const WAIT_MS = 10000;
@@ -33,7 +33,7 @@
   const kindOk = name => { const m = parts(name); return !!m && !!m[1].trim() && KINDS.test(m[2].toLowerCase()); };
   const filedAs = name => { const m = parts(name); return m ? m[1].trim().slice(0, 140) + '.' + m[2].toLowerCase() : tidy(name); };   // the name the desk files it under
   const skipped = name => /^(\.ds_store|thumbs\.db|desktop\.ini|\._.*)$/i.test(lastPart(name));   // system files, skipped without a note
-  const kindText = name => '“' + lastPart(name) + '” is a kind we can\'t take. Send ZAP, ZTL, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel (.xlsx), Word (.docx), text or email files.';
+  const kindText = name => '“' + lastPart(name) + '” is a kind we can\'t take. Send ZAP, ZTL, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel, Word, text or email files.';
   const sizeText = name => '“' + lastPart(name) + '” is over 500 MB. Choose a smaller file.';
   const emptyText = name => '“' + lastPart(name) + '” is empty. Choose the full file.';
   const folderText = name => '“' + lastPart(name) + '” is a folder. Choose the files inside it.';
