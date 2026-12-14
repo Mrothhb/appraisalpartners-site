@@ -1309,7 +1309,7 @@ html:not([data-next]) body:has(#needs-review) .st:disabled { opacity: .52; curso
 /* One-button mode (prefill.mode "one-button"): the same page with fewer parts on show. Each rule needs the
    data-one-button attribute, which the page sets only for that mode, so no other form is touched. */
 html[data-one-button] .wrap > :not(header, #main, .foot, .desk-message) { display: none !important; }
-html[data-one-button="start"] #main > :not(#order, #feedback, #action, #talk-pin),
+html[data-one-button="start"] #main > :not(#order, #feedback, #action, #talk-pin, #next-full, #stage-needs, #stage-needs + #files-card),
 html[data-one-button="start"] #order > :not(.order-head),
 html[data-one-button="start"] #order .order-head > :not(h1),
 html[data-one-button="start"] #action > :not(.status, [data-terms], #banner, #sync-note, #usage-lock) { display: none !important; }
@@ -1319,17 +1319,19 @@ html[data-one-button="review"] #rv-card .rv-know-notes,
 html[data-one-button="review"] #rv-card .rv-know-carried,
 html[data-one-button="review"] #action > :not(#post-request, [data-terms], #banner, #sync-note) { display: none !important; }
 html[data-one-button="review"] #post-request:has(#post-box[hidden]) { display: none !important; }
-/* The next view, on every form: once he has approved the current review, or the report is delivered and
-   no newer review waits, his form shows only what comes next. The address line, where it stands, the pay cards, the
-   Files box, a pinned ask from the desk, the message box with its recent messages (earlier ones stay folded), and once delivered the report to
-   download. Like one-button mode it only hides, and each rule needs the data-next attribute, which the page sets only
-   then; a new review takes it off and the full form returns. The desk's own view adds one link (#next-full). */
+/* Each next view hides controls for other stages. Approved and delivered forms retain payment, messages
+   and the applicable downloads. The desk can restore the full form for its tab with #next-full. */
 html[data-next] .wrap > :not(header, #main, .foot, .desk-message, #files-card, #past-due),
 html[data-next="approved"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #approved-needs, #feedback, #files-card),
-html[data-next="delivered"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #feedback, #files-card, #pv-host, #report),
-html[data-next] #order > :not(.order-head + .order-fact),
+html[data-next="delivered"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #stage-needs, #feedback, #files-card, #pv-host, #report),
+html:is([data-next="approved"], [data-next="delivered"]) #order > :not(.order-head + .order-fact),
 html[data-next] #feedback > :is(#feedback-earlier, #feedback-empty),
 html[data-next] .wrap > .desk-message :is(.dm-earlier, .dm-history) { display: none !important; }
+/* The two waiting stages share the existing address, uploader and message controls. */
+html:is([data-next="setup"], [data-next="building"]) :is(#conn, .wrap > .foot, #past-due, .desk-message .dm-earlier, .desk-message .dm-history),
+html:is([data-next="setup"], [data-next="building"]) #main > :not(#next-full, #order, #stage-needs, #files-card, #feedback, .desk-message),
+html:is([data-next="setup"], [data-next="building"]) #order > :not(.order-head:has(h1), .order-head + .order-fact, #next-status),
+html:is([data-next="setup"], [data-next="building"]) #order .order-head > :not(h1) { display: none !important; }
 /* At Start this mode shows the Messages card in place of the "Questions or feedback" fold. The start page's own type
    and colours (the .start-page rules above) never reach that card on any page today, so these lines keep it exactly as
    it looks everywhere else: the values of the html/body, h2, .note, a, a:hover and :focus-visible rules above. */
@@ -2623,7 +2625,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (line.at === "review" && stage === "open") return false;
         if (callHiddenUnder(line)) return false;   // listed under his usual line: shown only after "No, I'll pick"
         var ctl = callCoveredBy(line); return ctl ? String(callEffective(line.key)) !== String(callFills(ctl)[callKeyN(line.key)]) : callCond(line.cond); }
-      function paint(){wrap.hidden=!active(); if(summary){var filed=!opened && (ans(line.key)===source.value || ssLane() && !callFilledPage(ans(line.key)));summary.hidden=!filed;input.hidden=filed;}}
+      function paint() {
+        wrap.hidden = !active() || (service && line.key === service.key && pastStart());
+        if (summary) {
+          var filed = !opened && (ans(line.key) === source.value || ssLane() && !callFilledPage(ans(line.key)));
+          summary.hidden = !filed; input.hidden = filed;
+        }
+      }
       callLines.push(paint);
       if(line.required)musts.push({key:line.key,call:true,node:wrap,label:line.need || line.label,when:active,valid:function(v){return callValid(line,v);}});
       if(line.key === "value" && !line.map_row) {input.classList.add("minimal-value");wrap.appendChild(el("p",{cls:"grid-range","data-range":""}));}
@@ -3557,7 +3565,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var offer = laneOptions(F).find(function (o) { return o.id === D.selected_lane; });
     var start = displayStart();
     var summary = $("choice-summary");
-    summary.hidden = !starting || !offer || !O.ready_by || !!reportPathQuestion() || serviceAsked();
+    summary.hidden = !starting || !offer || pastStart() || !O.ready_by || !!reportPathQuestion() || serviceAsked();
     if (!summary.hidden) summary.textContent = "You chose: " + offerLabel(offer,O.price);
     var totalIntake = !O.files_by || O.files_by === "total";
     $("total-first").hidden = !starting || !totalIntake;
@@ -4566,10 +4574,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       needsSignerSlot = null;
     }
   }
-  function needsPanel(n, approvedView) {
-    var w = NEEDS_DEFAULTS, colors = n.colors || {}, titleId = approvedView ? "approved-needs-title" : "needs-title";
-    var panel = el("section", { id: approvedView ? "approved-needs" : "needs-panel", cls: "rv-know-panel needs-panel", "aria-labelledby": titleId }, [
-      el(approvedView ? "h2" : "h3", { id: titleId, cls: "rv-know-heading", text: typeof n.title === "string" && n.title.trim() || w.title })
+  function needsPanel(n, standaloneId) {
+    var w = NEEDS_DEFAULTS, colors = n.colors || {}, titleId = standaloneId ? standaloneId + "-title" : "needs-title";
+    var panel = el("section", { id: standaloneId || "needs-panel", cls: "rv-know-panel needs-panel", "aria-labelledby": titleId }, [
+      el(standaloneId ? "h2" : "h3", { id: titleId, cls: "rv-know-heading", text: typeof n.title === "string" && n.title.trim() || w.title })
     ]);
     ["edge", "fill", "ink"].forEach(function (key) {
       var color = colors[key];
@@ -4581,7 +4589,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         list.appendChild(fieldNote(el("li", null, [it.text, it.received === true ? el("span", { cls: "received", text: w.received }) : null]), "need", it.text, it.id, (D.review || {}).id));
     });
     var add = el("button", { type: "button", cls: "st", "aria-controls": "files-card", text: w.add });
-    if (!approvedView) { add.id = "needs-add"; add.setAttribute("aria-expanded", "false"); }
+    if (!standaloneId) { add.id = "needs-add"; add.setAttribute("aria-expanded", "false"); }
     add.addEventListener("click", function (event) {
       if (!ACTOR && !lookStaff() && filesReachable()) openFiles(event);
     });
@@ -4737,7 +4745,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return reviewItems().length > 0 && Array.isArray(all) && all.length <= 4;
   }
   function oneButtonView() {
-    if (!oneButton() || reviewNeeds(D)) return "";
+    if (!oneButton() || reviewNeeds(D) || waitingNext(nextView())) return "";
     if (startPage()) return startReceived() || realProduction() || launchView() || oneButtonReady() ? "start" : "";
     if (!(signoff() && !signedOff() && !approved && reviewReady() && oneButtonFits())) return "";
     var target = reviewApproveTarget();   // only while Approve is on offer, as the review card shows it
@@ -4758,40 +4766,84 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var start = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "READY"; })[0];
     if (start && start.textContent === "Start" && O.price) start.textContent = "Start · " + O.price;
   }
-  // The next view, on every form: "approved" once he has approved the current review, "delivered" once the
-  // delivered report is the current one (no newer review waiting), else "". A new review brings the full form back.
-  // The desk's view (lookStaff) shows it too, with one link that turns it off for that tab only; never on his own link.
+  function waitingNext(view) { return view === "setup" || view === "building"; }
+  function pastStart() {
+    return !!D.review || D.stage === "returned" || !!D.delivered_at || !!signedOff() ||
+      (state?.status === "DONE" && !!state.approved_review?.id);
+  }
   function nextView() {
     if (!F || !state) return "";
-    return signedOff() ? "approved" : delivered() ? "delivered" : "";
+    if (signedOff()) return "approved";
+    if (delivered()) return "delivered";
+    var hp = D.house_prompts || {};
+    if (readOnly || (D.stage || "open") !== "open" || stage !== "open" || !O.property ||
+        hp.lane === "review" || hp.lane === "regression" || D.signoff || D.review || D.delivered_at) return "";
+    if (startReceived() || realProduction()) {
+      var current = stageState();
+      // An outstanding question or pre-launch file list still needs its original controls.
+      if (current && (current.kind === "round" || current.kind === "waiting" && current.missing.length)) return "";
+      return "building";
+    }
+    // A bare intake has no published Start offer or customer task. READY alone can be an old answers receipt.
+    if (state.status !== "DRAFT" || state.go || pendingStart || !startStage() || asked() ||
+        String(O.price ?? "").trim() || String(O.payment_due || "").trim() || laneOptions(F).length || startOptions() || D.minimal_start ||
+        D.call_sections?.length || D.matt_hold || compCheck() || startGaps().length || requiredMissing().length ||
+        hp.client_permits === true || compOrderLane() || usageLock() || D.public_note || D.progress?.step || D.progress?.started_at) return "";
+    return "setup";
+  }
+  function openStageNeeds() {
+    var hp = D.house_prompts || {}, n = hp.needs;
+    if (!n || readOnly ||
+        (n.review_id !== undefined && (!D.review || n.review_id !== D.review.id)) ||
+        !Array.isArray(n.items) || !n.items.some(it => it && typeof it.text === "string" && it.text.trim() && it.received !== true)) return null;
+    return n;
   }
   function nextFullTab() { try { return sessionStorage.getItem("aap-next-full") === "1"; } catch (e) { return false; } }
-  function nextShown() { var v = nextView(); return v && !(lookStaff() && nextFullTab()) ? v : ""; }
+  function nextShown(v = nextView()) { return v && !(lookStaff() && nextFullTab()) ? v : ""; }
   var nextFull = null, nextNeeds = null;
   function paintNext() {
-    var root = document.documentElement, want = nextView(), view = nextShown(), was = root.getAttribute("data-next") || "";
+    var root = document.documentElement, want = nextView(), view = nextShown(want), was = root.getAttribute("data-next") || "";
     if (view) root.setAttribute("data-next", view); else root.removeAttribute("data-next");
-    var n = view === "approved" ? reviewNeeds(D) : null, needsChanged = n !== nextNeeds;
+    var extra = $("needs-review") ? null : openStageNeeds();
+    var waiting = waitingNext(view), line = $("next-status");
+    if (waiting) {
+      if (!line) line = $("order").appendChild(el("p", { id: "next-status", cls: "note", role: "status" }));
+      var progress = view === "building" ? progressNote() : "";
+      var words = view === "setup" ? (extra ? "We're setting up your order." : "We're setting up your order. Nothing needed from you yet.") :
+        progress || "We're building your report. We'll email you when it's ready to review.";
+      var content = progress ? fieldNote(el("span", {text: progress}), "progress", progress) : document.createTextNode(words);
+      if (!line.firstChild?.isEqualNode(content)) line.replaceChildren(content);
+    } else if (line) line.remove();
+    var full = lookStaff() && nextFullTab();
+    var n = full ? null : view === "approved" ? reviewNeeds(D) || extra : extra;
+    var panel = $("approved-needs") || $("stage-needs"), panelId = view === "approved" ? "approved-needs" : "stage-needs";
+    var needsChanged = n !== nextNeeds || !!(panel && panel.id !== panelId);
     if (needsChanged) {
-      var panel = $("approved-needs");
       if (panel) panel.remove();
-      if (n) $("returned-intro").after(needsPanel(n, true));
+      panel = n ? needsPanel(n, panelId) : null;
       nextNeeds = n;
+    }
+    if (panel) {
+      var anchor = customerReturned() ? $("returned-intro") : !waiting && stageState() ? $("stage") : $("order");
+      if (panel.previousElementSibling !== anchor) { anchor.after(panel); needsChanged = true; }
     }
     if (view !== was || needsChanged) {
       fileCard();   // the Files box sits where the delivered view keeps it, outside the change box
+      var talk = document.querySelector(".wrap > .desk-message, #main > .desk-message");
+      if (talk && (waiting || waitingNext(was))) talkPlace(talk);
       if (!view) regrow();   // off again: a box measured while hidden (the change box) measures again, as on a resize
     }
-    if (!want || !lookStaff()) { if (nextFull) { nextFull.remove(); nextFull = null; } return; }
+    if (!(want || extra) || !lookStaff()) { if (nextFull) { nextFull.remove(); nextFull = null; } return; }
     if (!nextFull) {
       nextFull = el("p", { cls: "note", id: "next-full" }, [el("button", { type: "button", cls: "link-inline" })]);
       nextFull.firstChild.addEventListener("click", function () {
         try { if (nextFullTab()) sessionStorage.removeItem("aap-next-full"); else sessionStorage.setItem("aap-next-full", "1"); } catch (e) {}
-        paintNext(); paintReviewActions();   // its buttons measure the form as now shown
+        if (waitingNext(nextView())) paintStatus();
+        else { paintNext(); paintReviewActions(); }
       });
     }
     if ($("main").firstElementChild !== nextFull) $("main").prepend(nextFull);
-    nextFull.firstChild.textContent = view ? "Show the full form (desk only)" : "Show the customer’s view (desk only)";
+    nextFull.firstChild.textContent = full ? "Show the customer’s view (desk only)" : "Show the full form (desk only)";
   }
   function paintPastDue() {
     var past = (D.house_prompts || {}).past_due, box = $("past-due");
@@ -6410,11 +6462,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     fileCard();
     paintGuide();
     paintStartPage();
-
+    if (pastStart()) {
+      $("testbanner").hidden = $("lane-picker").hidden = $("chosen").hidden = true;
+    }
 
     var nr = $("notready"), back = D.note_kind === "not_ready" && !!D.public_note && state.status === "DRAFT";
     nr.textContent = ""; nr.hidden = !back;
-    if (back && startPage()) { nr.hidden = true; back = false; }
+    if (back && (startPage() || waitingNext(nextShown()))) { nr.hidden = true; back = false; }
     if (back) nr.appendChild(el("div", null, [el("b", { text: "Not ready yet" }), fieldNote(rich(D.public_note), "public", D.public_note)]));
     if (!back) { if (popKind === "back") pop(false); }   // pops once per reason, once boot settles
     else if (popped !== D.public_note) setTimeout(function () { if (!$("notready").hidden && popped !== D.public_note) { popped = D.public_note; pop(D.public_note, "back"); } }, 0);
@@ -6437,7 +6491,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function prestart(show) {
     var m = $("prestart");
     if (talkPending || talkOpen()) { prestartAfterTalk = !!show && !prestartDone; return; }   // one at a time: after the desk talk
-    if (oneButtonView() === "start") show = false;   // one-button mode: nothing to choose before Start
+    if (pastStart() || oneButtonView() === "start" || waitingNext(nextShown()) || $("stage-needs")) show = false;
     if (show && !prestartDone && m.hidden && answersStart()) $("prestart-body").innerHTML = "It starts only when you answer the questions and tap <b>Send answers</b>.";
     if (show && !prestartDone && m.hidden) { m.hidden = false; document.querySelector(".wrap").inert = true; $("prestart-ok").focus(); }
     else if (!show) closePrestart(false);
@@ -6841,7 +6895,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return typeof next === "string" && /^https:\/\/appraisalpartners\.net\/orders\/\?t=[A-Za-z0-9_-]{16,80}#new$/.test(next) ? next : "";
   }
   function feedbackSent() {
-    if (startStage()) {   // Start stage: this morning's words
+    if (startStage() && !waitingNext(nextShown())) {   // Start stage: this morning's words
       var note = $("feedback-note"), next = newOrderLink();
       if (!next) { note.textContent = "Sent ✓ We'll reply by email."; return; }
       note.textContent = "Sent ✓ Replies show in your ";
@@ -6854,7 +6908,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // Messages card. The fold and the card trade the id "feedback", so the code and style rules of each find the one in use.
   function feedbackFold() { return document.querySelector("[data-feedback-fold]"); }
   function feedbackHome() {
-    var live = startStage() && oneButtonView() !== "start", fold = feedbackFold(), card = document.querySelector("[data-feedback-card]");
+    var live = startStage() && oneButtonView() !== "start" && !waitingNext(nextShown()), fold = feedbackFold(), card = document.querySelector("[data-feedback-card]");
     var to = live ? fold : card, from = live ? card : fold;
     if (to.id !== "feedback") {
       from.hidden = true; from.removeAttribute("id"); to.id = "feedback";
@@ -7193,6 +7247,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     talkPlay(newest, false);
   }
   function talkPlace(panel) {   // the talk's panel: right under the header, at the top of the page's column, in its flow
+    if (waitingNext(nextShown())) { $("files-card").after(panel); return; }
     var head = document.querySelector(".wrap > header");
     if (head) head.after(panel); else $("main").before(panel);
   }
@@ -7331,7 +7386,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     document.querySelectorAll(".needs-panel button").forEach(function (button) {
       button.disabled = !active || filePreview || !!ACTOR || lookStaff();
     });
-    if (add && !next) {
+    if (waitingNext(next) || $("stage-needs") && !next && (customerReturned() || oneButtonView() === "start")) {
+      var anchor = $("stage-needs") || $("order");
+      if (card.previousElementSibling !== anchor) anchor.after(card);
+    } else if (add && !next) {
       if (card.previousElementSibling !== $("needs-review")) $("needs-review").after(card);
     } else if (delivered() || next) {
       if (card.nextElementSibling !== feedbackFold()) feedbackFold().before(card);
@@ -7839,6 +7897,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     conn("Not saved");
   }
   function closed() {               // the order is closed: no form, just the one line
+    if (waitingNext(document.documentElement.dataset.next)) document.documentElement.removeAttribute("data-next");
     readOnly = true; pop(false); $("form").disabled = true; $("main").hidden = true; $("gate").hidden = false; gate(closedLine()); conn("Closed");
     $("files-card").hidden = $("files-footer").hidden = $("feedback").hidden = true;
     var review = (D.house_prompts || {}).lane === "review";
