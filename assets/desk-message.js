@@ -24,7 +24,7 @@
   const INTRO = name => 'Hi' + (name ? ' ' + name : '') + ', it’s the desk. We’ll leave you notes right here from now on.';
   const OFFER = 'If you have a question or anything on your mind, drop it here and I’ll take care of it.';
   const IDLE = (name, first) => 'Hi' + (name ? ' ' + name : '') + (first ? ', it’s the desk. Nothing new for you right now. ' : ', nothing new for you right now. ') + OFFER;
-  const AFTER = 'That’s everything for now. ' + OFFER;
+  const AFTER = OFFER;
   const ASK = name => 'Hi' + (name ? ' ' + name : '') + ', we have something for you. Read it now?';
   const AI_SENTENCE = /(^|\s)This is the Desk AI agent\.(?=\s|$)/g;
   const GROW = 520;       // a fresh open: the panel grows in at the top of the page, and the page below moves down gently

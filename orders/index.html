@@ -259,7 +259,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
 <footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
 
 <script src="../assets/page-version.js"></script>
-<script src="../assets/desk-message.js?v=screen1"></script>
+<script src="../assets/desk-message.js?v=onemsg1"></script>
 <script>
 (function () {
   "use strict";
@@ -672,7 +672,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     }
     if (more.childElementCount) page.appendChild(more);
     if (canUpload(o) && state.action !== "Add files") page.append(h("h2", "Files"), uploader(o));
-    page.appendChild(msgButton("button.link-btn", o.order));
+    if (!talkViewer()) page.appendChild(msgButton("button.link-btn", o.order));   // a pilot board: he writes about this order in the desk's talk at the top
     return page;
   }
   function billing() {
@@ -1076,7 +1076,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function markButton(button) {
     var dot = button.querySelector(".reply-dot");
-    if (!unread) { if (dot) dot.remove(); return; }
+    if (!unread || talkViewer()) { if (dot) dot.remove(); return; }   // a pilot board: no count on it (the desk's talk at the top says what is new)
     if (!dot) dot = button.appendChild(h("span.reply-dot", { role: "img" }));
     dot.textContent = String(unreadCount);
     dot.setAttribute("aria-label", unreadCount === 1 ? "1 new reply" : unreadCount + " new replies");
@@ -1111,7 +1111,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   if (bannerBtn) bannerBtn.addEventListener("click", function () { openMsg(""); });
   function msgButton(spec, order) {
     var b = h(spec, { type: "button", "data-message": "" }, "Send us a message");
-    markButton(b); b.addEventListener("click", function () { openMsg(order || ""); }); return b;
+    markButton(b); b.addEventListener("click", function () { if (talkViewer()) talkWrite(order); else openMsg(order || ""); }); return b;   // a pilot board: the desk's talk, never the message box
   }
   function msgLog() {
     if (!msgUi.box.open || document.visibilityState === "hidden") return;
@@ -1253,12 +1253,39 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return CUSTOMER && !PRACTICE && !DESK && !q.has("desk") && !q.has("r") && !q.has("view") && deskSign() === false;
   }
   var generalRetry = "";
-  function generalReply(text) {   // written in the talk with nothing new on show: a general message, as Send us a message sent it
-    return send({ order: "", text: text, id: generalRetry }).then(function (r) {
+  function generalReply(text) {   // written in the talk with nothing new on show, as Send us a message sent it: on an order's page with that order, else a general message
+    return send({ order: talkOrder(), text: text, id: generalRetry }).then(function (r) {
       if (r.id) generalRetry = r.id;
       if (!r.ok) throw new Error(r.error || "Not sent yet.");
       generalRetry = "";
     });
+  }
+  function talkOrder() {   // the order whose page is open (#orders/AP-…), else "" (the Orders list and every other page)
+    var o = B && route() === "orders" ? byCode(location.hash.split("/")[1]) : null;
+    return o ? o.order : "";
+  }
+  // A pilot board's other Send us a message links (help and error lines) open the talk's own Write to the desk: the talk into
+  // view, its writing area open, his cursor in it, never the message box. A desk note or its ask on show comes first (the
+  // talk only comes into view), and a staff view's writing stays off. Each step is the talk's own button, as he would tap it.
+  function talkWrite(order) {   // if the talk can't be shown (its files did not load), the message box opens as before, so the link never goes dead
+    talkFiles().then(function () {
+      var D = talkReady(), p = document.querySelector(".desk-message[data-open]");
+      if (!D || !B) { openMsg(order || ""); return; }
+      if (!p) { D.idle({ name: talkName(), onReply: talkViewer() === "customer" ? generalReply : null }); p = document.querySelector(".desk-message[data-open]"); }
+      if (!p) { openMsg(order || ""); return; }
+      window.scrollTo(0, 0);   // the talk sits at the top of the page, under the header
+      for (var i = 0, next; i < 12 && p.dataset.phase !== "writing" && (next = talkStep(p)) && !next.disabled; i++) next.click();
+      var box = p.dataset.phase === "writing" ? p.querySelector(".dm-box") : null;
+      if (box && document.activeElement !== box) box.focus({ preventScroll: true });
+      else if (!box && !p.contains(document.activeElement)) p.focus({ preventScroll: true });   // nothing to write in yet: his focus goes where the view went
+    }, function () { openMsg(order || ""); });
+  }
+  function talkStep(p) {   // the talk's next tap on the way to its writing area, or null
+    var phase = p.dataset.phase, go = p.querySelector(".dm-quiet-go"), label = phase === "choices" ? "Write to the desk" : phase === "waiting" ? "Add something" : "";
+    if (p.classList.contains("dm-folded")) return go && /^(Write to the desk|Open)$/.test(go.textContent) ? go : null;   // Read it: the note he put off comes first
+    if (!p.classList.contains("dm-idle")) return null;   // a desk note, or its ask, is on show
+    if (/^(breathing|speaking|answering)$/.test(phase)) return p.querySelector(".dm-body");   // a tap on the words finishes the line
+    return Array.prototype.filter.call(p.querySelectorAll(".dm-choices button, .dm-more"), function (b) { return !!label && !b.hidden && b.textContent === label; })[0] || null;
   }
   function talkName() { return B && typeof B.first_name === "string" ? B.first_name.trim().split(/\s+/)[0] : ""; }
   function talkId(m) { return window.DeskMessage.canonicalId(m.order || "", m.at, m.text); }   // the name its form gives it too
