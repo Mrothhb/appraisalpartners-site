@@ -184,7 +184,24 @@ dialog.msgbox:not([open]) { display: none; }
 dialog.msgbox::backdrop { background: rgba(13,42,70,.45); }
 .msgbox label { font-weight: 600; }
 .msgbox textarea { width: 100%; min-height: 120px; padding: var(--s-3) var(--s-4); border: 1px solid var(--line-2); border-radius: var(--r-2); font: 400 18px/1.5 var(--font); resize: vertical; }
-.msglog { display: grid; gap: var(--s-2); max-height: 40vh; overflow: auto; font-size: 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.msglog { display: grid; gap: var(--s-3); max-height: 40vh; overflow: auto; font-size: 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* The message box (2026-12-15: easy to find, easy to read): a "Messages" header with the speech-bubble icon (the same
+   header as the form's Messages card), 18px words, each message a bubble: the desk's on the left in gray-blue, his on the
+   right in the brand tint, the who-and-when line small and muted above the words. */
+.msg-ic { flex: none; width: 20px; height: 20px; color: var(--primary); }
+.msghead { display: flex; align-items: center; gap: var(--s-2); color: var(--bar); font: 700 20px/1.3 var(--font); }
+.msglog > p { justify-self: start; max-width: 85%; padding: var(--s-3) 14px; border: 1px solid #dfe5ec; border-radius: 12px; background: #eef2f6; color: var(--ink); font-size: 18px; line-height: 1.5; white-space: normal; }
+.msglog > p > span { white-space: pre-wrap; }
+.msglog > p.msg-you { justify-self: end; border-color: var(--tint-line); background: var(--tint); }
+.msglog > p > b { display: block; font-size: 14px; font-weight: 600; line-height: 22.5px; color: var(--ink-2); }
+.msgempty { font-size: 16px; color: var(--ink-2); }
+.msgbox textarea::placeholder { color: #5f5f5f; opacity: 1; }
+/* "Send us a message": a clear outlined button with the icon, in its own place; its height (48px) and the red count are kept. */
+.link-btn[data-message] { padding: 0 var(--s-4); border: 2px solid var(--primary); border-radius: var(--r-2); background: #fff; text-decoration: none; white-space: nowrap; }
+.link-btn[data-message]:hover { background: var(--tint); color: var(--primary-hover); border-color: var(--primary-hover); }
+[data-message] > .msg-ic { margin-right: var(--s-2); vertical-align: -4px; }
+.btn[data-message] > .msg-ic { margin-right: 0; }
+.nav .msgbtn > .msg-ic, .tabs .msgbtn > .msg-ic { color: inherit; }
 .talk { position: relative; display: inline-block; flex: none; width: 120px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: #fff; cursor: pointer; align-self: center; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 .talk-base { position: absolute; left: 0; top: 12px; width: 120px; height: 29px; border-radius: 999px; background: radial-gradient(ellipse at 50% 38%, #0a5fa8 0%, #0a6ec1 52%, #1d83d4 80%, #0d72c4 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.22), inset 0 2px 4px rgba(13,42,70,.35), 0 3px 0 #08599e, 0 6px 6px -4px rgba(13,42,70,.55); }
 .talk-hl { position: absolute; bottom: 4px; width: 12px; height: 4px; border-radius: 50%; background: rgba(255,255,255,.4); }
@@ -1109,8 +1126,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   });
   var bannerBtn = document.getElementById("msg-banner-btn");
   if (bannerBtn) bannerBtn.addEventListener("click", function () { openMsg(""); });
+  var MSG_ICON = '<svg class="msg-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8.2L6 21.6V18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/></svg>';
+  function msgIcon() { var t = document.createElement("template"); t.innerHTML = MSG_ICON; return t.content.firstChild; }   // the speech bubble, as on the form's Messages card
   function msgButton(spec, order) {
-    var b = h(spec, { type: "button", "data-message": "" }, "Send us a message");
+    var b = h(spec, { type: "button", "data-message": "" }, msgIcon(), "Send us a message");
     markButton(b); b.addEventListener("click", function () { if (talkViewer()) talkWrite(order); else openMsg(order || ""); }); return b;   // a pilot board: the desk's talk, never the message box
   }
   function msgLog() {
@@ -1121,7 +1140,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       var label = (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
       var card = window.DeskMessage;
       if (!row) {
-        row = h("p", h("b", label), "\n", h("span", m.text));
+        row = h(fromCustomer(m) ? "p.msg-you" : "p.msg-desk", h("b", label), "\n", h("span", m.text));
         row.dataset.at = at;
         var next = msgUi.log.lastElementChild;
         while (next && Number(next.dataset.at) > at) next = next.previousElementSibling;
@@ -1148,6 +1167,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       }
     });
     msgUi.log.hidden = !msgUi.log.children.length;
+    msgUi.empty.hidden = !msgUi.log.hidden;
     if (changed) saveDismissed();
     syncDots();
   }
@@ -1160,10 +1180,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function openMsg(order) {
     if (!msgUi) {
-      var text = h("textarea", { id: "msg-text", rows: "5" }), state = h("p.status", { role: "status", "aria-live": "polite" });
+      var text = h("textarea", { id: "msg-text", rows: "5", placeholder: "Write to the desk…" }), state = h("p.status", { role: "status", "aria-live": "polite" });
       var go = h("button.btn", { type: "button" }, "Send"), cancel = h("button.btn.ghost", { type: "button" }, "Cancel");
-      msgUi = { box: h("dialog.msgbox", { "aria-labelledby": "msg-label" }), log: h("div.msglog"), text: text, state: state, go: go, busy: false, id: "" };
-      msgUi.box.append(msgUi.log, h("label", { id: "msg-label", for: "msg-text" }, "Send us a message"), text, state, h("div.acts", go, cancel));
+      msgUi = { box: h("dialog.msgbox", { "aria-labelledby": "msg-label" }), log: h("div.msglog"), empty: h("p.msgempty", "Questions? Write to the desk here."), text: text, state: state, go: go, busy: false, id: "" };
+      msgUi.box.append(h("h2.msghead", msgIcon(), "Messages"), msgUi.log, msgUi.empty, h("label", { id: "msg-label", for: "msg-text" }, "Send us a message"), text, state, h("div.acts", go, cancel));
       go.addEventListener("click", function () {
         var words = text.value.trim(), order = msgUi.order;
         if (msgUi.busy) return;
@@ -1182,7 +1202,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       msgUi.box.addEventListener("close", msgClosed);
       document.body.appendChild(msgUi.box);
     }
-    if (!msgUi.box.open) {
+    var opening = !msgUi.box.open;
+    if (opening) {
       if (msgUi.order !== order) { msgUi.id = ""; msgUi.text.value = ""; msgUi.state.textContent = ""; }
       msgUi.order = order;
       $("msg-label").textContent = order ? "Send us a message · " + order : "Send us a message";
@@ -1192,6 +1213,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       else { msgUi.box.setAttribute("open", ""); msgUi.box.scrollIntoView(); }
     }
     msgLog(); msgUi.text.focus();
+    if (opening) msgUi.log.scrollTop = msgUi.log.scrollHeight;   // the bigger words: open on the newest message, as the form's card shows it
   }
 
   // The desk talk (../assets/desk-message.*), for a pilot board only: its record's house_prompts.talk is true. Without it

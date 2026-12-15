@@ -1276,6 +1276,18 @@ section#feedback #feedback-send:hover { background: var(--primary-hover); border
 section#feedback #feedback-send:active { background: var(--primary-active); border-color: var(--primary-active); color: #fff; }
 section#feedback .lbl { display: block; margin-bottom: var(--s-2); font-size: 14px; font-weight: 600; }
 section#feedback #feedback-text { width: 100%; min-height: calc(3 * 1.5em + 22px); resize: vertical; }
+/* Messages card (2026-12-15: easy to find, easy to read): its own card with a "Messages" header and the speech-bubble
+   icon (the same header as the Orders page's message box), 18px words, and each message a bubble: the desk's on the left
+   in gray-blue, his on the right in the brand tint. The same at every stage (the start-page type rules never reach it). */
+section#feedback[data-feedback-card] { padding: var(--s-6); border: 1px solid var(--line-2); border-radius: 12px; }
+section#feedback[data-feedback-card] > h2 { justify-content: flex-start; gap: var(--s-2); min-height: 0; margin: 0 0 var(--s-4); padding: 0; background: none; border-radius: 0; color: var(--bar); font: 700 20px/1.3 var(--font); }
+.msg-ic { flex: none; width: 20px; height: 20px; color: var(--primary); }
+section#feedback[data-feedback-card] #feedback-text { font-size: 18px; line-height: 1.5; }
+section#feedback[data-feedback-card] li { width: fit-content; max-width: 85%; margin: 0 0 var(--s-3); padding: var(--s-3) 14px; border: 1px solid #dfe5ec; border-radius: 12px; background: #eef2f6; color: var(--ink); font-size: 18px; line-height: 1.5; }
+section#feedback[data-feedback-card] li.msg-you { margin-left: auto; border-color: var(--tint-line); background: var(--tint); }
+section#feedback[data-feedback-card] li > span:not(.note) { font-size: inherit; color: inherit; }
+section#feedback[data-feedback-card] li .note { margin: 0; font-size: 14px; font-weight: 600; line-height: 22.5px; color: var(--ink-2); }   /* 22.5px: the height the line had, so nothing below the card shifts by a part of a pixel */
+section#feedback[data-feedback-card] li .note b { font: inherit; color: inherit; }
 /* Messages card: a plain list, oldest first. Layout only; type and color come from the page and .note. */
 section#feedback #feedback-list, #feedback-earlier-list { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
 section#feedback li { margin: 0 0 var(--s-4); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1336,7 +1348,7 @@ html:is([data-next="setup"], [data-next="building"]) #order .order-head > :not(h
    and colours (the .start-page rules above) never reach that card on any page today, so these lines keep it exactly as
    it looks everywhere else: the values of the html/body, h2, .note, a, a:hover and :focus-visible rules above. */
 html[data-one-button="start"] #feedback { font-size: 16px; }
-html[data-one-button="start"] #feedback > h2 { color: #fff; }
+html[data-one-button="start"] #feedback > h2 { color: var(--bar); }
 html[data-one-button="start"] #feedback .note { font-size: 15px; color: var(--ink-2); }
 html[data-one-button="start"] #feedback .note * { font-size: inherit; }
 html[data-one-button="start"] #feedback a { color: var(--primary); }
@@ -1489,12 +1501,12 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
   <div class="card" id="returned-intro" hidden><p id="returned-headline"></p><p class="note" id="delivered-at" hidden></p><span id="total-dl" hidden></span><p class="note" id="legacy-approved" hidden></p></div>
   <div class="banner" id="notready" role="status" hidden></div>
   <section class="card" id="feedback" data-feedback-card aria-labelledby="messages-title" hidden>
-    <h2 id="messages-title">Messages</h2>
+    <h2 id="messages-title"><svg class="msg-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8.2L6 21.6V18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/></svg>Messages</h2>
     <details id="feedback-earlier" hidden><summary>Earlier messages</summary><ul id="feedback-earlier-list"></ul></details>
     <ul id="feedback-list"></ul>
-    <p class="note" id="feedback-empty" hidden>Messages with the desk show here.</p>
+    <p class="note" id="feedback-empty" hidden>Questions? Write to the desk here.</p>
     <div class="line"><label class="lbl" id="feedback-title" for="feedback-text">Questions or changes? Type here</label>
-      <textarea id="feedback-text" rows="3"></textarea></div>
+      <textarea id="feedback-text" rows="3" placeholder="Write to the desk…"></textarea></div>
     <button type="button" class="st" id="feedback-send">Send</button>
     <p class="note" id="feedback-note" role="status"></p>
     <p class="note" id="feedback-files" hidden></p>
@@ -7004,7 +7016,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       var head = el("span", {cls: "note"}, [el("b", {text: m.who, cls: m.kind || ""}), when(m.at) ? " · " + when(m.at) : ""]);
       var words = el("span", {text: m.text});
       noteOn(words, m.noteKey, head);
-      return el("li", null, [head, words]);
+      return el("li", {cls: m.kind ? "msg-desk" : "msg-you"}, [head, words]);
     }
     $("feedback-earlier-list").textContent = ""; $("feedback-list").textContent = "";
     early.forEach(function (m) { $("feedback-earlier-list").appendChild(row(m)); });
