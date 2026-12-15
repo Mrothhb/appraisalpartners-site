@@ -668,7 +668,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     var acts = h("div.acts"), more = h("div.more"), history = versions(o), latest = history[0], earlier = history.slice(1);
     var pay = balanceDue(o);
     acts.append(...statusActions(o, state, false));
-    if (done && messaging() && link && !pay) {
+    if (done && messaging() && REVISION_BUTTON && link && !pay) {
       var rev = h("button.btn.ghost", { type: "button", "aria-expanded": String(!!open[o.order]) }, "Send a revision");
       rev.addEventListener("click", function () { open[o.order] = !open[o.order]; paintPage(); });
       acts.appendChild(rev);
@@ -1225,6 +1225,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   // shownReply, the same path as the message box, and his reply goes out through send, as from the message box. A staff
   // view (a desk link, a desk tab or a desk device) sees the same talk and markers, but nothing is written to the device,
   // no reply is marked read and replies are off. A tagged link (r) or a shared view (view=shared) gets none of it.
+  var REVISION_BUTTON = true;   // off only where the board record says house_prompts.revision_button: false
   var DESK_TALK = false, SHARED = Q.get("view") === "shared", talkLoading = null, talkSettled = null;
   var cardOpen = false, cardDone = new Set(), cardWatch = null;
   function talkViewer() {   // "customer", "staff" or "" (no talk)
@@ -1433,6 +1434,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       PRACTICE = f.practice === true || f.practice === 1 || f.practice === "1";
       CUSTOMER = f.kind === "customer-board";
       DESK_TALK = (f.house_prompts || {}).talk === true;
+      REVISION_BUTTON = (f.house_prompts || {}).revision_button !== false;
       takeServerSeen(r); takeExact(r);
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
       opened();
