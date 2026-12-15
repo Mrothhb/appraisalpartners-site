@@ -197,6 +197,7 @@ dialog.msgbox::backdrop { background: rgba(13,42,70,.45); }
 .msglog > p > span { white-space: pre-wrap; }
 .msglog > p.msg-you { justify-self: end; border-color: var(--tint-line); background: var(--tint); }
 .msglog > p > b { display: block; font-size: 14px; font-weight: 600; line-height: 22.5px; color: var(--ink-2); }
+.msg-ai { margin: 0; font-size: 18px; line-height: 1.5; color: var(--ink); }   /* always shown: who answers here */
 .msgempty { font-size: 16px; color: var(--ink-2); }
 .msgbox textarea::placeholder { color: #5f5f5f; opacity: 1; }
 /* "Send us a message": a clear outlined button with the icon, in its own place; its height (48px) and the red count are kept. */
@@ -1147,7 +1148,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     var changed = false;
     conversation().filter(inThread).filter(function (m) { return !m.order || m.order === msgUi.order; }).forEach(function (m) {
       var key = messageKey(m), row = msgUi.rows.get(key), at = Date.parse(m.at) || 0;
-      var label = (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
+      var label = (fromCustomer(m) ? "You" : { matt: "Matt", tim: "Tim", dave: "Dave" }[String(m.by || "").toLowerCase()] || "Desk AI agent") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
       var card = window.DeskMessage;
       if (!row) {
         row = h(fromCustomer(m) ? "p.msg-you" : "p.msg-desk", h("b", label), "\n", h("span", m.text));
@@ -1190,10 +1191,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function openMsg(order) {
     if (!msgUi) {
-      var text = h("textarea", { id: "msg-text", rows: "5", placeholder: "Write to the desk…" }), state = h("p.status", { role: "status", "aria-live": "polite" });
+      var text = h("textarea", { id: "msg-text", rows: "5", placeholder: "Write to the Desk AI agent…" }), state = h("p.status", { role: "status", "aria-live": "polite" });
       var go = h("button.btn", { type: "button" }, "Send"), cancel = h("button.btn.ghost", { type: "button" }, "Cancel");
-      msgUi = { box: h("dialog.msgbox", { "aria-labelledby": "msg-label" }), log: h("div.msglog"), empty: h("p.msgempty", "Questions? Write to the desk here."), text: text, state: state, go: go, busy: false, id: "" };
-      msgUi.box.append(h("h2.msghead", msgIcon(), "Messages"), msgUi.log, msgUi.empty, h("label", { id: "msg-label", for: "msg-text" }, "Send us a message"), text, state, h("div.acts", go, cancel));
+      msgUi = { box: h("dialog.msgbox", { "aria-labelledby": "msg-label" }), log: h("div.msglog"), empty: h("p.msgempty", "Questions? Write to the Desk AI agent here."), text: text, state: state, go: go, busy: false, id: "" };
+      msgUi.box.append(h("h2.msghead", msgIcon(), "Messages"), h("p.msg-ai", "This is the Desk AI agent. You're messaging AI, not a person."), msgUi.log, msgUi.empty, h("label", { id: "msg-label", for: "msg-text" }, "Send us a message"), text, state, h("div.acts", go, cancel));
       go.addEventListener("click", function () {
         var words = text.value.trim(), order = msgUi.order;
         if (msgUi.busy) return;

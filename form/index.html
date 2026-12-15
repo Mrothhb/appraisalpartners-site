@@ -1290,6 +1290,7 @@ section#feedback[data-feedback-card] li .note { margin: 0; font-size: 14px; font
 section#feedback[data-feedback-card] li .note b { font: inherit; color: inherit; }
 [data-staff-seen] { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 10px; background: #e3e8ee; color: #55616e; font: 600 12px/20px var(--font); white-space: nowrap; }
 [data-staff-seen]:empty { display: none; }   /* a staff view only: Read 12:31 PM, or Not read yet */
+.msg-ai { margin: 0 0 var(--s-4); font-size: 18px; line-height: 1.5; color: var(--ink); }   /* always shown with the message box: who answers here */
 /* Messages card: a plain list, oldest first. Layout only; type and color come from the page and .note. */
 section#feedback #feedback-list, #feedback-earlier-list { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
 section#feedback li { margin: 0 0 var(--s-4); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1504,11 +1505,12 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
   <div class="banner" id="notready" role="status" hidden></div>
   <section class="card" id="feedback" data-feedback-card aria-labelledby="messages-title" hidden>
     <h2 id="messages-title"><svg class="msg-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8.2L6 21.6V18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/></svg>Messages</h2>
+    <p class="msg-ai">This is the Desk AI agent. You're messaging AI, not a person.</p>
     <details id="feedback-earlier" hidden><summary>Earlier messages</summary><ul id="feedback-earlier-list"></ul></details>
     <ul id="feedback-list"></ul>
-    <p class="note" id="feedback-empty" hidden>Questions? Write to the desk here.</p>
+    <p class="note" id="feedback-empty" hidden>Questions? Write to the Desk AI agent here.</p>
     <div class="line"><label class="lbl" id="feedback-title" for="feedback-text">Questions or changes? Type here</label>
-      <textarea id="feedback-text" rows="3" placeholder="Write to the desk…"></textarea></div>
+      <textarea id="feedback-text" rows="3" placeholder="Write to the Desk AI agent…"></textarea></div>
     <button type="button" class="st" id="feedback-send">Send</button>
     <p class="note" id="feedback-note" role="status"></p>
     <p class="note" id="feedback-files" hidden></p>
@@ -1586,12 +1588,13 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
   <details class="card fold" data-feedback-fold hidden>
     <summary>Questions or feedback</summary>
     <div class="fold-body">
+      <p class="msg-ai">This is the Desk AI agent. You're messaging AI, not a person.</p>
       <div class="line"></div>
     </div>
   </details>
   <div class="card" id="new-order" hidden><p>Send the files for your next order here, or email them to <a href="mailto:desk@aandap.com?subject=New%20order">desk@aandap.com</a>.</p><a class="st" id="new-order-link" target="_blank" rel="noopener noreferrer">New order</a></div>
 
-  <p id="files-footer" class="note" hidden><a href="#feedback">Questions? Ask the desk on this form.</a></p>
+  <p id="files-footer" class="note" hidden><a href="#feedback">Questions? Ask the Desk AI agent on this form.</a></p>
   <p class="foot"><span>The value is yours alone; we enter it exactly as you give it.</span><span class="dot" aria-hidden="true">·</span><span>Appraisal Partners</span></p>
 </div>
 <div class="pop" id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-title" hidden>
@@ -7001,7 +7004,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     paintFilesLine();
     var beforeMessages = $("needs-review") ? $("action") : $("notready");
     if (!live && beforeMessages.nextElementSibling !== $("feedback")) beforeMessages.after($("feedback"));
-    $("files-footer").hidden = !live || $("feedback").hidden;   // the "Questions? Ask the desk on this form." link: Start stage only
+    $("files-footer").hidden = !live || $("feedback").hidden;   // the "Questions? Ask the Desk AI agent on this form." link: Start stage only
     var next = newOrderLink();
     $("new-order").hidden = !next; if (next) $("new-order-link").href = next; else $("new-order-link").removeAttribute("href");
     $("feedback-send").disabled = $("feedback-text").disabled = feedbackBusy || readOnly || !online;
@@ -7040,11 +7043,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (entry && typeof entry.text === "string") thread.push({ who: me, at: entry.at, text: entry.text });
       } catch(e) {}
     });
-    deskEntries().forEach(function (e) { var staff = { matt: "Matt", tim: "Tim", dave: "Dave" }[String(e.by || "").toLowerCase()]; thread.push({ who: staff || "Desk", kind: staff ? "staff" : "desk", noteKey: exactKey(e), at: e.at, text: e.text }); });
+    deskEntries().forEach(function (e) { var staff = { matt: "Matt", tim: "Tim", dave: "Dave" }[String(e.by || "").toLowerCase()]; thread.push({ who: staff || "Desk AI agent", kind: staff ? "staff" : "desk", noteKey: exactKey(e), at: e.at, text: e.text }); });
     // His change requests, and our answer to the latest one when the page has it.
     (state.post_changes || []).forEach(function (p) { if (p && typeof p.text === "string") thread.push({ who: me, at: p.at, text: p.text }); });
     var ch = changeState(), said = ch && !ch.request.pending && (ch.kind === "answered" ? changeWords(ch).filter(Boolean).join(" ") : ch.reason);
-    if (said) thread.push({ who: "Desk", kind: "desk", at: (D.change_answer || {}).at || ch.at || ch.request.at, text: said });
+    if (said) thread.push({ who: "Desk AI agent", kind: "desk", at: (D.change_answer || {}).at || ch.at || ch.request.at, text: said });
     return thread.map(function (m, i) { return { m: m, i: i, t: Date.parse(m.at) || 0 }; })
       .sort(function (a, b) { return a.t - b.t || a.i - b.i; }).map(function (x) { return x.m; });
   }
