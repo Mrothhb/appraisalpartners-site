@@ -131,6 +131,9 @@ body > .desk-message { width: calc(100% - 2 * var(--gutter)); max-width: calc(72
 .op .acts { margin-top: var(--s-3); }
 .op h2 { margin-top: var(--s-6); font: 700 18px/1.4 var(--font); color: var(--bar); }
 .reply-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; vertical-align: middle; border-radius: 10px; background: #d92d20; color: #fff; font: 700 12px/1 var(--font); box-shadow: 0 0 0 2px #fff; }
+.reply-dot.gray { background: #e3e8ee; color: #55616e; }   /* a staff view: never red */
+[data-staff-seen] { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 10px; background: #e3e8ee; color: #55616e; font: 600 12px/20px var(--font); white-space: nowrap; }
+[data-staff-seen]:empty { display: none; }   /* a staff view only: Read 12:31 PM, or Not read yet */
 .msg-banner { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; margin: 0; padding: 10px 16px; background: #fdecec; color: #8f1f1f; font-weight: 600; border-bottom: 2px solid #d92d20; }
 .msg-banner[hidden] { display: none; }
 .msg-banner-btn { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 4px; background: #d92d20; color: #fff; font: 600 15px/1 var(--font); cursor: pointer; }
@@ -276,7 +279,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
 <footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
 
 <script src="../assets/page-version.js"></script>
-<script src="../assets/desk-message.js?v=onemsg1"></script>
+<script src="../assets/desk-message.js?v=readtag1"></script>
 <script>
 (function () {
   "use strict";
@@ -577,10 +580,11 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function cardTitle(o, done) {
     var link = (!done && formOf(o)) || "#orders/" + o.order;
-    var a = h("a.street", { href: link, "aria-label": "Open order " + o.order + (o.street ? ", " + o.street : "") }, o.street || o.order);
+    var a = h("a.street", { href: link, "data-message": o.order, "aria-label": "Open order " + o.order + (o.street ? ", " + o.street : "") }, o.street || o.order);
     a.addEventListener("keydown", function (e) {
       if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) a.click(); }
     });
+    markButton(a);   // its unread order messages, beside the address
     return a;
   }
   function versions(o) {
@@ -1091,20 +1095,23 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     if (dismissedReplies.has(JSON.stringify([m.who || m.by, m.order || "", m.at, m.text]))) return true;
     return false;
   }
+  function unreadIn(order) {   // a staff view counts by the customer's own server mark only
+    return replies.filter(function (m) { return (m.order || "") === (order || "") && !(DESK ? serverRead(m) || exactRead(m) : dismissed(m)); }).length;
+  }
   function markButton(button) {
-    var dot = button.querySelector(".reply-dot");
-    if (!unread || talkViewer()) { if (dot) dot.remove(); return; }   // a pilot board: no count on it (the desk's talk at the top says what is new)
-    if (!dot) dot = button.appendChild(h("span.reply-dot", { role: "img" }));
-    dot.textContent = String(unreadCount);
-    dot.setAttribute("aria-label", unreadCount === 1 ? "1 new reply" : unreadCount + " new replies");
+    var dot = button.querySelector(".reply-dot"), n = unreadIn(button.dataset.message);   // an order's button counts that order only; every other one, general messages only
+    if (!n || talkViewer()) { if (dot) dot.remove(); return; }   // a pilot board: no count on it (the desk's talk at the top says what is new)
+    if (!dot) dot = button.appendChild(h(DESK ? "span.reply-dot.gray" : "span.reply-dot", { role: "img" }));
+    dot.textContent = DESK ? n + " not read yet" : String(n);
+    dot.setAttribute("aria-label", DESK ? n + " not read yet" : n === 1 ? "1 new reply" : n + " new replies");
   }
   function syncDots() {
-    unreadCount = replies.filter(function (m) { return !dismissed(m); }).length;
+    unreadCount = unreadIn("");
     unread = unreadCount > 0;
     document.querySelectorAll("[data-message]").forEach(markButton);
     var banner = document.getElementById("msg-banner");
     if (banner) {
-      banner.hidden = !unread || DESK_TALK === true;   // on a pilot board the desk talk says this, so the strip stays down
+      banner.hidden = !unread || DESK || DESK_TALK === true;   // on a pilot board the desk talk says this, so the strip stays down
       document.getElementById("msg-banner-text").textContent = unreadCount === 1 ? "You have a new message from the desk." : "You have " + unreadCount + " new messages from the desk.";
     }
   }
@@ -1129,13 +1136,16 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   var MSG_ICON = '<svg class="msg-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8.2L6 21.6V18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/></svg>';
   function msgIcon() { var t = document.createElement("template"); t.innerHTML = MSG_ICON; return t.content.firstChild; }   // the speech bubble, as on the form's Messages card
   function msgButton(spec, order) {
-    var b = h(spec, { type: "button", "data-message": "" }, msgIcon(), "Send us a message");
-    markButton(b); b.addEventListener("click", function () { if (talkViewer()) talkWrite(order); else openMsg(order || ""); }); return b;   // a pilot board: the desk's talk, never the message box
+    var b = h(spec, { type: "button", "data-message": order || "" }, msgIcon(), "Send us a message");
+    markButton(b); b.addEventListener("click", function () { 
+      var link = order && formOf(byCode(order));   // an order's messages live on its form; only an order with no form link writes here
+      if (talkViewer()) talkWrite(order); else if (link) location.href = link + "#feedback"; else openMsg(order || "");
+    }); return b;   // a pilot board: the desk's talk, never the message box
   }
   function msgLog() {
     if (!msgUi.box.open || document.visibilityState === "hidden") return;
     var changed = false;
-    conversation().filter(inThread).forEach(function (m) {
+    conversation().filter(inThread).filter(function (m) { return !m.order || m.order === msgUi.order; }).forEach(function (m) {
       var key = messageKey(m), row = msgUi.rows.get(key), at = Date.parse(m.at) || 0;
       var label = (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
       var card = window.DeskMessage;
@@ -1160,7 +1170,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         if (DESK && !TAGGED && !Q.has("view") && noteKey) {
           var mark = card.seenWords(receipt(m));
           if (mark) {
-            var span = row.firstChild.appendChild(h("span", " · " + mark));
+            var span = row.firstChild.appendChild(h("span", mark));
             span.dataset.staffSeen = noteKey;
           }
         }

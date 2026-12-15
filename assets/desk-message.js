@@ -543,7 +543,7 @@
     if (!words) return;
     const s = document.createElement('span');
     if (key) s.dataset.staffSeen = key;
-    s.className = 'dm-receipt'; s.textContent = ' · ' + words;
+    s.className = 'dm-receipt'; s.textContent = words;
     line.append(s);
   }
 
@@ -1144,9 +1144,9 @@
 
   function seenWords(receipt) {
     if (!receipt) return '';
-    if (!receipt.read) return 'Not seen yet';
+    if (!receipt.read) return 'Not read yet';
     const at = Date.parse(receipt.at);
-    return Number.isFinite(at) ? 'Seen ' + new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'Seen';
+    return Number.isFinite(at) ? 'Read ' + new Date(at).toLocaleString('en-US', { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { month: 'short', day: 'numeric' }), hour: 'numeric', minute: '2-digit' }) : 'Read';
   }
 
   function refreshSeen(exact) {
@@ -1154,7 +1154,7 @@
       const key = label.dataset.staffSeen;
       const words = exact && (exact.offered.has(key) || exact.seen.has(key))
         ? seenWords({read: exact.seen.has(key), at: exact.at[key]}) : '';
-      const value = words ? ' · ' + words : '';
+      const value = words;
       if (value !== label.textContent) label.textContent = value;
     });
   }

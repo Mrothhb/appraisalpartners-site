@@ -1288,6 +1288,8 @@ section#feedback[data-feedback-card] li.msg-you { margin-left: auto; border-colo
 section#feedback[data-feedback-card] li > span:not(.note) { font-size: inherit; color: inherit; }
 section#feedback[data-feedback-card] li .note { margin: 0; font-size: 14px; font-weight: 600; line-height: 22.5px; color: var(--ink-2); }   /* 22.5px: the height the line had, so nothing below the card shifts by a part of a pixel */
 section#feedback[data-feedback-card] li .note b { font: inherit; color: inherit; }
+[data-staff-seen] { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 10px; background: #e3e8ee; color: #55616e; font: 600 12px/20px var(--font); white-space: nowrap; }
+[data-staff-seen]:empty { display: none; }   /* a staff view only: Read 12:31 PM, or Not read yet */
 /* Messages card: a plain list, oldest first. Layout only; type and color come from the page and .note. */
 section#feedback #feedback-list, #feedback-earlier-list { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
 section#feedback li { margin: 0 0 var(--s-4); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1692,7 +1694,7 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
 </script>
 
 <script src="../assets/page-version.js"></script>
-<script src="../assets/desk-message.js?v=onemsg1"></script>
+<script src="../assets/desk-message.js?v=readtag1"></script>
 <script>
 var API = "https://script.google.com/macros/s/AKfycbxyxyutBsWhDBuoghbN-ybCXooZPwO_MB0iqsrAarETBMjLEdV5GfyFd_tgh_PiEA4z_w/exec";
 var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.html";
@@ -5127,6 +5129,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (ACTOR || q.has("desk")) return true;
     try { return sessionStorage.getItem("aap-desk-tab") === "1"; } catch (e) { return false; }
   }
+  function seesReads() {   // who sees Read / Not read yet: a staff view, or a desk device
+    var q = new URLSearchParams(location.search);
+    try { return lookStaff() || !INLINE && !R && !q.has("r") && !q.has("view") && localStorage.getItem("aap-desk-device") === "1"; } catch (e) { return false; }
+  }
   function staffGrey(b, dim, off) {   // off: a page button he no longer sees loses the grey (its own paint keeps disabled)
     if (off) { b.removeAttribute("aria-disabled"); b.classList.remove("staff-grey"); return b; }
     b.disabled = true; b.setAttribute("aria-disabled", "true"); if (dim) b.classList.add("staff-grey"); return b;
@@ -7087,7 +7093,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         }});
       }
       if (reads) reads.take(exact);
-      if (lookStaff() && window.DeskMessage && window.DeskMessage.refreshSeen) window.DeskMessage.refreshSeen(exact);
+      if (seesReads() && window.DeskMessage && window.DeskMessage.refreshSeen) window.DeskMessage.refreshSeen(exact);
     } catch (e) { exact = null; }
   }
   function exactKey(e) {   // the server's key for a desk note on this form (its order, exact time, words and id)
@@ -7107,10 +7113,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var card = window.DeskMessage;
     if (!card || !card.noteElement) return node;
     card.noteElement(node, key, source);
-    if (key && lookStaff()) {
+    if (key && seesReads()) {
       var receipt = receiptOf(key), words = card.seenWords(receipt);
       if (words) {
-        var span = el("span", {cls: label ? "" : "note", text: " · " + words});
+        var span = el("span", {cls: label ? "" : "note", text: words});
         span.dataset.staffSeen = key;
         (label || node).appendChild(span);
       }
@@ -7360,6 +7366,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     feedbackFold().open = true; $("feedback-text").focus();
   };
   function unfoldFeedback() { if (location.hash === "#feedback") feedbackFold().open = true; }   // the tracker's "waiting on you" link points here
+  var jumped = false;
+  function jumpFeedback() {   // from the Orders page's Send us a message: open at Messages, once
+    if (jumped || location.hash !== "#feedback" || $("feedback").hidden) return;
+    jumped = true; unfoldFeedback(); $("feedback").scrollIntoView({ block: "start" });
+  }
   window.addEventListener("hashchange", unfoldFeedback); unfoldFeedback();
   lengthNote($("feedback-text"), FEEDBACK_MAX, true);
   var feedbackTalk = talkRow($("feedback-text"), true);
@@ -8219,7 +8230,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     setStage(D.stage);
     if (saved) apply(saved);
     if (ssDrawn !== ssLane()) refresh(F);   // a saved choice moved the order into or out of self-service: draw it again
-    $("gate").hidden = true; $("main").hidden = false;
+    $("gate").hidden = true; $("main").hidden = false; jumpFeedback();
     paintReviewActions();   // its buttons follow the status bar's, which only measure once the page shows
     paintOneButton();
     paintNext();
