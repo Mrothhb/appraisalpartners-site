@@ -5767,7 +5767,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var changed = ch && !ch.fallback ? bound(ch.total).concat(bound(ch.pages)) : [];
     if (ch && changed.length !== (ch.total || []).length + (ch.pages || []).length) changed = [];   // any image not bound to this PDF: the full view
     var last = (D.deliveries || []).slice(-1)[0] || {};
-    var finalPdf = last.instant && delivered() && D.review && D.review.id === last.review_id && last.at === D.delivered_at &&
+    var finalPdf = (last.instant || last.source_sha256 && last.source_sha256 !== last.sha256) && delivered() && D.review && D.review.id === last.review_id && last.at === D.delivered_at &&
       (D.log || []).find(function (e) { return e && e.what === "delivery-pdf" && e.review_id === last.review_id &&
         e.delivery_at === last.at && e.delivery_sha256 === last.sha256 && /^[A-Za-z0-9_-]{10,}$/.test(e.id); });
     var shown = stage === "returned" && id ? [id, finalPdf && finalPdf.id, due, D.review && D.review.pdf === D.report_pdf ? D.review.id : "", JSON.stringify(images), JSON.stringify(ch)].join(" ") + (D.report_pages || D.looks ? " " + JSON.stringify([D.report_pages || null, D.looks || null, !!pagesBound(), !!looksBound(), shipped && shipped.id]) : "") : "";
