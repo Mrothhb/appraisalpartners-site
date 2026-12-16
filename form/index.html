@@ -7453,7 +7453,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       var line = el("p", { "data-state": r.state });
       if (r.at) {
         if (r.wrong) line.dataset.state = "wrong";
-        line.textContent = r.wrong ? "Marked wrong file. We'll leave it out." : "Received " + fileTime(r.at) + (r.newer ? " · newer copy" : "");
+        line.textContent = r.wrong ? "Marked wrong file." : "Received " + fileTime(r.at) + (r.newer ? " · newer copy" : "");
       } else if (r.state === "failed") {
         line.append(fileWords[r.error] + " ", fileButton("Try again", () => { r.state = "waiting"; pumpFiles(); }));
       } else line.textContent = r.state === "refused" ? fileWords[r.error] : r.state === "waiting" ? "Waiting…" : "Sending… " + percent + "%";
