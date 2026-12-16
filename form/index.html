@@ -6031,6 +6031,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var b = e.target && e.target.closest ? e.target.closest('#start-production, [data-status] [data-s="READY"]') : null;
     if (b && mattHold()) { e.preventDefault(); e.stopImmediatePropagation(); paintHold(); jumpTo($("hold-card")); }
   }, true);
+  document.addEventListener("pointerup", function (e) {   // a Start tapped while it is off for blank answers (no click reaches it): say why, go to the first blank
+    var b = e.target && e.target.closest ? e.target.closest('[data-status] [data-s="READY"]') : null;
+    if (!b || !b.disabled || readOnly || !online || pendingTaps || goBusy || pendingStart || mattHold() || usageLock()) return;
+    var left = missing(); if (!left.length) return;
+    left.forEach(function (m) { m.node.classList.add("need"); });
+    $("start-missing").textContent = (left.length === 1 ? "Answer the marked question first." : "Answer the marked questions first.") + " Nothing was sent yet."; $("start-missing").hidden = false;
+    reveal(left[0].node); left[0].node.scrollIntoView({ block: "center" });
+  }, true);
   function paintHeadsup() {
     var rows = (D.house_prompts || {}).files_headsup || [], box = $("headsup-card"), list = $("headsup-list");
     box.hidden = stage !== "open" || !rows.length;
@@ -7446,9 +7454,6 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (r.at) {
         if (r.wrong) line.dataset.state = "wrong";
         line.textContent = r.wrong ? "Marked wrong file. We'll leave it out." : "Received " + fileTime(r.at) + (r.newer ? " · newer copy" : "");
-        if (!r.wrong && online && !readOnly) {
-          line.append(" "); var wrong = fileButton("Wrong file", () => markWrong(r)); wrong.disabled = !!r.marking; line.appendChild(wrong);
-        }
       } else if (r.state === "failed") {
         line.append(fileWords[r.error] + " ", fileButton("Try again", () => { r.state = "waiting"; pumpFiles(); }));
       } else line.textContent = r.state === "refused" ? fileWords[r.error] : r.state === "waiting" ? "Waiting…" : "Sending… " + percent + "%";
@@ -7984,6 +7989,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       reveal(blocking[0].node); blocking[0].node.scrollIntoView({ block: "center" });
       var first = firstControl(blocking[0].node); if (first) first.focus({ preventScroll: true });
       banner(blocking.length === 1 ? "Answer the marked question." : "Answer the marked questions.", "warn");
+      if (s === "READY" && !readOnly) { $("start-missing").textContent = (blocking.length === 1 ? "Answer the marked question first." : "Answer the marked questions first.") + " Nothing was sent yet."; $("start-missing").hidden = false; }
       if (s === "READY" && state.status === "READY") setStatus("DRAFT");
       return;
     }
