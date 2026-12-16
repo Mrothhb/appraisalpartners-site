@@ -7150,7 +7150,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (e && e.what === "reply" && typeof e.text === "string" && !cannedReply(e)) out[e.id || (e.re || "") + "@" + e.at] = e;
       });
     } catch (x) {}
-    return Object.keys(out).map(function (k) { return out[k]; });
+    return Object.keys(out).map(function (k) { return out[k]; }).filter(function (e) { return e.text.trim(); });   // a blank newest version takes the note down
   }
   // ---------- the desk talk (pilot customers), and one-button mode's line from the desk after each tap ----------
   // The talk runs only on a form whose data says so (house_prompts.talk is true). Without it none of this adds anything to
@@ -8612,7 +8612,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     (F.log || []).concat(Object.keys(walk.replies).map(function (k) { return walk.replies[k]; })).forEach(function (e) {
       if (e && e.what === "reply" && typeof e.text === "string" && e.re && !cannedReply(e)) out[e.id || e.re + "@" + e.at] = e;
     });
-    return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
+    return Object.keys(out).map(function (k) { return out[k]; }).filter(function (e) { return e.text.trim(); }).sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
   }
   function walkThread(code) {
     var out = [], replies = walkReplies();
