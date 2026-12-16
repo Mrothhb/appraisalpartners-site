@@ -102,6 +102,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .row .state { grid-column: 2; grid-row: 1; text-align: right; font: 600 15px/1.4 var(--font); color: var(--ink-2); white-space: nowrap; padding-top: 2px; }
 .row[data-tone="ready"] .state { color: var(--bar); font-weight: 700; }
 .row[data-tone="you"] .state { color: var(--warning-ink); font-weight: 700; }
+.row .meta.hold { grid-row: 3; color: var(--warning-ink); }
 .row .act { grid-column: 2; grid-row: 2 / span 2; pointer-events: none; position: relative; z-index: 1; display: flex; justify-content: flex-end; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin-top: 2px; }
 .row .act .mini { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--primary); border-radius: var(--r-2); background: var(--primary); color: #fff; font: 600 15px/1.2 var(--font); text-decoration: none; cursor: pointer; }
 .row .act .mini:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
@@ -116,6 +117,7 @@ body > .desk-message { width: calc(100% - 2 * var(--gutter)); max-width: calc(72
   .row .meta { grid-column: 1 / -1; }
   .row .state { white-space: normal; font-size: 14px; }
   .row .act { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; margin-top: var(--s-2); }
+  .row .hold + .act { grid-row: 4; }
 }
 .foot-note { margin-top: var(--s-4); font-size: 15px; color: var(--ink-2); }
 
@@ -371,6 +373,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   addStatus(["Files missing", "files"], "We're missing items we need from you!", "Add files", "you");
   addStatus(["Starting", "Building", "Checking", "Changes"], "In progress", "Add files", "neutral");
   addStatus(["Needs more"], "We're missing items we need from you!", "Send", "you");
+  addStatus(["On hold"], "On hold", "Answer", "you");
   addStatus(["Your review", "review"], "Ready for your review", "Approve", "you");
   addStatus(["Delivering", "Approved"], "Approved", "Pay", "neutral");
   addStatus(["Delivered"], "", "Download", "neutral");
@@ -603,12 +606,13 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     if (face) links.forEach(function (a) { a.className = "dl"; });
     return links;
   }
+  function holdLine(o, done) { return !done && o.stage === "On hold" && o.next ? h("p.meta.hold", o.next) : null; }   // only a held order says why
   function orderRow(o, done, word) {
     var state = orderStatus(o, done), actions = h("div.act"), mark = talkMark(o, word);
     actions.append(...statusActions(o, state, true));
     if (mark) actions.append(mark);   // what waits for him on its form
     return h("article.row", { "data-tone": state.tone }, cardTitle(o, done), h("p.meta", [o.city, o.order].filter(Boolean).join(" · ")),
-      h("p.state", h("b", done ? deliveryLabel(o) : state.label)), actions.children.length ? actions : null);
+      h("p.state", h("b", done ? deliveryLabel(o) : state.label)), holdLine(o, done), actions.children.length ? actions : null);
   }
   function paintList(page) {   // one list: open orders, then delivered, each newest first as the board sends them
     var host = $("list"); if (!host) return;
@@ -668,7 +672,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function orderPage(o, done) {
     var state = orderStatus(o, done), link = formOf(o);
     var page = h("section.op", h("a.back", { href: "#orders" }, "‹ Orders"), h("h1", o.street || o.order),
-      h("p.meta", [o.city, o.order, laneName(o)].filter(Boolean).join(" · ")), h("p.status", h("b", done ? deliveryLabel(o) : state.label)));
+      h("p.meta", [o.city, o.order, laneName(o)].filter(Boolean).join(" · ")), h("p.status", h("b", done ? deliveryLabel(o) : state.label)), holdLine(o, done));
     if (!state.action) return page;
     var acts = h("div.acts"), more = h("div.more"), history = versions(o), latest = history[0], earlier = history.slice(1);
     var pay = balanceDue(o);
