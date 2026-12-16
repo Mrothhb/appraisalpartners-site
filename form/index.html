@@ -1249,14 +1249,15 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
 #start-card #start-card-time { font-size:16px; color:#454545; }
 #start-card [hidden] { display:none; }
 /* Before Start: one large notice that nothing begins until Start */
-#prestart { z-index: 30; background: rgba(13,42,70,.72); }
-#prestart .pop-box { box-sizing: border-box; max-width: 520px; padding: 28px 22px 22px; border: 4px solid var(--warning-edge); background: var(--warning-bg); text-align: center; }
-#prestart-mark { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; background: var(--warning-edge); color: #fff; font: 900 40px/1 var(--font); }
-#prestart h2 { display: block; margin: 0 0 12px; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none; color: var(--warning-ink); font: 800 30px/1.15 var(--font); }
-#prestart p { margin: 0 0 22px; color: var(--warning-ink); font: 600 21px/1.4 var(--font); }
+:is(#prestart, #loud) { z-index: 30; background: rgba(13,42,70,.72); }
+:is(#prestart, #loud) .pop-box { box-sizing: border-box; max-width: 520px; padding: 28px 22px 22px; border: 4px solid var(--warning-edge); background: var(--warning-bg); text-align: center; }
+:is(#prestart-mark, #loud-mark) { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; background: var(--warning-edge); color: #fff; font: 900 40px/1 var(--font); }
+:is(#prestart, #loud) h2 { display: block; margin: 0 0 12px; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none; color: var(--warning-ink); font: 800 30px/1.15 var(--font); }
+:is(#prestart, #loud) p { margin: 0 0 22px; color: var(--warning-ink); font: 600 21px/1.4 var(--font); }
 #prestart b { font-weight: 900; }
-#prestart button { width: 100%; min-height: 60px; border: 0; border-radius: var(--r-2); background: var(--warning-ink); color: #fff; font: 800 22px/1 var(--font); cursor: pointer; }
-#prestart button:focus-visible { outline: 3px solid #262626; outline-offset: 3px; }
+:is(#prestart, #loud) button { width: 100%; min-height: 60px; border: 0; border-radius: var(--r-2); background: var(--warning-ink); color: #fff; font: 800 22px/1 var(--font); cursor: pointer; }
+#loud p { text-align: left; white-space: pre-line; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+:is(#prestart, #loud) button:focus-visible { outline: 3px solid #262626; outline-offset: 3px; }
 
 /* header lockup: desk, Appraisal Partners */
 header > div, header > a.home > div { flex-direction: column; align-items: flex-start; gap: 0; }
@@ -1624,6 +1625,14 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
     <h2 id="prestart-title">Your report has not started yet</h2>
     <p id="prestart-body">It starts only when you tap <b>Start</b> and choose your service.</p>
     <button type="button" id="prestart-ok">Got it</button>
+  </div>
+</div>
+<div class="pop" id="loud" role="dialog" aria-modal="true" aria-labelledby="loud-title" aria-describedby="loud-body" hidden>
+  <div class="pop-box">
+    <span id="loud-mark" aria-hidden="true">!</span>
+    <h2 id="loud-title"></h2>
+    <p id="loud-body"></p>
+    <button type="button" id="loud-ok">Got it</button>
   </div>
 </div>
 
@@ -4666,7 +4675,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return el("section", { cls: "rv-know-panel", "aria-labelledby": titleId }, [
       el(level, { cls: "rv-know-heading", id: titleId, text: "Things you should know" }),
       notes.length ? el("ul", { cls: "rv-know-notes" }, notes.map(function (n) { return el("li", { text: n.trim() }); })) : null,
-      el("p", { cls: "rv-know-sub", text: "What an underwriter or reviewer might question" })
+      el("p", { cls: "rv-know-sub", text: "Things you might question, explained" })
     ]);
   }
 
@@ -4702,12 +4711,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       panel.appendChild(list);
     }
 
-    $("rv-lender").textContent = D.review.lender_line;
+    $("rv-lender").textContent = D.review.lender_line || "";
+    lender.hidden = !String(D.review.lender_line || "").trim();
     var carried = card.querySelector(".rv-know-carried");
     if (carried) carried.remove();
     if (know && !conversionItems() && items.some(function (it) { return it.label === "Your call" || it.label === "Your comps"; })) {
       var file = /conversion$/.test(orderServiceId() || "") ? "your original file" : "your file";
-      list.before(el("p", { cls: "rv-know-carried", text: "Items marked Your call or Your comps came from " + file + " or your calls; we carried them unchanged, and a reviewer, lender or underwriter may flag them." }));
+      list.before(el("p", { cls: "rv-know-carried", text: "Items marked Your call or Your comps came from " + file + " or your calls; we carried them unchanged." }));
     }
     items.forEach(function (it) {
       var row = el("li", null, [el("b", { text: it.label + ": " }), it.text]);
@@ -4819,6 +4829,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function nextShown(v = nextView()) { return v && !(lookStaff() && nextFullTab()) ? v : ""; }
   var nextFull = null, nextNeeds = null;
   function paintNext() {
+    loudNotice();
     var root = document.documentElement, want = nextView(), view = nextShown(want), was = root.getAttribute("data-next") || "";
     if (view) root.setAttribute("data-next", view); else root.removeAttribute("data-next");
     var extra = $("needs-review") ? null : openStageNeeds();
@@ -5004,7 +5015,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       var items = knowPanel.querySelectorAll(".rv-know-list > li > b"), mark = lastLender || knowPanel.querySelector(".rv-know-sub");
       if (!knowPanel.querySelector(".rv-know-carried") && Array.prototype.some.call(items, function (b) { return /(?:Your call|Your comps):$/i.test(b.textContent); }))
         knowPanel.insertBefore(el("p", { cls: "rv-know-carried", text: "Items marked Your call or Your comps came from " + (/conversion$/.test(lane || "") ? "your original file" : "your file") +
-          " or your calls; we carried them unchanged, and a reviewer, lender or underwriter may flag them." }), mark.nextSibling);
+          " or your calls; we carried them unchanged." }), mark.nextSibling);
       // Text after the last item goes back under the panel, in order.
       for (var last = knowPanel.lastChild; last && !last.matches(".rv-know-list, .rv-know-lender, .rv-know-carried"); last = knowPanel.lastChild)
         knowPanel.after(last);
@@ -6541,6 +6552,33 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   $("prestart").addEventListener("keydown", function (e) {
     if (e.key === "Escape") { e.preventDefault(); closePrestart(true); }
     else if (e.key === "Tab") { e.preventDefault(); $("prestart-ok").focus(); }
+  });
+  // One loud notice on a review (house_prompts.notice: {title, text, review_id}): on each opening until he approves; closes on
+  // Got it or Escape. A review_id keeps a later review from inheriting it. It never sends anything.
+  var loudDone = "", loudWait = 0;
+  function loudNotice() {
+    var n = (D.house_prompts || {}).notice, m = $("loud"), r = D.review;
+    var on = !!n && typeof n.title === "string" && !!n.title.trim() && typeof n.text === "string" && !!n.text.trim() && D.stage === "returned" &&
+      !!r && (n.review_id === undefined || n.review_id === r.id) && reviewOpen() && !signedOff();
+    var key = on ? [r.id, n.title, n.text].join("|") : "";
+    if (!on) { closeLoud(); return; }
+    if (loudDone === key || !m.hidden || $("main").hidden) return;   // main shows once his saved answers are in, so an approved review never opens it
+    clearTimeout(loudWait);
+    if (talkPending || talkOpen() || document.querySelector(".pop:not([hidden])")) { loudWait = setTimeout(loudNotice, 800); return; }   // one at a time
+    $("loud-title").textContent = n.title.trim(); $("loud-body").textContent = n.text.trim();
+    loudDone = key; m.hidden = false; document.querySelector(".wrap").inert = true; $("loud-ok").focus();
+  }
+  function closeLoud() {
+    var m = $("loud");
+    clearTimeout(loudWait);
+    if (m.hidden) return;
+    m.hidden = true;
+    if (!document.querySelector(".pop:not([hidden])")) document.querySelector(".wrap").inert = false;
+  }
+  $("loud-ok").addEventListener("click", closeLoud);
+  $("loud").addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { e.preventDefault(); closeLoud(); }
+    else if (e.key === "Tab") { e.preventDefault(); $("loud-ok").focus(); }
   });
 
 
