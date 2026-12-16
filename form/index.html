@@ -1304,6 +1304,11 @@ section#feedback #feedback-list, details#feedback #feedback-list:has(.msg-you, .
 /* The single-page needs review uses the same panel geometry and report image as the regular review. */
 .needs-panel { border-color: var(--needs-edge); background: var(--needs-fill); color: var(--needs-ink); }
 .needs-panel .rv-know-heading { color: inherit; }
+.rv-item-list { margin: var(--s-2) 0; }
+.rv-item-list summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; text-decoration: underline; }
+.rv-item-list ul { margin: var(--s-2) 0; padding-inline-start: 1.1em; list-style: disc; overflow-wrap: anywhere; }
+.rv-item-list li { margin: 0 0 var(--s-2); padding: 0; border: 0; }
+.rv-item-list .note { display: block; margin: 0; }
 .needs-panel ul { margin: var(--s-3) 0; padding-inline-start: 1.3em; font-weight: 700; }
 .needs-panel li + li { margin-top: var(--s-2); }
 .needs-panel .received { display: inline-block; margin-inline-start: .6em; font-size: .88em; }
@@ -4497,6 +4502,21 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       paintStatus();
     }).catch(function () {});
   }
+  // A conversion item's own list, folded under it: plain name, what the report says, where it came from. A box's source
+  // may carry those three as "name | value | basis"; an older record shows its box name, value and source.
+  function addItemList(row, item) {
+    if (!Array.isArray(item.boxes) || !item.boxes.length) return;
+    var seen = {}, rows = item.boxes.map(function (b) {
+      var parts = String(b.source || "").split(" | ");
+      return parts.length === 3 ? parts : [String(b.cell || ""), String(b.value || ""), String(b.source || "")];
+    }).filter(function (p) { var k = p.join("|"); if (seen[k]) return false; return seen[k] = true; });
+    row.appendChild(el("details", { cls: "rv-item-list" }, [
+      el("summary", { text: rows.length === 1 ? "See what it says" : "See the list (" + rows.length + ")" }),
+      el("ul", null, rows.map(function (p) {
+        return el("li", null, [el("b", { text: p[0] + ": " }), p[1], el("span", { cls: "note", text: p[2] })]);
+      }))
+    ]));
+  }
   function addSignerRow(row, item) {
     var choices = el("div", { cls: "rv-item-choices", role: "group", "aria-label": item.text });
     var status = el("span", { cls: "note", role: "status" });
@@ -4721,7 +4741,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     }
     items.forEach(function (it) {
       var row = el("li", null, [el("b", { text: it.label + ": " }), it.text]);
-      if (conversionItems()) addSignerRow(row, it);
+      if (conversionItems()) { addItemList(row, it); addSignerRow(row, it); }
       list.appendChild(row);
     });
     paintReviewActions();
