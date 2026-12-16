@@ -4986,7 +4986,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
               knowList.appendChild(paragraph);
             }
           } else if (lender) {   // the lender's question always leads the panel, in its own order
-            paragraph = lastLender = knowPanel.insertBefore(el("p", { cls: "rv-know-lender" }, [el("b", { text: lender[1] }), " " + lender[2]]), top);
+            paragraph = lastLender = knowPanel.insertBefore(el("p", { cls: "rv-know-lender" }, [el("b", { text: "Worth knowing:" }), " " + lender[2]]), top);
           } else {
             paragraph = lastCarried = knowPanel.insertBefore(el("p", { cls: "rv-know-carried", text: bare }), lastCarried ? lastCarried.nextSibling : top);
           }
@@ -5002,7 +5002,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (line.length <= 40 && /:$/.test(line)) { at = /^needs you:$/i.test(line) ? knowPanel || box : fixes; at.appendChild(el("p", { cls: "lead", text: line })); paragraph = null; }
         else if (paragraph) paragraph.appendChild(document.createTextNode(" " + line));
         else { var lab = line.match(/^((?:\d+\.\s+)?(?:Our call|Your call|Your comps|Not in your file|A lender will ask about this first)):\s*(.*)$/i);
-          paragraph = at.appendChild(lab ? el("p", { cls: "rv-item" }, [el("b", { text: lab[1] + ":" }), " " + lab[2]]) : el("p", { text: line })); }
+          paragraph = at.appendChild(lab ? el("p", { cls: "rv-item" }, [el("b", { text: (/^(?:\d+\.\s+)?A lender will ask/i.test(lab[1]) ? "Worth knowing" : lab[1]) + ":" }), " " + lab[2]]) : el("p", { text: line })); }
       }
       else {
         var kv = first && line.match(/^([^:]{1,30}:)\s+(.{1,60})$/);   // "Value: $300,000": the label in bold
