@@ -5355,14 +5355,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     }
     var keys = sections.map(function (s) { return s.key; });
     if (keys.indexOf(PV.section) < 0) PV.section = keys.indexOf("grid") >= 0 ? "grid" : keys[0];
-    var pdfId = pvPdf(shipped || { pdf: D.report_pdf });
+    var pdfId = pvPdf(shipped || { pdf: D.report_pdf }), getId = (deliveredPdf() || {}).id || pdfId;
     box.appendChild(el("h2", { text: shipped ? "Your report · " + pvShort(shipped) : "Your report" }));
     if (what) box.appendChild(typeof what === "string" ? el("p", { cls: "changes-what", text: what }) : what);   // a change round: its line, or its figures
     var row = el("div", { cls: "report-switch pv-row", role: "group", "aria-label": "Report pages" });
     sections.forEach(function (s) {
       row.appendChild(pvButton(s.label, s.key === PV.section, function () { PV.section = s.key; PV.page = 0; PV.comp = 0; pvRepaint(); }));
     });
-    row.appendChild(el("a", { cls: "pv-pdf", href: due ? "https://drive.google.com/file/d/" + pdfId + "/view" : "https://drive.google.com/uc?export=download&id=" + pdfId, target: target, rel: "noopener", text: (shipped ? pvShort(shipped) + " PDF" : "Full PDF") + (due ? " (view only)" : "") }));
+    row.appendChild(el("a", { cls: "pv-pdf", href: due ? "https://drive.google.com/file/d/" + pdfId + "/view" : "https://drive.google.com/uc?export=download&id=" + getId, target: target, rel: "noopener", text: (shipped ? pvShort(shipped) + " PDF" : "Full PDF") + (due ? " (view only)" : "") }));
     box.appendChild(row);
     var label = (sections.filter(function (s) { return s.key === PV.section; })[0] || {}).label || "";
     var view = el("div", { cls: "total-pages pv-view" });
@@ -5397,7 +5397,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     box.appendChild(view);
     var pdf = el("div", { cls: "report-pdf" });
     pdf.appendChild(el("a", { cls: "pdf-btn", href: "https://drive.google.com/file/d/" + pdfId + "/view", target: target, rel: "noopener", text: (shipped ? "Open " + pvShort(shipped) + " full screen" : "Open full screen") + (due ? " (view only)" : "") }));
-    if (!due) pdf.appendChild(reportDownload(pdfId, target, shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF"));
+    if (!due) pdf.appendChild(reportDownload(getId, target, shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF"));
     box.appendChild(pdf);
     pvRefocus(box);
     setTimeout(function () {   // after layout: put the strip on the page he was on
@@ -5755,6 +5755,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       paintLookBar();
     });
   }
+  // The PDF bound to the newest delivery, when the delivered file is not the one he approved (or was instant).
+  function deliveredPdf() {
+    var last = (D.deliveries || []).slice(-1)[0] || {};
+    return (last.instant || D.review && D.review.report_sha256 && last.sha256 && D.review.report_sha256 !== last.sha256) && delivered() && D.review && D.review.id === last.review_id && last.at === D.delivered_at &&
+      (D.log || []).find(function (e) { return e && e.what === "delivery-pdf" && e.review_id === last.review_id &&
+        e.delivery_at === last.at && e.delivery_sha256 === last.sha256 && /^[A-Za-z0-9_-]{10,}$/.test(e.id); });
+  }
   function renderReport() {
     var shipped = pvShipped(), reportPdf = shipped ? shipped.pdf || "" : D.report_pdf;
     var box = $("report"), id = reportPdfId(reportPdf);
@@ -5766,10 +5773,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var ch = !(shipped && !shipped.base) && D.review_changes && D.review && D.review_changes.review_id === D.review.id ? D.review_changes : null;
     var changed = ch && !ch.fallback ? bound(ch.total).concat(bound(ch.pages)) : [];
     if (ch && changed.length !== (ch.total || []).length + (ch.pages || []).length) changed = [];   // any image not bound to this PDF: the full view
-    var last = (D.deliveries || []).slice(-1)[0] || {};
-    var finalPdf = (last.instant || D.review && D.review.report_sha256 && last.sha256 && D.review.report_sha256 !== last.sha256) && delivered() && D.review && D.review.id === last.review_id && last.at === D.delivered_at &&
-      (D.log || []).find(function (e) { return e && e.what === "delivery-pdf" && e.review_id === last.review_id &&
-        e.delivery_at === last.at && e.delivery_sha256 === last.sha256 && /^[A-Za-z0-9_-]{10,}$/.test(e.id); });
+    var finalPdf = deliveredPdf();
     var shown = stage === "returned" && id ? [id, finalPdf && finalPdf.id, due, D.review && D.review.pdf === D.report_pdf ? D.review.id : "", JSON.stringify(images), JSON.stringify(ch)].join(" ") + (D.report_pages || D.looks ? " " + JSON.stringify([D.report_pages || null, D.looks || null, !!pagesBound(), !!looksBound(), shipped && shipped.id]) : "") : "";
     var n = reviewNeeds(D), needsHost = $("needs-review");
     if (n && !(state.approved_review && state.approved_review.id === D.review.id && savedStatus === "DONE") && !roundsLocked() && reviewReady()) {
