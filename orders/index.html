@@ -99,6 +99,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .row .street { text-decoration: none; }
 .row a.street::after { content: ""; position: absolute; inset: 0; }
 .row .meta { grid-column: 1; grid-row: 2; font: 400 14px/1.4 var(--font); color: var(--ink-2); overflow-wrap: anywhere; }
+.row .new-message { position: relative; z-index: 1; display: inline-block; margin-left: 8px; color: var(--primary); font-weight: 600; text-underline-offset: 3px; }
 .row .state { grid-column: 2; grid-row: 1; text-align: right; font: 600 15px/1.4 var(--font); color: var(--ink-2); white-space: nowrap; padding-top: 2px; }
 .row[data-tone="ready"] .state { color: var(--bar); font-weight: 700; }
 .row[data-tone="you"] .state { color: var(--warning-ink); font-weight: 700; }
@@ -588,7 +589,6 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     a.addEventListener("keydown", function (e) {
       if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) a.click(); }
     });
-    markButton(a);   // its unread order messages, beside the address
     return a;
   }
   function versions(o) {
@@ -611,8 +611,11 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     var state = orderStatus(o, done), actions = h("div.act"), mark = talkMark(o, word);
     actions.append(...statusActions(o, state, true));
     if (mark) actions.append(mark);   // what waits for him on its form
-    return h("article.row", { "data-tone": state.tone }, cardTitle(o, done), h("p.meta", [o.city, o.order].filter(Boolean).join(" · ")),
+    var title = cardTitle(o, done);
+    var row = h("article.row", { "data-tone": state.tone }, title, h("p.meta", [o.city, o.order].filter(Boolean).join(" · ")),
       h("p.state", h("b", done ? deliveryLabel(o) : state.label)), holdLine(o, done), actions.children.length ? actions : null);
+    markButton(title);
+    return row;
   }
   function paintList(page) {   // one list: open orders, then delivered, each newest first as the board sends them
     var host = $("list"); if (!host) return;
@@ -969,8 +972,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   var PRACTICE = false, CUSTOMER = false, TAGGED = Q.has("r");
   function marksRead() { return PRACTICE || ownView(); }
   // The customer's own read mark comes from the server, so a reply he read on another device
-  // or on his order's form stays read here. A reply is read when it is no newer than his mark (the board's, or its order's),
-  // or this device keeps it read. A desk viewer of a customer's board sees only the customer's mark and never posts one.
+  // or on his order's form stays read here. A general read never clears an order's messages.
   var serverSeen = null;
   function takeServerSeen(r) {
     var own = Date.parse(r.seen_at), orders = {}, any = Number.isFinite(own), so = r.seen_orders;
@@ -980,8 +982,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     serverSeen = any ? { at: Number.isFinite(own) ? own : 0, orders: orders } : null;
   }
   function serverRead(m) {
-    var at = Date.parse(m.at);
-    return !!serverSeen && Number.isFinite(at) && at <= Math.max(serverSeen.at, (m.order && serverSeen.orders[m.order]) || 0);
+    var at = Date.parse(m.source_at || m.at);
+    return !!serverSeen && Number.isFinite(at) && at <= (m.order ? serverSeen.orders[m.order] : serverSeen.at);
   }
   // The server offers exact note keys on each full read and confirms the first recorded time.
   var exact = null, reads = null;
@@ -1103,10 +1105,27 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return false;
   }
   function unreadIn(order) {   // a staff view counts by the customer's own server mark only
-    return replies.filter(function (m) { return (m.order || "") === (order || "") && !(DESK ? serverRead(m) || exactRead(m) : dismissed(m)); }).length;
+    // Only the customer's order count reads through the newest confirmed note, using its send time.
+    var through = -Infinity;
+    if (order && !DESK && exact) replies.forEach(function (m) {
+      if (m.order === order && exactRead(m)) through = Math.max(through, Date.parse(m.source_at || m.at));
+    });
+    return replies.filter(function (m) {
+      if ((m.order || "") !== (order || "")) return false;
+      if (Number.isFinite(through) && Date.parse(m.source_at || m.at) <= through) return false;
+      if (order && exact && exact.offered.has(exactKey(m))) return !exactRead(m);
+      return !(DESK ? serverRead(m) || exactRead(m) : dismissed(m));
+    }).length;
   }
   function markButton(button) {
     var dot = button.querySelector(".reply-dot"), n = unreadIn(button.dataset.message);   // an order's button counts that order only; every other one, general messages only
+    if (button.matches("a.street")) {
+      var meta = button.parentNode.querySelector(".meta"), flag = meta.querySelector(".new-message");
+      var order = byCode(button.dataset.message), link = n && !DESK && formOf(order);
+      if (link && !flag) meta.appendChild(h("a.new-message", { href: link + "#feedback",
+        "aria-label": "New message for " + (order.street || order.order) }, "New message"));
+      if (!link && flag) flag.remove();
+    }
     if (!n || talkViewer()) { if (dot) dot.remove(); return; }   // a pilot board: no count on it (the desk's talk at the top says what is new)
     if (!dot) dot = button.appendChild(h(DESK ? "span.reply-dot.gray" : "span.reply-dot", { role: "img" }));
     dot.textContent = DESK ? n + " not read yet" : String(n);
@@ -1417,7 +1436,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         if (!newest || Date.parse(m.at) >= Date.parse(newest.at)) newest = m;
       });
       if (open) marks[code] = open === 1 ? "1 question waiting" : open + " questions waiting";
-      else if (newest && !dismissed(newest) && !D.isSeen(talkId(newest))) marks[code] = "New update";
+      else if (DESK && newest && !dismissed(newest) && !D.isSeen(talkId(newest))) marks[code] = "New update";
     });
     return marks;
   }
