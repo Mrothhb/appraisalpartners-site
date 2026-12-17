@@ -41,7 +41,7 @@
 
 
 
-<html lang="en" data-build="v2026-12-11.1">
+<html lang="en" data-build="v2026-12-16.2">
 <head>
 <script>
 var INSTANT_START = false;
@@ -1284,6 +1284,11 @@ section#feedback[data-feedback-card] { padding: var(--s-6); border: 1px solid va
 section#feedback[data-feedback-card] > h2 { justify-content: flex-start; gap: var(--s-2); min-height: 0; margin: 0 0 var(--s-4); padding: 0; background: none; border-radius: 0; color: var(--bar); font: 700 20px/1.3 var(--font); }
 .msg-ic { flex: none; width: 20px; height: 20px; color: var(--primary); }
 section#feedback[data-feedback-card] #feedback-text { font-size: 18px; line-height: 1.5; }
+#delivery-questions { margin: 0 0 var(--s-5); padding: var(--s-4); border: 1px solid var(--tint-line); border-radius: 12px; background: var(--tint); overflow-wrap: anywhere; }
+#feedback #delivery-questions .lbl { font-size: 17px; white-space: pre-wrap; }
+#delivery-questions .tap { white-space: normal; max-width: 100%; padding-block: var(--s-2); }
+#delivery-save { margin: 0; font-size: 14px; }
+#feedback.talk-questions > :not(#messages-title, .msg-ai, #delivery-questions) { display: none !important; }
 :is(section, details)#feedback li:is(.msg-you, .msg-desk) { width: fit-content; max-width: 85%; margin: 0 0 var(--s-3); padding: var(--s-3) 14px; border: 1px solid #dfe5ec; border-radius: 12px; background: #eef2f6; color: var(--ink); font-size: 18px; line-height: 1.5; }
 :is(section, details)#feedback li:is(.msg-you, .msg-desk).msg-you { margin-left: auto; border-color: var(--tint-line); background: var(--tint); }
 :is(section, details)#feedback li:is(.msg-you, .msg-desk) > span:not(.note) { font-size: inherit; color: inherit; }
@@ -1346,8 +1351,9 @@ html[data-next] .wrap > :not(header, #main, .foot, .desk-message, #files-card, #
 html[data-next="approved"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #approved-needs, #feedback, #files-card),
 html[data-next="delivered"] #main > :not(#next-full, #talk-pin, #order, #payment, #returned-intro, #stage-needs, #feedback, #files-card, #pv-host, #report),
 html:is([data-next="approved"], [data-next="delivered"]) #order > :not(.order-head + .order-fact),
-html[data-next] #feedback > :is(#feedback-earlier, #feedback-empty),
-html[data-next] .wrap > .desk-message :is(.dm-earlier, .dm-history) { display: none !important; }
+html[data-next] #feedback > #feedback-empty,
+html[data-next]:not([data-delivery-note]) #feedback > #feedback-earlier,
+html[data-next]:not([data-delivery-note]) .wrap > .desk-message :is(.dm-earlier, .dm-history) { display: none !important; }
 /* The two waiting stages share the existing address, uploader and message controls. */
 html:is([data-next="setup"], [data-next="building"]) :is(#conn, .wrap > .foot, #past-due, .desk-message .dm-earlier, .desk-message .dm-history),
 html:is([data-next="setup"], [data-next="building"]) #main > :not(#next-full, #order, #stage-needs, #files-card, #feedback, .desk-message),
@@ -2089,10 +2095,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
 
 
   function twin(k) { return k.indexOf("q_") === 0 ? k.slice(2) : "q_" + k; }
-  var own = {};
+  var own = {}, deliveryEdits = {};
   function put(name, v) {
     var before=state.answers[name];
     state.answers[name] = v; own[name] = true;
+    if ($("delivery-questions")) deliveryEdits[name] = edits + 1;
     if (ssLane() && !/^q_/.test(name) && state.answers["q_" + name] != null && String(state.answers["q_" + name]).trim()) { state.answers["q_" + name] = v; own["q_" + name] = true; }
     if(minimalCalls()) {
       var key=name.replace(/^q_/,""), match=/^comp(\d+)_(quality|condition)$/.exec(key);
@@ -2156,7 +2163,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     options.forEach(function (o) {
       var b = el("button", { type: "button", cls: "tap", value: o, "aria-pressed": "false", text: name === "q_service_option" ? laneTitle(o, o) : o });
       b.addEventListener("click", function () {
-        put(name, state.answers[name] === o ? "" : o);     // tap again to clear
+        var repeat = state.answers[name] === o, followUp = box.closest("#delivery-questions");
+        if (followUp && repeat && own[name]) return;   // a repeat tap must not erase a delivered answer
+        put(name, repeat && !followUp ? "" : o);
         var nudge = $("choice-nudge");
         if (nudge && state.answers[name] && box.parentNode.contains(nudge)) nudge.remove();
         paint(state.answers[name]); changed();
@@ -3761,7 +3770,39 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return [{ id: "start_" + q.id, text: q.text.trim(), kind: "choice", choices: choices.length ? choices : ["Yes", "No"], required: true }];
   }
   function startAskKey() { var q = startAsk()[0]; return q ? "q_" + q.id : ""; }
+  function questionRow(q) {
+    var question = q.id === "service_option" ? captionText(q.text) : q.text;
+    var name = "q_" + q.id, row = q.kind === "choice" ? el("div", { cls: "line wide" }, [el("span", { cls: "lbl", text: question }), taps(name, question, q.choices || [])])
+      : q.short ? text(name, q.text, { short: true }) : text(name, q.text, { multi: true, rows: "1" });
+    return q.id === "client_permits" ? permissionLabels(row, q) : row;
+  }
+  // Set to the release time in Central time. Earlier unanswered questions stay closed.
+  const DELIVERY_QUESTION_CUTOFF = "2026-12-16T21:00:00-06:00";
+  function renderDeliveryQuestions() {
+    $("delivery-questions")?.remove();
+    if (D.stage !== "returned" || (D.house_prompts || {}).lane === "review" || reviewOpen()) return;
+    var stamp = Date.parse(D.delivered_at), cutoff = Date.parse(DELIVERY_QUESTION_CUTOFF);
+    // A later batch must not revive other keys. Only a legacy log without a list needs a fallback.
+    var rounds = (D.log || []).filter(e => e.what === "questions"), published = new Map();
+    rounds.forEach(e => {
+      if (Array.isArray(e.questions)) e.questions.forEach(q => { if (q) published.set(q.id, typeof q.text === "string" && !q.text.trim() ? "" : e.at); });
+    });
+    var last = rounds[rounds.length - 1];
+    // Resolve each ID before dropping blanks, so an older prompt cannot come back.
+    var current = new Map((D.questions || []).map(q => [q.id, q]));
+    var asks = Array.from(current.values()).filter(q => {
+      if (typeof q.text !== "string" || !q.text.trim()) return false;
+      var at = Date.parse(published.has(q.id) ? published.get(q.id) : last && !("questions" in last) ? last.at : "");
+      return at > stamp && at >= cutoff && q.kind !== "confirm" && q.material !== false;
+    });
+    if (!asks.length) return;
+    // Keep the controls outside the five-message fold and the list rebuilt by a new reply.
+    var group = el("fieldset", { id: "delivery-questions", "aria-label": "Questions for you" }, asks.map(questionRow));
+    group.appendChild(el("p", { id: "delivery-save", cls: "note", role: "status", text: "Answers save automatically." }));
+    $("feedback-empty").after(group);
+  }
   function questions(last) {
+    if ($("delivery-questions")) return [];   // one control per key, already in Messages
     var settled = D.stage === "returned" && (D.house_prompts || {}).lane !== "review" && !!D.delivered_at && !(Date.parse(askedAt(D)) > Date.parse(D.delivered_at));
     var items = (D.questions || []).filter(function (q) { return q.id !== "client_permits"; }).concat(last || choosingLane() ? [] : startAsk());
     return (startOptions() ? items.concat(permissionQuestion()) : permissionQuestion().concat(items)).filter(function (q) { return q.kind !== "confirm" && (D.stage !== "returned" || (D.house_prompts || {}).lane === "review" || q.material !== false); }).filter(function (q) {
@@ -3769,10 +3810,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if ((q.id === "client_permits" && !q.choice_labels || settled) && v != null && String(v).trim()) { filed.push(q); return false; }
       return !valueLast() || (VALUE.indexOf(q.id) >= 0) === last;
     }).map(function (q) {   // a confirm lives in the status block
-      var question = q.id === "service_option" ? captionText(q.text) : q.text;
-      var name = "q_" + q.id, row = q.kind === "choice" ? el("div", { cls: "line wide" }, [el("span", { cls: "lbl", text: question }), taps(name, question, q.choices || [])])
-        : q.short ? text(name, q.text, { short: true }) : text(name, q.text, { multi: true, rows: "1" });
-      if (q.id === "client_permits") permissionLabels(row, q);
+      var name = "q_" + q.id, row = questionRow(q);
       if (startOptions() && q.id === "service_option") { row.classList.add("service-option"); row.querySelector(".lbl").hidden = true; }
       if (last && q.id === "value" && gridFacts()) row.insertBefore(el("p", { cls: "grid-range", "data-range": "" }), row.children[1]);   // his range beside his value
       if (needs(q.required) || (D.house_prompts || {}).lane === "self-service" && (!callsFirst() || q.material !== false)) musts.push({ key: name, node: row });   // calls first: the ship check's rule
@@ -4422,6 +4460,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var host = $("sections");
     musts = []; filed = []; highlighted = []; proposalPainters=[]; sgView = null; reviewCallsPaint = null;
     $("start-calls").hidden=true; $("start-calls").textContent=""; callLines=[];
+    renderDeliveryQuestions();
     if (minimalCalls()) { minimalSections(host); renderStartScope(host); return; }
     if (proposalReview()) { $("report").after($("form")); if (!factsOnlyReview() && (D.house_prompts || {}).their_calls !== true) renderProposals(host); return; }
     $("report").before($("form"));
@@ -4945,14 +4984,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var returned = D.stage === "returned" && (D.house_prompts || {}).lane !== "review";
     callsBox.textContent = ""; callsBox.hidden = true;
     callsBox.setAttribute("aria-label", D.signoff === true ? "For your review" : "Our calls");
-    if (returned && D.signoff === true) {
-      var memo = rich(D.note_kind !== "not_ready" ? D.public_note : "", "memo", true, lane, reviewOpen());
+    var showCalls = returned && reviewOpen();
+    if (showCalls && D.signoff === true) {
+      var memo = rich(D.note_kind !== "not_ready" ? D.public_note : "", "memo", true, lane, true);
       callsBox.hidden = !memo.children.length;
       if (!callsBox.hidden) {
         if (typeof (D.house_prompts || {}).approve_ships !== "boolean") callsBox.appendChild(el("h2", { text: "For your review" }));
         callsBox.appendChild(fieldNote(memo, "public", D.public_note));
       }
-    } else if (returned) {
+    } else if (showCalls) {
       var calls = D.note_kind !== "not_ready" ? orderNote(D.public_note, lane).split(/\r?\n/).map(function (l) { return l.trim().replace(/^[-•]\s+/, ""); }).filter(Boolean) : [];
       callsBox.hidden = !calls.length;
       if (calls.length) callsBox.appendChild(el("h2", { text: "Our calls" }));
@@ -6903,6 +6943,20 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var visible = customerOutbox();
     var held = visible.some(function (i) { return i.error; }), stuck = storageFailed && visible.length || storageDamaged || held || visible.some(function (i) { return i.tries >= STUCK_AFTER; }), note = $("sync-note");
     $("conn").textContent = held ? "Not saved" : visible.length ? "Syncing…" : lastConn;
+    var hint = $("delivery-save");
+    if (hint) {
+      var save = visible.find(i => i.kind === "save" && i.error), pending = visible.some(i => i.kind === "save" && !i.error);
+      hint.textContent = pending ? "Saving…" : save ? "Not saved. " : edits !== savedEdits ?
+        (lastConn === "Not saved" ? "Not saved. Check your answer." : "Saving…") : savedEdits ? "Saved" : "Answers save automatically.";
+      if (save && !pending) {
+        var review = save.error === "review", retry = hint.appendChild(el("button", { type: "button", cls: "tap", text: review ? "Save answers" : "Review answers" }));
+        retry.addEventListener("click", function () {
+          if (!review) { recoverDraft(); return; }
+          clearTimeout(timer); timer = null;
+          write(false).catch(function () {});
+        });
+      }
+    }
     note.hidden = !stuck;
     if (stuck) {
       note.textContent = "";
@@ -6962,9 +7016,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (answerAction(i.kind)) {
           var base = i.base || { answers: {}, changes: [] }, mine = d.answers || {};
           Object.keys(Object.assign({}, base.answers, mine)).forEach(function (key) {
+            if (!d.send && !(key in mine) && (d.status === "DONE" || /^q_fb_/.test(key))) return;   // omitted when merged, never a deletion
             if (canon(mine[key]) === canon((base.answers || {})[key])) return;
             if (key in mine) state.answers[key] = mine[key]; else delete state.answers[key];
             own[key] = true;
+            if ($("delivery-questions")) deliveryEdits[key] = edits + 1;
           });
           (d.changes || []).forEach(function (value, n) { if (value !== (base.changes || [])[n]) state.changes[n] = value; });
         } else if (i.kind === "request" && d.post_change) keepMessage("request", d.post_change.text);
@@ -7005,7 +7061,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var to = live ? fold : card, from = live ? card : fold;
     if (to.id !== "feedback") {
       from.hidden = true; from.removeAttribute("id"); to.id = "feedback";
-      var box = $("feedback-text"), line = to.querySelector(".line");
+      var box = $("feedback-text"), line = to.querySelector(live ? ".line" : ":scope > .line");
       Array.from(box.closest(".line").children).forEach(function (n) { if (n.tagName !== "LABEL") line.appendChild(n); });
       if (live) { box.rows = 2; box.setAttribute("aria-label", "Questions or feedback"); line.after($("feedback-send"), $("feedback-note"), $("feedback-files"), $("feedback-list")); }
       else { box.rows = 3; box.removeAttribute("aria-label"); line.after($("feedback-send"), $("feedback-note"), $("feedback-files")); $("feedback-empty").before($("feedback-list")); }
@@ -7074,7 +7130,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     paintHome();
     paintTalkPin();
     var live = feedbackHome();
-    $("feedback").hidden = !online || readOnly || !!talkViewer();   // a pilot form: the desk's talk at the top is where he writes
+    var viewer = talkViewer(), group = $("delivery-questions");
+    if (group) group.disabled = !online || readOnly || seesReads();
+    $("feedback").classList.toggle("talk-questions", !!viewer && !!group);
+    $("feedback").hidden = !online || readOnly || !!viewer && !group;   // the pilot keeps its own composer
     paintFilesLine();
     var beforeMessages = $("needs-review") ? $("action") : $("notready");
     if (!live && beforeMessages.nextElementSibling !== $("feedback")) beforeMessages.after($("feedback"));
@@ -7089,6 +7148,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       earlierHome.after(earlier); earlier.open = false; earlier.hidden = true;
       $("feedback-earlier-list").textContent = "";
     }
+    var delivery = deliveredNote();
+    // Keep Earlier messages reachable when the note (or its matching reply) ages out of the newest five.
+    document.documentElement.toggleAttribute("data-delivery-note", !!delivery);
     if (live && !beforeStart) {   // Start received, still waiting on files: keep its list
       $("feedback-list").hidden = false;
       $("feedback-list").textContent = "";
@@ -7099,7 +7161,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       });
       return;
     }
-    var thread = talkThread();
+    var thread = talkThread(delivery);
     var early = thread.slice(0, Math.max(0, thread.length - 5));   // the newest 5 show; the rest sit in the fold
     function row(m) {
       var head = el("span", {cls: "note"}, [el("b", {text: m.who, cls: m.kind || ""}), when(m.at) ? " · " + when(m.at) : ""]);
@@ -7123,8 +7185,33 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     $("feedback-list").hidden = !live && !thread.length;
     if (!live) $("feedback-empty").hidden = !!thread.length;
   }
+  function deliveryWords(text) { return text.replace(/(^|\s)This is the Desk AI agent\.(?=\s|$)/g, " ").replace(/\s+/g, " ").trim(); }
+  function deliveredNote(form = D) {
+    var text = form.public_note;
+    if (!delivered() || typeof text !== "string" || !text.trim() || ["not_ready", "advisory"].includes(form.note_kind)) return null;
+    // A review memo can still occupy this field at delivery. Use the current publication, never old log text.
+    var log = Array.isArray(form.log) ? form.log : [], event = fieldEvent(log, "public", "", text.trim());
+    if (event && typeof event.text === "string" && !event.text.trim()) return null;
+    // Only a note with its own dated publication after the delivery shows. A leftover review note never borrows the delivery time.
+    var at = event && typeof event.text === "string" && event.text.trim() === text.trim() && typeof event.at === "string" ? event.at : "";
+    // Notes from before the release stay hidden, like earlier questions.
+    if (!(Date.parse(at) >= Date.parse(form.delivered_at) && Date.parse(at) >= Date.parse(DELIVERY_QUESTION_CUTOFF))) return null;
+    // Taking down the matching box message must not reveal its old public copy.
+    var copies = new Set(), withdrawn = new Set(), body = deliveryWords(text);
+    for (var e of log) {
+      if (e === event) withdrawn.clear();   // a fresh publication can repeat the same words
+      if (!e || e.what !== "reply" || typeof e.text !== "string" || cannedReply(e)) continue;
+      var key = e.id || (e.re || "") + "@" + e.at;
+      if (e.text.trim()) {
+        withdrawn.delete(key);
+        if (deliveryWords(e.text) === body) copies.add(key); else copies.delete(key);
+      } else if (copies.has(key) && (event || !(Date.parse(e.at) < Date.parse(at)))) withdrawn.add(key);
+    }
+    if (withdrawn.size) return null;
+    return { who: "Desk AI agent", kind: "desk", at: at, text: text };
+  }
   // The conversation, oldest first: his messages, the desk's replies, and desk notes that answer no message.
-  function talkThread() {
+  function talkThread(delivery = deliveredNote()) {
     if (!state) return [];
     var thread = [], me = ACTOR === "desk" ? String(O.client || "").trim().split(/\s+/)[0].replace(/[,;:]+$/, "") || "Customer" : "You";
     Object.keys(state.answers || {}).filter(function(k){return /^q_fb_[a-z0-9_]+$/.test(k);}).sort().forEach(function(k){
@@ -7133,6 +7220,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       } catch(e) {}
     });
     deskEntries().forEach(function (e) { var staff = { matt: "Matt", tim: "Tim", dave: "Dave" }[String(e.by || "").toLowerCase()]; thread.push({ who: staff || "Desk AI agent", kind: staff ? "staff" : "desk", noteKey: exactKey(e), at: e.at, text: e.text }); });
+    if (delivery) {
+      // Compare only the desk's words. Keep a real reply intact, including its time, disclosure and receipt.
+      var body = deliveryWords(delivery.text);
+      if (!thread.some(m => m.kind && deliveryWords(m.text) === body)) thread.push(delivery);   // display only, no noteKey
+    }
     // His change requests, and our answer to the latest one when the page has it.
     (state.post_changes || []).forEach(function (p) { if (p && typeof p.text === "string") thread.push({ who: me, at: p.at, text: p.text }); });
     var ch = changeState(), said = ch && !ch.request.pending && (ch.kind === "answered" ? changeWords(ch).filter(Boolean).join(" ") : ch.reason);
@@ -7241,6 +7333,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var delivery = D.delivery_status || {};
     fieldNote(node, "delivery", node.textContent === delivery.message ? delivery.message : "", "", delivery.review_id);
   }
+  function fieldEvent(log, kind, id, text) {
+    return log.slice().reverse().find(e => e && (
+      e.what === 'display-note' && e.field === kind && (e.item || '') === (id || '') &&
+        (['missing','headsup'].includes(kind) ? e.text === text : true) ||
+      kind === 'public' && ['note','answers','send-back'].includes(e.what)));
+  }
   function publishedFieldRow(kind, words, id, revision, form) {
     const text = words.trim(), log = Array.isArray(form.log) ? form.log : [];
     const source = id && log.find(r => r && r.id === id && r.what === 'reply' && r.text === text);
@@ -7254,10 +7352,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (!at && kind === 'missing' && Array.isArray((form.house_prompts || {}).files_missing) && form.house_prompts.files_missing.includes(text)) {
       at = (form.house_prompts || {}).files_checked_at;
     }
-    const event = log.slice().reverse().find(e => e && (
-      e.what === 'display-note' && e.field === kind && (e.item || '') === (id || '') &&
-        (['missing','headsup'].includes(kind) ? e.text === text : true) ||
-      kind === 'public' && ['note','answers','send-back'].includes(e.what)));
+    const event = fieldEvent(log, kind, id, text);
     if (event && event.text === text) at = event.at;
     if (typeof at !== 'string' || !Number.isFinite(Date.parse(at))) return null;
     return {id: 'display:' + JSON.stringify([kind, revision || '', id || text, at]), text, at};
@@ -7720,6 +7815,17 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     var answers = Object.fromEntries(Object.entries(state.answers).filter(function (a) { return !/^q_fb_pc_[a-f0-9]{24}$/.test(a[0]); }));
     if (!ssLane() && ("calls_when" in answers || "calls_confirm" in answers)) { answers = Object.assign({}, answers); delete answers.calls_when; delete answers.calls_confirm; }   // self-service only
     if (serviceLine(F) && (answers.q_service_option || "") !== (D.selected_lane || "")) answers = Object.assign({}, answers, { q_service_option: D.selected_lane || "" });   // the backend reads his offer from it
+    var group = !send && delivered() && $("delivery-questions");
+    if (group) {
+      // The server merges DONE question keys into the approved record. Other statuses replace answers.
+      // In either case the server keeps sent messages, even when the thread exceeds one save's size limit.
+      if (state.status === "DONE") {
+        var keys = Array.from(group.querySelectorAll("[data-call]"), n => n.dataset.call);
+        // Older edits already have a receipt or a queued request. A later edit gets its own request.
+        var through = outbox.reduce((n, i) => i.page === PAGE_ID && !i.error && i.through > n ? i.through : n, savedEdits);
+        answers = Object.fromEntries(keys.filter(k => deliveryEdits[k] > through && k in answers).map(k => [k, answers[k]]));
+      } else answers = Object.fromEntries(Object.entries(answers).filter(([k]) => !/^q_fb_/.test(k)));
+    }
     return { t: T, r: R, actor: ACTOR, expected_revision: answerRevision, review_id: (D.review || {}).id || "", quote: { price: O.price || "", ready_by: O.ready_by || "", lane: D.selected_lane || (D.house_prompts || {}).lane || "desk", terms: D.terms }, status: state.status, answers: answers, changes: state.changes, send: !!send };
   }
   // A browser signed in to several Google accounts gets its JSONP request redirected to /u/N/ and failing, because a
@@ -7888,6 +7994,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     payload.request_id = newId();   // one id per action; a retry repeats the same document
     if (tooLong(payload)) { failed({ code: "too_large" }); return Promise.reject({ code: "too_large" }); }
     var doc = JSON.stringify(payload), item = outboxAdd(send ? (s === "DONE" ? "approve" : "start") : "save", doc, payload.request_id);
+    if (!send && $("delivery-questions")) item.through = at;
     if (send) pendingTaps++;
     function confirm(tries) {
       return read().then(function (r) {
@@ -8224,7 +8331,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   }
   function gate(msg) { $("gate-msg").textContent = msg; }
   // A Workfile copy made before the run learns the questions and answers added since from the backend.
-  function newer(f) { return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.launch || null) !== canon(F.launch || null) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.report_pages || null) !== canon(F.report_pages || null) || canon(f.looks || null) !== canon(F.looks || null) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
+  function newer(f) {
+    // A fresh publication can repeat the same words after the stamp. Reply-only updates still use takeLog.
+    if (delivered() && deliveredNote(f)?.at !== deliveredNote()?.at) return true;
+    return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.launch || null) !== canon(F.launch || null) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.report_pages || null) !== canon(F.report_pages || null) || canon(f.looks || null) !== canon(F.looks || null) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
   function canon(v) { return JSON.stringify(v, function (k, x) { return x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce(function (o, j) { o[j] = x[j]; return o; }, {}) : x; }); }
 
 
@@ -8812,11 +8922,18 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function takeLog(f) {
     try {
       if (!walk || !f || !Array.isArray(f.log)) return;
-      var fresh = 0;
-      f.log.forEach(function (e) { if (e && e.what === "reply" && typeof e.text === "string" && e.re && !cannedReply(e)) { var k = e.id || e.re + "@" + e.at; if (!walk.replies[k]) { walk.replies[k] = e; fresh++; } } });
+      // Cache only the newest version of each reply, including a blank takedown.
+      var fresh = 0, noted = 0, latest = new Map();
+      f.log.forEach(function (e) {
+        if (e && e.what === "reply" && typeof e.text === "string" && !cannedReply(e)) latest.set(e.id || (e.re || "") + "@" + e.at, e);
+      });
+      latest.forEach(function (e, k) {
+        var cache = e.re ? walk.replies : deskNotes;
+        if (cache[k] && cache[k].text === e.text && cache[k].at === e.at) return;
+        cache[k] = e;
+        if (e.re) fresh++; else noted++;
+      });
       if (fresh && walk.open) walkPaint();
-      var noted = 0;
-      f.log.forEach(function (e) { if (e && e.what === "reply" && typeof e.text === "string" && !e.re && !cannedReply(e)) { var k = e.id || "@" + e.at; if (!deskNotes[k]) { deskNotes[k] = e; noted++; } } });
       if (fresh || noted) paintFeedback();
     } catch (e) {}
   }
