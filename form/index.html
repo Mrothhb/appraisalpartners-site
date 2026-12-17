@@ -6620,13 +6620,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // One loud notice on a review (house_prompts.notice: {title, text, review_id}): on each opening until he approves; closes on
   // Got it or Escape. A review_id keeps a later review from inheriting it. It never sends anything.
   // With hold: true it is for an open order held on a questions round instead: on each opening until he sends his answers.
+  // With start: true it is for an open Start form: on each opening until he taps Start or the order launches (MAIN 23892).
   var loudDone = "", loudWait = 0;
   function loudNotice() {
     var n = (D.house_prompts || {}).notice, m = $("loud"), r = D.review;
-    var on = !!n && typeof n.title === "string" && !!n.title.trim() && typeof n.text === "string" && !!n.text.trim() && (n.hold === true ?
+    var on = !!n && typeof n.title === "string" && !!n.title.trim() && typeof n.text === "string" && !!n.text.trim() && (n.start === true ?
+      (D.stage || "open") === "open" && !D.launch && !(state && (state.go || state.status === "READY" || state.status === "GO")) : n.hold === true ?
       (D.stage || "open") === "open" && D.questions_only === true && !!state && asked() && !answered() : D.stage === "returned" &&
       !!r && (n.review_id === undefined || n.review_id === r.id) && reviewOpen() && !signedOff());
-    var key = on ? [n.hold === true ? "hold" : r.id, n.title, n.text].join("|") : "";
+    var key = on ? [n.start === true ? "start" : n.hold === true ? "hold" : r.id, n.title, n.text].join("|") : "";
     if (!on) { closeLoud(); return; }
     if (loudDone === key || !m.hidden || $("main").hidden) return;   // main shows once his saved answers are in, so an approved review never opens it
     clearTimeout(loudWait);
