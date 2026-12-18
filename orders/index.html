@@ -283,7 +283,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
 <footer class="site" id="foot" hidden><div class="wrap" id="foot-line"></div></footer>
 
 <script src="../assets/page-version.js"></script>
-<script src="../assets/desk-message.js?v=readtag1"></script>
+<script src="../assets/desk-message.js?v=ownform4"></script>
 <script>
 (function () {
   "use strict";
@@ -890,7 +890,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       try { var e = JSON.parse(answers[k]); if (e && e.text) all.push({ at: e.at, who: "customer", text: e.text, key: k, order: "" }); } catch (x) {}
     });
     ((r.form && r.form.log) || []).forEach(function (e) {
-      if (e && e.what === "reply" && e.text) all.push({ at: e.at, who: e.who || "desk", text: e.text, order: "", re: e.re || "", id: e.id, by: e.by, ack: acknowledgement(e), placeholder: e.placeholder, handoff: !!e.handoff, source_at: e.source_at });
+      if (e && e.what === "reply" && e.text) all.push({ at: e.at, who: e.who || "desk", text: e.text, order: "", re: e.re || "", id: e.id, by: e.by, ack: acknowledgement(e), placeholder: e.placeholder, handoff: !!e.handoff, source_at: e.source_at, form_attachment: e.form_attachment });
     });
     return all;
   }
@@ -1142,6 +1142,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     }
   }
   function syncReplies() {
+    window.DeskMessage?.refreshAttachments?.();
     replies = entries(last).concat(B.messages || []).filter(isReply);
     if (legacyDismissedAt) {
       replies.forEach(function (m) {
@@ -1168,28 +1169,34 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       if (talkViewer()) talkWrite(order); else if (link) location.href = link + "#feedback"; else openMsg(order || "");
     }); return b;   // a pilot board: the desk's talk, never the message box
   }
-  var FORM_LINK = /https:\/\/appraisalpartners\.net\/form\/\?[A-Za-z0-9=&_%.~#-]+/g;
-  function linkedText(text) {   // a desk message's link to an order form taps through; every other word stays plain text
-    var s = String(text == null ? "" : text), span = h("span"), at = 0;
-    s.replace(FORM_LINK, function (url, i) {
-      var tail = /[.,;:!?]+$/.exec(url); if (tail) url = url.slice(0, -tail[0].length);
-      if (i < at || !url) return "";
-      if (i > at) span.appendChild(document.createTextNode(s.slice(at, i)));
-      var a = h("a", { href: url }, url); a.style.overflowWrap = "anywhere"; span.appendChild(a);
-      at = i + url.length; return "";
-    });
-    if (at < s.length) span.appendChild(document.createTextNode(s.slice(at)));
-    return span;
+  function replyFormHref(message, scope) {
+    const attachment = message.form_attachment;
+    if (fromCustomer(message) || !message.id || !attachment || scope && scope !== attachment.order ||
+        message.order && message.order !== attachment.order ||
+        !window.DeskMessage?.formAttachmentCode?.(attachment.href)) return '';
+    // General replies live in an append-only log. An edit or blank withdrawal supersedes its earlier attachment.
+    const source = message.order ? (B.messages || []) : (last?.form?.log || []);
+    const latest = source.findLast(row => row?.id === message.id &&
+      (message.order ? row.order === message.order : row.what === "reply"));
+    if (!latest || fromCustomer(latest) || !latest.text || latest.text !== message.text ||
+        latest.form_attachment?.order !== attachment.order || latest.form_attachment?.href !== attachment.href) return '';
+    const all = rows().concat(delivered()), matches = all.filter(row => row.order === attachment.order);
+    const base = attachment.href.split("&r=")[0];
+    if (all.some(row => row.order !== attachment.order && typeof row.form === "string" &&
+                        row.form.split("&r=")[0] === base)) return '';
+    return matches.length === 1 && matches[0].form === attachment.href ? attachment.href : '';
   }
   function msgLog() {
     if (!msgUi.box.open || document.visibilityState === "hidden") return;
     var changed = false;
+    const shown = new Set();
     conversation().filter(inThread).filter(function (m) { return !m.order || m.order === msgUi.order; }).forEach(function (m) {
       var key = messageKey(m), row = msgUi.rows.get(key), at = Date.parse(m.at) || 0;
+      shown.add(key);
       var label = (fromCustomer(m) ? "You" : { matt: "Matt", tim: "Tim", dave: "Dave" }[String(m.by || "").toLowerCase()] || "Desk AI agent") + (m.order ? " · " + m.order : "") + " · " + (m.pending ? "not sent yet" : when(m.at, true));
       var card = window.DeskMessage;
       if (!row) {
-        row = h(fromCustomer(m) ? "p.msg-you" : "p.msg-desk", h("b", label), "\n", fromCustomer(m) ? h("span", m.text) : linkedText(m.text));
+        row = h(fromCustomer(m) ? "p.msg-you" : "p.msg-desk", h("b", label), "\n", h("span", m.text));
         row.dataset.at = at;
         var next = msgUi.log.lastElementChild;
         while (next && Number(next.dataset.at) > at) next = next.previousElementSibling;
@@ -1197,7 +1204,15 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         msgUi.rows.set(key, row);
       } else {
         if (row.firstChild.textContent !== label) row.firstChild.textContent = label;
-        if (row.lastElementChild.textContent !== m.text) row.lastElementChild.textContent = m.text;
+      }
+      const words = row.querySelector("span.msg-words") || row.lastElementChild;
+      words.classList.add("msg-words");
+      if (words.textContent !== m.text) words.textContent = m.text;
+      const href = replyFormHref(m, msgUi.order || talkOrder());
+      const oldLink = row.querySelector("a");
+      if ((oldLink?.getAttribute("href") || "") !== href) {
+        if (oldLink) oldLink.remove();
+        if (href) row.append(window.DeskMessage.formAttachmentLink(href));
       }
       if (isReply(m) && !dismissed(m) && marksRead()) {   // Opening the box dismisses its notifications. Only screenReceipts can record exposure.
         dismissedReplies.set(replyKey(m), at);
@@ -1205,7 +1220,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       }
       if (card && card.noteElement) {
         var noteKey = isReply(m) ? exactKey(m) : "";
-        card.noteElement(row.lastElementChild, noteKey);
+        card.noteElement(words, noteKey);
         if (DESK && !TAGGED && !Q.has("view") && noteKey) {
           var mark = card.seenWords(receipt(m));
           if (mark) {
@@ -1215,6 +1230,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         }
       }
     });
+    for (const [key, row] of msgUi.rows) if (!shown.has(key)) row.querySelector("a")?.remove();
     msgUi.log.hidden = !msgUi.log.children.length;
     msgUi.empty.hidden = !msgUi.log.hidden;
     if (changed) saveDismissed();
@@ -1292,7 +1308,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         return;
       }
       var css = document.createElement("link"), js = document.createElement("script"), left = 2;
-      css.rel = "stylesheet"; css.href = "../assets/desk-message.css"; js.src = "../assets/desk-message.js";
+      css.rel = "stylesheet"; css.href = "../assets/desk-message.css"; js.src = "../assets/desk-message.js?v=ownform4";
       function done() { if (--left === 0) resolve(window.DeskMessage || null); }
       css.onload = css.onerror = js.onload = js.onerror = done;
       document.head.append(css, js);
@@ -1317,7 +1333,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function talkHistory() {   // Earlier notes: the board's conversation, oldest first (his messages and the desk's replies)
     var staff = talkViewer() === "staff";   // a staff view: each desk note says whether he has read it
     return conversation().filter(inThread).map(function (m) {
-      return { who: (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : ""), at: m.at, text: m.text, noteKey: isReply(m) ? exactKey(m) : "", read: staff ? receipt(m) : null };
+      return { who: (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : ""), at: m.at, text: m.text, formHref: replyFormHref(m, talkOrder()), noteKey: isReply(m) ? exactKey(m) : "", read: staff ? receipt(m) : null };
     });
   }
   function ownView() {
@@ -1383,7 +1399,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     var key = replyKey(m), retry = "", box;
     cardOpen = true;
     D.show({
-      id: talkId(m), text: m.text, at: m.at, ask: true,   // never forced: a talk that has played stays quiet; a new one asks first
+      id: talkId(m), text: m.text, getFormHref: () => replyFormHref(m, talkOrder()), at: m.at, ask: true,   // never forced: a talk that has played stays quiet; a new one asks first
       name: talkName(),
       question: !!m.question,   // the data can mark a message as asking him something
       noteKey: isReply(m) ? exactKey(m) : "",
@@ -1506,6 +1522,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     timer = setTimeout(function () { if (document.visibilityState !== "hidden") load().then(flush); soon(); }, since < 3 * 60000 && DESK_TALK ? 3000 : since < 30 * 60000 ? 30000 : 60000);
   }
   function showRoute() {
+    window.DeskMessage?.refreshAttachments?.();
+    if (msgUi?.box.open) msgLog();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     leaveNewOrder();
     if (B) { bar(); paintPage(); agentSync(); if (!toUpload()) window.scrollTo(0, 0); }

@@ -1717,7 +1717,7 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
 </script>
 
 <script src="../assets/page-version.js"></script>
-<script src="../assets/desk-message.js?v=readtag1"></script>
+<script src="../assets/desk-message.js?v=ownform4"></script>
 <script>
 var API = "https://script.google.com/macros/s/AKfycbxyxyutBsWhDBuoghbN-ybCXooZPwO_MB0iqsrAarETBMjLEdV5GfyFd_tgh_PiEA4z_w/exec";
 var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.html";
@@ -7129,6 +7129,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   var unfoldedNotes = new Set(), openedForNote = false;
   function paintFeedback() {
     if (!state) return;
+    window.DeskMessage?.refreshAttachments?.();
     paintHome();
     paintTalkPin();
     var live = feedbackHome();
@@ -7177,7 +7178,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (!feedbackFold().open) feedbackFold().open = openedForNote = true;
         if (earlier.contains(words)) earlier.open = true;
       });
-      return el("li", {cls: m.kind ? "msg-desk" : "msg-you"}, [head, words]);
+      const attachment = m.formHref && window.DeskMessage?.formAttachmentLink?.(m.formHref);
+      return el("li", {cls: m.kind ? "msg-desk" : "msg-you"}, [head, words, attachment]);
     }
     $("feedback-earlier-list").textContent = ""; $("feedback-list").textContent = "";
     early.forEach(function (m) { $("feedback-earlier-list").appendChild(row(m)); });
@@ -7213,6 +7215,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     return { who: "Desk AI agent", kind: "desk", at: at, text: text };
   }
   // The conversation, oldest first: his messages, the desk's replies, and desk notes that answer no message.
+  function replyFormHref(entry) {
+    const a = entry.form_attachment;
+    if (!a || a.order !== O.code || !T || F.kind === 'customer-board' || F.closed_at || F.stage === 'closed' ||
+        F.house_prompts?.lane === 'review' || [entry.who, entry.by].some(x => String(x || '').trim().toLowerCase() === 'customer')) return '';
+    return window.DeskMessage?.formAttachmentCode?.(a.href) === T ? a.href : '';
+  }
   function talkThread(delivery = deliveredNote()) {
     if (!state) return [];
     var thread = [], me = ACTOR === "desk" ? String(O.client || "").trim().split(/\s+/)[0].replace(/[,;:]+$/, "") || "Customer" : "You";
@@ -7221,7 +7229,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         if (entry && typeof entry.text === "string") thread.push({ who: me, at: entry.at, text: entry.text });
       } catch(e) {}
     });
-    deskEntries().forEach(function (e) { var staff = { matt: "Matt", tim: "Tim", dave: "Dave" }[String(e.by || "").toLowerCase()]; thread.push({ who: staff || "Desk AI agent", kind: staff ? "staff" : "desk", noteKey: exactKey(e), at: e.at, text: e.text }); });
+    deskEntries().forEach(function (e) { var staff = { matt: "Matt", tim: "Tim", dave: "Dave" }[String(e.by || "").toLowerCase()]; thread.push({ who: staff || "Desk AI agent", kind: staff ? "staff" : "desk", formHref: replyFormHref(e), noteKey: exactKey(e), at: e.at, text: e.text }); });
     if (delivery) {
       // Compare only the desk's words. Keep a real reply intact, including its time, disclosure and receipt.
       var body = deliveryWords(delivery.text);
@@ -7369,7 +7377,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
         return;
       }
       var css = document.createElement("link"), js = document.createElement("script"), left = 2;
-      css.rel = "stylesheet"; css.href = "../assets/desk-message.css"; js.src = "../assets/desk-message.js";
+      css.rel = "stylesheet"; css.href = "../assets/desk-message.css"; js.src = "../assets/desk-message.js?v=ownform4";
       function done() { if (--left === 0) resolve(window.DeskMessage || null); }
       css.onload = css.onerror = js.onload = js.onerror = done;
       document.head.append(css, js);
@@ -7414,7 +7422,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       // Read already: on this device, or (the server's receipt) on any device or his Orders page; in a staff view too
       if (!again && ((exact && key && exact.seen.has(key)) || card.isSeen(id, legacy))) { talkIdle(card, staff); return false; }
       talkSaid = e.text; talkHold();
-      card.show({ id: id, legacy: legacy, text: e.text, at: e.at, name: firstName(), question: !!e.question,
+      card.show({ id: id, legacy: legacy, text: e.text,
+        getFormHref: () => replyFormHref(deskEntries().find(row => e.id && row.id === e.id && row.text === e.text) || {}),
+        at: e.at, name: firstName(), question: !!e.question,
         noteKey: key,
         receipt: staff ? function () { return receiptOf(key); } : null,   // a staff view: Seen 10:32 AM, or Not seen yet
         onReply: staff ? null : deskCardReply, onClose: talkClosed, onLater: talkClosed, force: !!again, ask: !again });
@@ -8931,7 +8941,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       });
       latest.forEach(function (e, k) {
         var cache = e.re ? walk.replies : deskNotes;
-        if (cache[k] && cache[k].text === e.text && cache[k].at === e.at) return;
+        // A change of sender or attachment can revoke a link even when the visible prose stays identical.
+        const other = e.re ? deskNotes : walk.replies;
+        if (!other[k] && cache[k] && canon(cache[k]) === canon(e)) return;
+        delete other[k];
         cache[k] = e;
         if (e.re) fresh++; else noted++;
       });

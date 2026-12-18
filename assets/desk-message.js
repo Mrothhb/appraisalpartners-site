@@ -326,6 +326,19 @@
   function closeCard() { dismiss()?.(); }
   function finish() { closeCard(); }   // the message is over (typed to the end, Got it): marked, then the idle line
 
+  function formAttachmentCode(href) {
+    if (typeof href !== 'string') return '';
+    const match = /^https:\/\/appraisalpartners\.net\/form\/\?t=([A-Za-z0-9_-]{32,64})(?:&r=[a-f0-9]{64})?$/.exec(href);
+    return match && match[0] === href ? match[1] : '';
+  }
+  function formAttachmentLink(href) {
+    if (!formAttachmentCode(href)) return null;
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = 'Open your form';
+    link.style.marginInlineStart = '0.35em';
+    return link;
+  }
   function show_(el, on) { el.hidden = !on; }
   function said(text, cls) {
     const s = document.createElement('span');
@@ -479,6 +492,19 @@
     return full > 0 && visible >= full / 2;
   }
 
+  function paintAttachment() {
+    if (!active || !ui) return;
+    const visible = !synthetic(active) && ['breathing', 'speaking', 'choices', 'all'].includes(active.phase);
+    const href = visible && active.getFormHref ? active.getFormHref() : '';
+    if (formAttachmentCode(href)) ui.attachment.setAttribute('href', href);
+    else ui.attachment.removeAttribute('href');
+    show_(ui.attachment, ui.attachment.hasAttribute('href'));
+  }
+  function refreshAttachments() {
+    if (!active || !ui) return;
+    paintAttachment();
+    if (!ui.history.hidden) renderHistory();
+  }
   function paint() {
     const m = active, p = m.phase, total = m.beats.length;
     const writing = p === 'writing' || p === 'sending', talking = p === 'breathing' || p === 'speaking' || p === 'answering';
@@ -495,6 +521,7 @@
     show_(ui.ask, (reading || p === 'all') && replies(m) && !syn);   // Ask a question and Show it all stay up
     ui.ask.disabled = staff;
     show_(ui.staff, staff);
+    paintAttachment();
     show_(ui.skip, reading && !syn);
     show_(ui.replay, !syn && !talking && p !== 'sending' && (m.beat > 0 || m.reached));
     show_(ui.earlier, !!m.isIdle && !writing && p !== 'sending' && history().length > 0);
@@ -884,21 +911,24 @@
     if (Date.now() - t < 6 * 86400000) return stamp(at);
     return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
+  function renderHistory() {
+    ui.history.replaceChildren(...history().slice(-30).map(e => {
+      const li = document.createElement('li'), head = document.createElement('span'), who = document.createElement('b');
+      head.className = 'dm-history-who'; who.textContent = e.who || 'Desk'; head.append(who);
+      const t = when(e.at); if (t) head.append(' · ' + t);
+      receiptIn(head, e.read, e.noteKey);   // a staff view: Seen 10:32 AM, or Not seen yet
+      const text = document.createElement('span');
+      text.className = 'dm-history-text'; text.textContent = String(e.text).replace(AI_SENTENCE, '$1').trim();
+      noteElement(text, e.noteKey);
+      li.append(head, text);
+      const attachment = formAttachmentLink(e.formHref);
+      if (attachment) li.append(' ', attachment);
+      return li;
+    }));
+  }
   function toggleHistory() {
     const open = ui.history.hidden;
-    if (open) {
-      ui.history.replaceChildren(...history().slice(-30).map(e => {
-        const li = document.createElement('li'), head = document.createElement('span'), who = document.createElement('b');
-        head.className = 'dm-history-who'; who.textContent = e.who || 'Desk'; head.append(who);
-        const t = when(e.at); if (t) head.append(' · ' + t);
-        receiptIn(head, e.read, e.noteKey);   // a staff view: Seen 10:32 AM, or Not seen yet
-        const text = document.createElement('span');
-        text.className = 'dm-history-text'; text.textContent = String(e.text).replace(AI_SENTENCE, '$1').trim();
-        noteElement(text, e.noteKey);
-        li.append(head, text);
-        return li;
-      }));
-    }
+    if (open) renderHistory();
     show_(ui.history, open);
     ui.earlier.textContent = open ? 'Hide earlier notes' : 'Earlier notes';
   }
@@ -975,6 +1005,7 @@
               <div class="dm-choices"></div>
               <div class="dm-progress" aria-hidden="true" hidden><span class="dm-dots"></span><span class="dm-count"></span></div>
               <div class="dm-links">
+                <a class="dm-attachment" hidden>Open your form</a>
                 <button type="button" class="dm-ask" hidden>Ask a question</button>
                 <button type="button" class="dm-skip">Show it all</button>
                 <button type="button" class="dm-earlier" hidden>Earlier notes</button>
@@ -986,7 +1017,7 @@
       </section>`;
     panel = host.firstElementChild;
     ui = {};
-    for (const name of ['card', 'head', 'corner', 'ask', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'past', 'prev', 'body',
+    for (const name of ['card', 'head', 'corner', 'attachment', 'ask', 'skip', 'replay', 'close', 'presence', 'logo', 'status', 'full', 'past', 'prev', 'body',
                          'words', 'sizer', 'caret', 'announcement', 'all', 'reply', 'box', 'actions', 'send', 'back', 'error', 'note', 'progress',
                          'dots', 'count', 'foot', 'prompt', 'choices', 'more', 'staff', 'stage', 'quiet', 'earlier', 'history']) ui[name] = panel.querySelector('.dm-' + name);
 
@@ -1052,7 +1083,7 @@
   // or Hide part way): it stays unread.
   // onRead(shown): he has read it to its end (his own page posts the read; shown() says whether he can still see its end);
   // receipt: a staff view's { read, at } for it, or a function that returns the latest.
-  function show({ id, text, at, onReply, onClose, onLater, onRead, receipt, noteKey, name, question, force = false, legacy, ask = false }) {
+  function show({ id, text, getFormHref, at, onReply, onClose, onLater, onRead, receipt, noteKey, name, question, force = false, legacy, ask = false }) {
     if (switchingScope) return;
     if (!storageKey) throw new Error('Mount DeskMessage before showing a message.');
     if (id == null || id === '' || typeof text !== 'string') return;
@@ -1061,7 +1092,7 @@
     if (!force && message && (message === active || (active && active.isAsk && active.target === message))) return;
     if (!message) { message = { id, draft: '', sent: false, error: '', beat: 0 }; messages.set(id, message); }
     const first = typeof name === 'string' && /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{0,23}$/.test(name.trim()) ? name.trim() : '';
-    Object.assign(message, { text, at, noteKey, onReply, onClose, onLater: typeof onLater === 'function' ? onLater : null, name: first, question: !!question,
+    Object.assign(message, { text, getFormHref, at, noteKey, onReply, onClose, onLater: typeof onLater === 'function' ? onLater : null, name: first, question: !!question,
       onRead: typeof onRead === 'function' ? onRead : null, receipt: receipt || null });
     if (!force && isSeen(id, legacy)) return;   // recorded even when suppressed, so the page can replay it
     if (ask && !force) {
@@ -1289,5 +1320,5 @@
     return {take};
   }
 
-  window.DeskMessage = { noteElement, seenWords, refreshSeen, screenReceipts, mount, show, idle, replay, isSeen, isOpen, isTalking, canonicalId, readKey, receipts };
+  window.DeskMessage = { refreshAttachments, formAttachmentCode, formAttachmentLink, noteElement, seenWords, refreshSeen, screenReceipts, mount, show, idle, replay, isSeen, isOpen, isTalking, canonicalId, readKey, receipts };
 })();
