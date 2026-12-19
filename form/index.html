@@ -1264,6 +1264,8 @@ html.checking-start .wrap, body.got-start .wrap, body.got-start > :is(dialog, [r
 :is(#pop, #prestart, #loud)::before { max-height: 228px; }
 :is(#pop, #prestart, #loud) .pop-box { flex: 0 1 auto; max-height: calc(100vh - 32px); max-height: min(100%, calc(100dvh - 32px)); }
 :is(#pop-ok, #prestart-ok, #loud-ok) { position: sticky; bottom: 0; }
+#loud #loud-no { position: sticky; bottom: 0; margin-top: 10px; border: 2px solid var(--warning-ink); background: var(--warning-bg); color: var(--warning-ink); }
+#loud:has(#loud-no:not([hidden])) #loud-ok { bottom: 70px; }
 .pop:has(~ .pop:not([hidden])) { visibility: hidden; }
 :is(#prestart, #loud) button:focus-visible { outline: 3px solid #262626; outline-offset: 3px; }
 
@@ -1652,6 +1654,7 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
     <h2 id="loud-title"></h2>
     <p id="loud-body"></p>
     <button type="button" id="loud-ok">Got it</button>
+    <button type="button" id="loud-no" hidden>Not yet</button>
   </div>
 </div>
 
@@ -1936,6 +1939,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       a.lane !== (D.selected_lane || (D.house_prompts || {}).lane || "desk") || (!!D.terms && a.terms !== D.terms)) && !startStands(a);
   }
   function permitsOff() { return (D.house_prompts || {}).client_permits !== true; }
+  // A letter that limits outside help: the Start pop-up asks for the client's written OK, and Start stays locked until he confirms it.
+  function writtenOk() { var n = (D.house_prompts || {}).notice; return n && n.start === true && n.written_ok === true && !permitsOff() ? n : null; }
   function permissionHeld() { return (D.house_prompts || {}).lane !== "review" && !permitsOff() && ["No", "Not sure"].indexOf(state.answers.q_client_permits) >= 0; }
   function permissionPending() { return permissionHeld() || typeof CHECKLIST !== "undefined" && CHECKLIST.client_permits && (D.house_prompts || {}).lane !== "review" && !permitsOff() && !state.history.some(function (h) { return h.event === "client_permits"; }); }
   function sameQuote(a, b) { return !!a && !!b && ["lane", "price", "ready_by", "terms"].every(function (k) { return a[k] === b[k]; }); }
@@ -2107,6 +2112,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function put(name, v) {
     var before=state.answers[name];
     state.answers[name] = v; own[name] = true;
+    if (name === "q_client_permits" && writtenOk()) { state.answers.q_client_permits_clause = v ? permissionAnswerLabel(v) + " · Letter: \"" + String(writtenOk().clause || writtenOk().text).trim() + "\"" : ""; own.q_client_permits_clause = true; }
     if ($("delivery-questions")) deliveryEdits[name] = edits + 1;
     if (ssLane() && !/^q_/.test(name) && state.answers["q_" + name] != null && String(state.answers["q_" + name]).trim()) { state.answers["q_" + name] = v; own["q_" + name] = true; }
     if(minimalCalls()) {
@@ -6629,11 +6635,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   // Got it or Escape. A review_id keeps a later review from inheriting it. It never sends anything.
   // With hold: true it is for an open order held on a questions round instead: on each opening until he sends his answers.
   // With start: true it is for an open Start form: on each opening until he taps Start or the order launches (MAIN 23892).
+  // With written_ok: true as well it has two buttons and saves his answer; it stays closed once he confirms, or after Not yet while the form shows the same question.
   var loudDone = "", loudWait = 0;
   function loudNotice() {
     var n = (D.house_prompts || {}).notice, m = $("loud"), r = D.review;
     var on = !!n && typeof n.title === "string" && !!n.title.trim() && typeof n.text === "string" && !!n.text.trim() && (n.start === true ?
-      (D.stage || "open") === "open" && !D.launch && !(state && (state.go || state.status === "READY" || state.status === "GO")) : n.hold === true ?
+      (D.stage || "open") === "open" && !D.launch && !(state && (state.go || state.status === "READY" || state.status === "GO")) &&
+      !(writtenOk() && state && ((state.answers || {}).q_client_permits === "Yes, they allow it" || (state.answers || {}).q_client_permits === "No" && !!document.querySelector('[data-call="q_client_permits"]'))) : n.hold === true ?
       (D.stage || "open") === "open" && D.questions_only === true && !!state && asked() && !answered() : D.stage === "returned" &&
       !!r && (n.review_id === undefined || n.review_id === r.id) && reviewOpen() && !signedOff());
     var key = on ? [n.start === true ? "start" : n.hold === true ? "hold" : r.id, n.title, n.text].join("|") : "";
@@ -6642,6 +6650,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     clearTimeout(loudWait);
     if (talkPending || talkOpen() || document.querySelector(".pop:not([hidden])")) { loudWait = setTimeout(loudNotice, 800); return; }   // one at a time
     $("loud-title").textContent = n.title.trim(); $("loud-body").textContent = n.text.trim();
+    $("loud-ok").textContent = writtenOk() ? permissionAnswerLabel("Yes, they allow it") : "Got it"; $("loud-no").textContent = writtenOk() ? permissionAnswerLabel("No") : "Not yet"; $("loud-no").hidden = !writtenOk();
     loudDone = key; m.hidden = false; document.querySelector(".wrap").inert = true; $("loud-ok").focus();
   }
   function closeLoud() {
@@ -6651,10 +6660,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     m.hidden = true;
     if (!document.querySelector(".pop:not([hidden])")) document.querySelector(".wrap").inert = false;
   }
-  $("loud-ok").addEventListener("click", closeLoud);
+  function answerLoud(v) {   // staff looking at the form never answer for him
+    if (writtenOk() && !ACTOR && !readOnly) { put("q_client_permits", v); if (controls.q_client_permits) controls.q_client_permits.set(v); changed(); }
+    closeLoud();
+  }
+  $("loud-ok").addEventListener("click", function () { answerLoud("Yes, they allow it"); });
+  $("loud-no").addEventListener("click", function () { answerLoud("No"); });
   $("loud").addEventListener("keydown", function (e) {
     if (e.key === "Escape") { e.preventDefault(); closeLoud(); }
-    else if (e.key === "Tab") { e.preventDefault(); $("loud-ok").focus(); }
+    else if (e.key === "Tab") { e.preventDefault(); $(!$("loud-no").hidden && document.activeElement === $("loud-ok") ? "loud-no" : "loud-ok").focus(); }
   });
 
 
