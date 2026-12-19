@@ -446,6 +446,7 @@ label.line { cursor: pointer; }
 .tap:hover { background: var(--tint); color: var(--primary-hover); border-color: var(--primary-hover); }
 .tap[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
 .tap[aria-pressed="true"]:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.q-after { margin: 8px 0 0; font-weight: 600; }
 .tap[aria-pressed="true"]:active { background: var(--primary-active); border-color: var(--primary-active); }
 .tap:disabled, .tap:disabled:hover { cursor: default; background: var(--field-off); color: var(--ink-2); border-color: var(--edge); }
 .tap[aria-pressed="true"]:disabled, .tap[aria-pressed="true"]:disabled:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -3821,7 +3822,16 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var question = q.id === "service_option" ? captionText(q.text) : q.text;
     var name = "q_" + q.id, row = q.kind === "choice" ? el("div", { cls: "line wide" }, [el("span", { cls: "lbl", text: question }), taps(name, question, q.choices || [])])
       : q.short ? text(name, q.text, { short: true }) : text(name, q.text, { multi: true, rows: "1" });
+    if (q.kind === "choice" && q.after && typeof q.after === "object") afterLine(row, q, name);
     return q.id === "client_permits" ? permissionLabels(row, q) : row;
+  }
+  // q.after = { "<button>": "<line>" }: the line for the button he tapped, under the buttons; nothing before a tap.
+  function afterLine(row, q, name) {
+    var line = row.appendChild(el("p", { cls: "q-after", role: "status" })), set = controls[name].set;
+    function show(v) { line.textContent = typeof q.after[v] === "string" ? q.after[v] : ""; line.hidden = !line.textContent; }
+    controls[name].set = function (v) { set(v); show(v); };
+    row.addEventListener("click", function () { show(state.answers[name]); });
+    show(state.answers[name]);
   }
   // Set to the release time in Central time. Earlier unanswered questions stay closed.
   const DELIVERY_QUESTION_CUTOFF = "2026-12-16T21:00:00-06:00";
