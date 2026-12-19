@@ -2103,7 +2103,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   }
   var GO_NOTE = "You're set. We'll start as soon as everything's in.";
   function fullGo() { return String((pendingStart || state.go || {}).lane || "").indexOf("full") === 0; }
-  function goNote() { return pendingStart ? startReceived() ? "Start received" : "Sending your Start…" : fullGo() ? "You're set. We'll start on Matt's word." : GO_NOTE; }
+  function goNote() { return pendingStart ? startReceived() ? "Start received" : "Sending your Start…" : fullGo() ? "You're set. We'll start once it's cleared." : GO_NOTE; }
 
   var pendingStart = null, pendingApprove = false;
   function inProduction() { return !!pendingStart || realProduction(); }
@@ -6725,8 +6725,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function paintHold() {
     var held = mattHold();
     $("hold-card").hidden = !held;
-    $("hold-line").textContent = laneOptions(F).length > 1 ? serviceName("full") + " needs Matt’s review before it can start. Pick another service to start now, or we’ll email you."
-      : "This order needs Matt’s review before it can start. We’ll email you.";
+    $("hold-line").textContent = laneOptions(F).length > 1 ? serviceName("full") + " needs a review before it can start. Pick another service to start now, or we’ll email you."
+      : "This order needs a review before it can start. We’ll email you.";
     if (held) { statusBtns.forEach(function (b) { if (b.getAttribute("data-s") === "READY") b.disabled = true; }); $("start-production").disabled = true; }
     var hp = D.house_prompts || {}, need = stillMissing(), checking = fileChecking();
     var complete = hp.files_complete === true && !!hp.files_checked_at && !checking;
@@ -8637,7 +8637,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     pendingStart = null; goBusy = false; paintStatus();
     if (startReceived()) { banner("Start received", "ok"); return; }
     if (code === "usage") { banner(usageLock() || "Start isn’t open right now. The AI usage line at the top says why.", "warn"); poll(); return; }
-    if (code === "matt_hold") { banner("This order needs Matt’s review before it can start. We’ll email you.", "warn"); poll(); return; }
+    if (code === "matt_hold") { banner("This order needs a review before it can start. We’ll email you.", "warn"); poll(); return; }
     banner(code === "quote_changed" ? "The price changed. Review it, then tap Start again." : code === "stage" ? STAGES[stage].refused :
       code === "comps" ? "Your latest file adds a new comp gap. Read the card above, then tap Start again." :
       code === "not_sent" ? "Start not sent. Tap Start again." :
@@ -9694,7 +9694,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     $("start-check").hidden = privateSend || exception;
     $("start-address").textContent = [ticket.address,ticket.label].filter(Boolean).join(" · ");
     $("start-card-line").textContent = exception || privateSend ? "" : code === "matt_hold" ?
-      "Matt looks at this one first. We'll email you today." : code === "usage" ?
+      "This order needs a review before it can start. We'll email you today." : code === "usage" ?
       "You're in line. We start this one when your other two finish." : ticket.missing.length ?
       ticket.missing.join("\n") : "Nothing more to do. We'll email you when it's ready.";
     $("start-card-time").textContent = ticket.expired ? "We haven't reached our office from this device. Please email desk@aandap.com." : done ? "Received " + new Date(ticket.received).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) :
