@@ -1553,7 +1553,7 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
         <li class="final"><span><b>Please note: Your report doesn’t begin until your work file is complete and ready.</b> Inspection, sketch and photos all in. Changes after that are revisions.</span></li>
         <li class="time"><span><b>Within 24 hours, usually less than 8,</b> plus your review and any fixes.</span></li>
 
-        <li class="rounds"><span><b>One change round, then we ship.</b> Send every change you need at once.<span id="rounds-price"> Anything after that you can edit in your TOTAL, or we do it as a revision ($18).</span></span></li>
+        <li class="rounds"><span><b id="rounds-rule">One change round, then we ship.</b> Send every change you need at once.<span id="rounds-price"> Anything after that you can edit in your TOTAL, or we do it as a revision ($18).</span></span></li>
         <li class="tip"><span><b>Best way:</b> line up several orders, tap Start on each, and step away.</span></li>
       </ul>
     </div>
@@ -3931,7 +3931,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     if (mode === "pay_first" || mode === "grandfathered") return mode === "pay_first";
     return !!String(o.payment_due || "").trim();
   }
-  function shipsLine() { return paysFirst() ? "We will make your changes, then your report ships once it is paid." : "We will make your changes, then your report ships."; }
+  function finalApprove() { return selfLane() || ssLane(); }   // self-service: after his change round the report comes back for one final Approve
+  function shipsLine() { return finalApprove() ? "We will make your changes, then your report comes back here for your final Approve." : paysFirst() ? "We will make your changes, then your report ships once it is paid." : "We will make your changes, then your report ships."; }
   function changesClosed() { return D.stage === "returned" && !D.delivered_at && (D.changes_closed === true || roundsApply() && (+D.change_rounds || 0) >= ROUND_CAP); }
 
 
@@ -3972,6 +3973,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
   function downloadButtonShown() { return delivered() && (payLater() || !String((D.order || {}).payment_due || "").trim()) && !!FILES.totalFile(D); }
   function roundsText(where) {
     if (changesClosed()) return ["No change rounds left.", (D.changes_closed_text || "Tap " + (proposalReview() && !factsOnlyReview() ? approveLabel().replace("Approve", "Approve all") : approveLabel()) + " below to get your report. Anything more you can edit in your TOTAL, or email desk@aandap.com and we do it as a revision ($18).").replace(/\bbelow\b/, where)];
+    if (finalApprove()) return ["One change round, then your final Approve, then it’s yours.", "Review everything and send all your changes at once. We make them and bring your report back for your final Approve. Anything after that you can edit in your TOTAL, or we do it as a revision ($18)."];
     return ["One change round, then we ship.", "Review everything and send all your changes at once. We make them and ship your report: no second review. Anything after that you can edit in your TOTAL, or we do it as a revision ($18)."];
   }
 
@@ -3985,6 +3987,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
     document.body.classList.toggle("delivered", delivered());
     document.body.classList.toggle("asked-after", Date.parse(askedAt(D)) > Date.parse(D.delivered_at));   // a question asked after delivery stays
     $("rounds-price").hidden = !roundsPriced();
+    $("rounds-rule").textContent = finalApprove() ? "One change round, then your final Approve, then it’s yours." : "One change round, then we ship.";
 
 
 
@@ -6347,7 +6350,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       if (proposalReview() && !factsOnlyReview()) steps.push("Open Your calls. Check each section. Keep it or change it.");
       steps.push(changesClosed() ? "Tap " + (proposalReview() && !factsOnlyReview() ? approveLabel().replace("Approve", "Approve all") : approveLabel()) + " to get your report."
                                  : "Happy with it? Tap " + approveLabel() + ". Need changes? Tap Request a change and put everything in one message.");
-      return ["What to do now", steps, changesClosed() ? "" : "You have one change round, so send every change at once. Then we ship your report."];
+      return ["What to do now", steps, changesClosed() ? "" : "You have one change round, so send every change at once. " + (finalApprove() ? "Then you give your final Approve, and it’s yours." : "Then we ship your report.")];
     }
     if (signoff()) return ["Nothing to do right now", ["Your updated report is being prepared.", "We’ll post it here and email you."], ""];
     return null;
