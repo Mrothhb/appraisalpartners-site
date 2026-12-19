@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Self-service software drafts your UAD 3.6 report from your files and shows you every call. You review it, approve or change each part, and sign. It is software, not an appraiser.">
+<link rel="canonical" href="https://appraisalpartners.net/software.html">
+<meta property="og:title" content="A&amp;AP Self-Service Software">
+<meta property="og:description" content="Our software drafts the report. You review it, approve every call, and sign. No person on our side reviews it.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://appraisalpartners.net/software.html">
+<meta property="og:image" content="https://appraisalpartners.net/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/assets/aap-favicon.png">
+<link rel="apple-touch-icon" href="/assets/aap-apple-touch-icon.png">
+<title>Self-Service Software | A&amp;AP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+  :root {
+    --paper: #FAFAF7; --ink: #1C2420; --muted: #5C6660;
+    --rule: #D9DED9; --rule-strong: #889089; --accent: #2E5D46; --accent-deep: #24493A;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+    --paper: #141917; --ink: #E8EAE6; --muted: #97A19A;
+    --rule: #2A322D; --rule-strong: #606B62; --accent: #6FA98C; --accent-deep: #8FBFA6;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #141917; --ink: #E8EAE6; --muted: #97A19A;
+    --rule: #2A322D; --rule-strong: #606B62; --accent: #6FA98C; --accent-deep: #8FBFA6;
+  }
+  * { box-sizing: border-box; }
+  main:focus { outline: none; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font-family: "Libre Caslon Text", Georgia, "Times New Roman", serif;
+    font-size: 16.5px; line-height: 1.65; margin: 0; padding: 0 24px;
+  }
+  .sheet { max-width: 680px; margin: 0 auto; padding: 44px 0 64px; }
+  .letterhead {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 16px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); padding-bottom: 14px;
+  }
+  .letterhead .name {
+    font-family: "IBM Plex Mono", "Courier New", monospace;
+    font-weight: 500; font-size: 14px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink); text-decoration: none;
+  }
+  .letterhead .cred, .nav {
+    font-family: "IBM Plex Mono", "Courier New", monospace;
+    font-size: 11.5px; letter-spacing: 0.04em; color: var(--muted);
+  }
+  .nav { width: 100%; display: flex; flex-wrap: wrap; gap: 9px 20px; padding-top: 2px; }
+  .nav a { color: var(--muted); }
+  .nav a, footer a { text-decoration-thickness: 0.5px; text-underline-offset: 2px; }
+  h1 { font-size: clamp(28px, 5vw, 38px); font-weight: 700; line-height: 1.25; margin: 40px 0 8px; }
+  .vers { font-family: "IBM Plex Mono", "Courier New", monospace; color: var(--muted); font-size: 12px; }
+  p { margin: 0 0 16px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; }
+  a { color: var(--accent-deep); text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover, a:focus-visible { text-decoration-color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .stamp { border: 1.5px solid var(--accent); padding: 14px 18px; margin: 26px 0; }
+  .stamp p { margin: 0; }
+  .terms-steps { margin: 0 0 18px; padding-left: 26px; }
+  .terms-steps li { margin: 0 0 6px; padding-left: 4px; }
+  .stamp strong { color: var(--accent); }
+  footer {
+    border-top: 2px solid var(--ink); margin-top: 44px; padding-top: 14px;
+    font-family: "IBM Plex Mono", "Courier New", monospace;
+    font-size: 11.5px; letter-spacing: 0.04em; color: var(--muted);
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  footer .postal-address { flex-basis: 100%; font-style: normal; }
+  .skip {
+    position: absolute; left: -9999px; top: 0;
+    background: var(--accent); color: var(--paper); padding: 10px 16px;
+    font-family: "IBM Plex Mono", "Courier New", monospace; font-size: 13px; z-index: 10;
+  }
+  .skip:focus { left: 8px; top: 8px; }
+  @media (max-width: 600px) { .sheet { padding-top: 28px; } .nav { gap: 5px 14px; } }
+
+  /* A&AP mark: AP monogram, A&AP left-aligned under it (as on the self-service form header). */
+  header.letterhead { align-items: flex-end; }
+  .letterhead .name.brandmark {
+    display: inline-flex; flex-direction: column; align-items: flex-start; gap: 5px;
+    color: #0C2A46; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 17px; font-weight: 700; letter-spacing: 0.02em; line-height: 1;
+    text-decoration: none; text-transform: none;
+  }
+  .letterhead .brandmark .mark { display: block; width: 60px; height: auto; }
+  .letterhead .brandmark .mark-light { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .letterhead .name.brandmark { color: var(--ink); }
+    :root:not([data-theme="light"]) .letterhead .brandmark .mark { display: none; }
+    :root:not([data-theme="light"]) .letterhead .brandmark .mark-light { display: block; }
+  }
+  :root[data-theme="dark"] .letterhead .name.brandmark { color: var(--ink); }
+  :root[data-theme="dark"] .letterhead .brandmark .mark { display: none; }
+  :root[data-theme="dark"] .letterhead .brandmark .mark-light { display: block; }
+</style>
+<!-- Privacy-friendly analytics by Plausible -->
+<script async src="https://plausible.io/js/pa-pNkpzZuFyeVpLVvH7hc8w.js"></script>
+<script>
+  window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+  plausible.init()
+  // Phone and email contacts were invisible in analytics: nothing fired on tel:, sms: or mailto:.
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest && event.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
+    if (!link) return;
+    var href = link.getAttribute("href") || "";
+    var name = href.indexOf("tel:") === 0 ? "Call Click"
+             : href.indexOf("sms:") === 0 ? "Text Click"
+             : "Email Click";
+    plausible(name, { props: { page: location.pathname } });
+  }, true);
+</script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="letterhead">
+    <a class="name brandmark" href="index.html" aria-label="A&amp;AP home"><img class="mark" src="assets/aap-mark.svg" alt="" width="60" height="35"><img class="mark mark-light" src="assets/aap-mark-light.svg" alt="" width="60" height="35"><span class="wordmark">A&amp;AP</span></a>
+    <span class="cred">Self-service report software</span>
+    <nav class="nav" aria-label="Primary">
+      <a href="uad36.html">UAD 3.6</a>
+      <a href="convert.html">Convert</a>
+      <a href="software.html" aria-current="page">Self-service</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="how-it-works.html#pricing">Pricing</a>
+      <a href="technology.html">Behind the desk</a>
+      <a href="portrait.html">The portrait</a>
+      <a href="story.html">Four appraisers</a>
+      <a href="about.html">About us</a>
+      <a href="faq.html">FAQ</a>
+      <a href="contact.html">Contact</a>
+      <a href="start.html">Start with one report</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+  <h1>Self-service report software</h1>
+
+  <p class="vers"><strong>Sold by M ROTH SOFTWARE CONSULTING LLC under the <a href="terms-software.html">Software Terms</a>.</strong></p>
+
+  <p><strong>Our software drafts the report. You make every call and sign it.</strong> Send your files, and the software drafts your UAD 3.6 report in TOTAL. You review it and approve or change each part.</p>
+
+  <div class="stamp"><p><strong>This is software, and you are the appraiser.</strong> No person at A&amp;AP develops your appraisal, reviews it as an appraiser, or advises on any call.</p></div>
+
+  <h2>What the software does</h2>
+
+  <ul class="terms-steps">
+    <li>It drafts your report from your inspection, the files you send and public records.</li>
+    <li>Where your files don&rsquo;t settle a call, such as a comp, a rating, an adjustment or the value, it drafts one and shows you the support it used.</li>
+    <li>Every call it drafts is shown to you on your order&rsquo;s form, section by section, with the report pages and the PDF.</li>
+    <li>On a conversion, it carries the calls from your finished 2.6 into UAD 3.6 without changing them. Anything the new form asks that your 2.6 didn&rsquo;t answer comes back to you.</li>
+  </ul>
+
+  <h2>What you do</h2>
+
+  <ol class="terms-steps">
+    <li><strong>Review the report.</strong> Read every page. Check each drafted call against your own inspection and knowledge.</li>
+    <li><strong>Approve or change each call.</strong> A change is made the way you give it. Send all your changes together: each order includes one change round.</li>
+    <li><strong>Approve the final report.</strong> Nothing goes to your TOTAL folder until you do.</li>
+    <li><strong>Sign it and deliver it.</strong> You sign in your own TOTAL and deliver the report to your client yourself.</li>
+  </ol>
+
+  <h2>Software, not an appraiser</h2>
+
+  <p>A&amp;AP is not an appraiser, an appraisal firm or an appraisal management company. The software can be wrong, so check every call before you approve it. Each call is yours once you approve or change it, and the report is yours when you sign it.</p>
+
+  <p>You can ask us where a number came from. We&rsquo;ll show you what the report says and the sources it cites, never what it should say.</p>
+
+  <p>Want an appraiser to review your report? That&rsquo;s a separate service, the reviewed service, under its own <a href="terms.html">Service Terms</a>, where your state and your client allow it.</p>
+
+  <h2>No credentials of ours</h2>
+
+  <p>No A&amp;AP person, license or company is named in your report. The certification names only the people you say helped you. Name everyone who really gave you significant help, and say no one only when that&rsquo;s true.</p>
+
+  <h2>The AI disclosure</h2>
+
+  <p>The software uses AI to draft your report, and AI can be wrong.</p>
+
+  <p>Your report carries a short statement that you used AI-assisted report-preparation software under your direction and reviewed the result. It&rsquo;s drafted for you, and it becomes your statement when you review and sign the report. Keep it, along with any technology disclosure your client requires. Edit it if it isn&rsquo;t true for your order.</p>
+
+  <h2>Before you start</h2>
+
+  <ul class="terms-steps">
+    <li>Not for VA or USDA orders. On an FHA order, you inspect it yourself and make or approve every call, as HUD expects of the roster appraiser.</li>
+    <li>Your client&rsquo;s engagement, and any lender or AMC terms, must allow outside report preparation, AI software and sharing your files with us. Checking that is your job. If they bar it, don&rsquo;t send the file without their written OK.</li>
+    <li>Keep your own E&amp;O insurance, with no exclusion for software-assisted reports.</li>
+    <li>You follow your own state&rsquo;s rules. The <a href="terms-software.html">Software Terms</a> say where the software can be used.</li>
+  </ul>
+
+  <h2>Price and terms</h2>
+
+  <p>The price is per order, and your order&rsquo;s form shows it before you tap Start. Our mistakes are fixed free. After your change round, a revision is $18, or you make the change yourself in TOTAL.</p>
+
+  <p>Self-service is sold by M ROTH SOFTWARE CONSULTING LLC, a Texas company, under the <a href="terms-software.html">Software Terms</a>. Tapping Start on your order&rsquo;s form means you agree to them.</p>
+
+  <div class="stamp"><p><strong>Try it on one report.</strong> <a href="start.html">Send the short request</a>, and we email you a private link for your files. Questions about the software, your files or your form? Email <a href="mailto:desk@aandap.com">desk@aandap.com</a>.</p></div>
+
+  </main>
+
+  <footer>
+    <span>M ROTH SOFTWARE CONSULTING LLC</span>
+    <span><a href="index.html">A&amp;AP</a> / Self-service</span>
+    <span><a href="terms-software.html">Software Terms</a></span>
+    <span><a href="mailto:desk@aandap.com">desk@aandap.com</a></span>
+    <address class="postal-address">Business mail: 10900 Research Blvd, Suite 160C &middot; Austin, TX 78759</address>
+  </footer>
+</div>
+</body>
+</html>
