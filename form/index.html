@@ -2099,7 +2099,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   var explicitReady = null;
   function startReceived() {
     return !!state && customerStart() && customerReady() &&
-      (realProduction() || !state.go && explicitReady && state.customer_submission.at === explicitReady.at && sameQuote(explicitReady.quote, currentQuote()));
+      (realProduction() || !std() && !state.go && explicitReady && state.customer_submission.at === explicitReady.at && sameQuote(explicitReady.quote, currentQuote()));
   }
   var GO_NOTE = "You're set. We'll start as soon as everything's in.";
   function fullGo() { return String((pendingStart || state.go || {}).lane || "").indexOf("full") === 0; }
@@ -8658,6 +8658,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var approving = send && s === "DONE" || reviewItem && reviewItem.choice === "Approve";
     if (approving && needsApprovalBlocked(D)) return Promise.reject({ code: "needs_open" });
     if (reviewItem) payload.review_item = reviewItem;
+    var oneStart = send && s === "READY" && !!pendingStart && customerStart() && !compCheck();
+    if (oneStart) payload.start = true;   // Start and the go in one save, so closing the page right after the tap loses nothing
     if (send && s === "DONE" && rgBound()) payload.review_group = rgFinal();   // the value group, in the same write as his Approve
     payload.request_id = newId();   // one id per action; a retry repeats the same document
     if (tooLong(payload)) { failed({ code: "too_large" }); return Promise.reject({ code: "too_large" }); }
@@ -8708,7 +8710,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       });
     }
     function once() {
-      var sent = approving ? postApproval(item.doc, keepalive) : post(item.doc, keepalive).catch(function () {});
+      var sent = approving ? postApproval(item.doc, keepalive) : post(item.doc, keepalive || oneStart && item.doc.length < 60000).catch(function () {});
       return sent.then(function () { return confirm(2); });
     }
     writing = writing.catch(function () {}).then(function () {
@@ -8724,7 +8726,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       if (checkedForm) { if (newer(checkedForm)) refresh(checkedForm); apply(v); if (ssDrawn !== ssLane()) refresh(F); }
       if (Array.isArray(v.history)) { state.history = v.history; paintStatus(); }
       var n = v.notificationAt && v.notificationAt[s];   // set when this save reserved the email notice
-      return { notification: n && (!before || n > before) ? "sent" : "suppressed", revision: confirmedActions[item.id].revision };
+      return { notification: n && (!before || n > before) ? "sent" : "suppressed", revision: confirmedActions[item.id].revision, refused: confirmedActions[item.id].go_refused };
     }, function (e) { if (send) pendingTaps--; failed(e); throw e; });
     paintStatus();
     return writing;
@@ -8883,6 +8885,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       conn(approved ? "Approved" : "Saved " + when(new Date().toISOString()));
       pendingApprove = false;
       if (s === "READY" && pendingStart) {
+        if (r && r.refused && std()) { startFailed(r.refused); return; }
         if (customerStart() && customerReady()) {
           explicitReady = state.customer_submission;
           startProduction();
