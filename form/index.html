@@ -1059,6 +1059,39 @@ details.pc-fold > .card:last-child {margin-bottom:var(--s-3);}
 .rv-actions { display: flex; flex-direction: column; gap: var(--s-2); }
 .rv-actions .st, .rv-actions .pdf-btn { width: 100%; }
 #rv-approve { background: var(--success); color: #fff; border-color: var(--success); }
+/* The four-group review (MAIN 24519): the card exists only on a review that carries groups. */
+body.rg-on #action > :is([data-status], #approve-all, #post-request, [data-terms]), body.rg-on #rv-approve, body.rg-on #rv-change { display: none !important; }
+#rg-card > h2 { margin-bottom: var(--s-2); }
+.rg-open { display: flex; flex-direction: column; gap: var(--s-2); margin: var(--s-4) 0 0; }
+.rg-open .pdf-btn { width: 100%; }
+.rg-group { margin: var(--s-6) 0 0; padding: var(--s-5) 0 0; border-top: 1px solid var(--line-2); }
+.rg-group > h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); margin: 0 0 var(--s-3); font: 700 20px/1.3 var(--display); color: var(--bar); }
+.rg-state { font: 600 14px/1.4 var(--font); color: var(--ink-2); }
+.rg-state.ok { color: var(--success-ink); } .rg-state.mark { color: var(--warning-ink); }
+.rg-rows { list-style: none; margin: 0; padding: 0; }
+.rg-row { margin: 0; padding: var(--s-3) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.rg-row:first-child { border-top: 0; padding-top: 0; }
+.rg-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-2); font-weight: 600; }
+.rg-tag { padding: 1px 8px; border-radius: var(--r-full); background: var(--tint); color: var(--primary-active); font: 600 13px/1.5 var(--font); }
+.rg-says { font-variant-numeric: tabular-nums; }
+.rg-why { font-size: 15px; color: var(--ink-2); }
+.rg-by { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--s-1) var(--s-4); margin: var(--s-2) 0 0; padding: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.rg-by li { display: flex; justify-content: space-between; gap: var(--s-2); }
+.rg-edit { display: grid; gap: var(--s-2); margin: var(--s-3) 0 0; }
+.rg-edit textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: #fff; color: var(--ink); font: 400 16px/1.5 var(--font); resize: vertical; }
+.rg-risk { margin: var(--s-4) 0 0; padding: var(--s-4); border: 2px solid var(--warning-edge); border-radius: var(--r-2); background: var(--warning-bg); }
+.rg-risk .rg-state { display: block; margin: var(--s-1) 0 0; }
+.rg-do { display: grid; gap: var(--s-2); margin: var(--s-4) 0 0; }
+.rg-do .st { width: 100%; }
+.rg-do .rg-yes { background: var(--success); border-color: var(--success); color: #fff; }
+.rg-do .rg-yes:hover:not(:disabled) { background: var(--success-ink); border-color: var(--success-ink); color: #fff; }
+.rg-do .rg-yes:disabled { background: var(--field-off); border-color: var(--edge); color: var(--ink-2); }
+.rg-line { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.rg-bad { font-weight: 600; color: var(--danger); }
+.rg-send { position: sticky; bottom: 0; z-index: 2; display: grid; gap: var(--s-2); margin: var(--s-6) calc(-1 * var(--card-px)) 0; padding: var(--s-4) var(--card-px); border-top: 1px solid var(--line-2); background: var(--card); }
+.rg-send .st { width: 100%; background: var(--primary); color: #fff; }
+.rg-send .st:disabled { background: var(--field-off); color: var(--ink-2); }
+@container (min-width: 640px) { .rg-do.two { grid-template-columns: 1fr 1fr; } .rg-do.two .rg-line { grid-column: 1 / -1; } }
 
 /* Review items: their own panel, set apart from the intro and the buttons. */
 .rv-know-panel {
@@ -3931,7 +3964,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (mode === "pay_first" || mode === "grandfathered") return mode === "pay_first";
     return !!String(o.payment_due || "").trim();
   }
-  function finalApprove() { return selfLane() || ssLane(); }   // self-service: after his change round the report comes back for one final Approve
+  function finalApprove() { return selfLane() || ssLane() || D.stage === "returned" && finalNeeded(); }   // self-service: after his change round the report comes back for one final Approve
+  // Code.gs finalApproveRequired_: self-service, a conversion or a four-group review is never his without his Approve of that exact print.
+  function finalNeeded() {
+    var house = (D.house_prompts || {}).lane || "", lane = D.selected_lane || ((ssSubmission || {}).quote || {}).lane || (D.accepted_quote || {}).lane || house, r = D.review || {};
+    return house !== "review" && (/^self-service|conversion/.test(lane) || (r.scope || {}).kind === "conversion" || !!r.groups);
+  }
   function shipsLine() { return finalApprove() ? "We will make your changes, then your report comes back here for your final Approve." : paysFirst() ? "We will make your changes, then your report ships once it is paid." : "We will make your changes, then your report ships."; }
   function changesClosed() { return D.stage === "returned" && !D.delivered_at && (D.changes_closed === true || roundsApply() && (+D.change_rounds || 0) >= ROUND_CAP); }
 
@@ -3940,7 +3978,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
 
 
   function autoDelivers() { return true; }   // every terms: the report ships after his change round
-  function roundsLocked() { return D.stage === "returned" && !D.delivered_at && roundsApply() && (+D.change_rounds || 0) >= ROUND_CAP; }
+  function roundsLocked() { return D.stage === "returned" && !D.delivered_at && !finalNeeded() && roundsApply() && (+D.change_rounds || 0) >= ROUND_CAP; }
   function delivered() { return customerReturned() && !!D.delivered_at && !signoff(); }   // the delivered report is the current one
   // 12-04: where the finished file goes, decided in ONE place for every line on this page that names it:
   // "download", "folder", or "" when nothing is known (then no line names either). A download recorded on the newest
@@ -4848,7 +4886,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return reviewItems().length > 0 && Array.isArray(all) && all.length <= 4;
   }
   function oneButtonView() {
-    if (!oneButton() || reviewNeeds(D) || waitingNext(nextView())) return "";
+    if (!oneButton() || reviewNeeds(D) || waitingNext(nextView()) || rgBound()) return "";   // a four-group review always shows its whole page
     if (startPage()) return startReceived() || realProduction() || launchView() || oneButtonReady() ? "start" : "";
     if (!(signoff() && !signedOff() && !approved && reviewReady() && oneButtonFits())) return "";
     var target = reviewApproveTarget();   // only while Approve is on offer, as the review card shows it
@@ -4982,6 +5020,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var due = String(O.payment_due || "").trim();
     $("payment").hidden = !due;
     $("selfservice").hidden = (D.house_prompts || {}).lane !== "self-service";
+    if (D.stage === "returned" && !$("selfservice").hidden) $("selfservice").replaceChildren(el("p", null, [el("b", { text: "Self-service: you review and sign this report. No one on our side reviews it." })]));   // MAIN 24551
     paintRounds();
     $("final-file").hidden = ["review", "regression"].indexOf((D.house_prompts || {}).lane) >= 0 || (D.stage || "open") !== "open";
     $("selfservice-timing").hidden = !selfLane() || (D.stage || "open") !== "open";
@@ -5852,6 +5891,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (ch && changed.length !== (ch.total || []).length + (ch.pages || []).length) changed = [];   // any image not bound to this PDF: the full view
     var finalPdf = deliveredPdf();
     var shown = stage === "returned" && id ? [id, finalPdf && finalPdf.id, due, D.review && D.review.pdf === D.report_pdf ? D.review.id : "", JSON.stringify(images), JSON.stringify(ch)].join(" ") + (D.report_pages || D.looks ? " " + JSON.stringify([D.report_pages || null, D.looks || null, !!pagesBound(), !!looksBound(), shipped && shipped.id]) : "") : "";
+    if (shown && rgBound()) shown += " groups " + !!signedOff();
     var n = reviewNeeds(D), needsHost = $("needs-review");
     if (n && !(state.approved_review && state.approved_review.id === D.review.id && savedStatus === "DONE") && !roundsLocked() && reviewReady()) {
       var key = shown + "|needs|" + JSON.stringify(n) + "|" + !!conversionItems();
@@ -5881,7 +5921,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     box.textContent = ""; box.hidden = !shown; box.setAttribute("data-shown", shown);
     box.classList.toggle("has-total", !!images.length);
     if (box.hidden) { if ($("pv-host")) pvHost(false); paintLookBar(); return; }
-    var target = !!INLINE && location.protocol === "file:" ? "_self" : "_blank";
+    var target = !!INLINE && location.protocol === "file:" ? "_self" : "_blank", hold = rgBound() && signoff() && !signedOff();   // nothing to download before his last Approve
     var pages = pagesBound();
     if (pages && shipped && !shipped.base && (!Array.isArray(shipped.sections) ||
         !pvSectionsOk(shipped.sections, Object.assign({}, pages.pages, shipped.pages || {}), pages.size))) pages = null;
@@ -5912,7 +5952,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     else if (ch) box.appendChild(el("p", { cls: "note", text: "Updated with your changes. Check the full report." }));
     var pdf = el("div", { cls: "report-pdf" });
     pdf.appendChild(el("a", { cls: "pdf-btn", href: "https://drive.google.com/file/d/" + id + "/view", target: target, rel: "noopener", text: (shipped ? "Open " + pvShort(shipped) + " full screen" : "Open full screen") + (due ? " (view only)" : "") }));
-    if (!due) pdf.appendChild(reportDownload(finalPdf ? finalPdf.id : id, target, shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF"));
+    if (!due && !hold) pdf.appendChild(reportDownload(finalPdf ? finalPdf.id : id, target, shipped ? "Download " + pvShort(shipped) + " PDF" : "Download PDF"));
     var frame = el("div", { cls: "pdf-frame" }, [el("iframe", { src: "https://drive.google.com/file/d/" + id + "/preview", title: shipped ? pvShort(shipped) + " PDF" : "Your report PDF", allow: "autoplay", loading: "lazy" })]);
     if (window.ResizeObserver) new ResizeObserver(function () { if (frame.clientWidth) frame.style.setProperty("--pdf-scale", Math.max(1, frame.clientWidth / 860)); }).observe(frame);
     pdf.appendChild(frame);
@@ -5938,6 +5978,245 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       if (String(a[q] == null ? "" : a[q]).trim()) a[k] = a[q]; else if (controls[q] && String(a[k] == null ? "" : a[k]).trim()) a[q] = a[k];
     });
     Object.keys(controls).forEach(function (k) { controls[k].set(state.answers[k]); }); paintGrid();
+  }
+
+  // ---------- the four-group review ----------
+  // review.groups (Code.gs reviewGroupsClean_): four groups and at most three risk items, bound to one PDF. Each Approve is
+  // its own saved record. The value comes last, and nothing is released before it.
+  var RG_TITLES = { comps: "Comps and market", adjustments: "Adjustments", subject: "Subject and ratings", value: "Value and reconciliation" };
+  var RG_LINE = "Approve means these calls are yours.", RG_OPTIONS = ["Change it", "Explain it better"];
+  var rgBusy = {}, rgBad = {}, rgDraft = null, rgNoTag = false, rgWant = "";
+  function rgBound(f) {
+    var r = (f || D).review || {}, g = r.groups;
+    return (f || customerReturned()) && g && g.v === 1 && Array.isArray(g.groups) && g.groups.length === 4 && Array.isArray(g.risks) && g.digests && g.pdf_sha256 ? g : null;
+  }
+  function rgOn() { return !!rgBound() && signoff() && reviewReady() && !signedOff(); }
+  function rgMe() { return !rgNoTag && /^[a-f0-9]{64}$/.test(R) ? R : "no tag"; }
+  function rgState(f, saved) {   // Code.gs reviewGroupState_, for this link
+    var g = rgBound(f), r = f.review, me = rgMe(), last = {}, out = { opened: "", at: {}, open: [] };
+    ((saved || {}).history || []).forEach(function (e) {
+      if (!e || e.review_id !== r.id || e.pdf_sha256 !== g.pdf_sha256) return;
+      if (e.event === "report_open" && e.recipient === me) out.opened = out.opened || e.at;
+      if (e.event === "review_group") last[e.id] = e;
+    });
+    g.groups.concat(g.risks).forEach(function (x) {
+      var e = last[x.id];
+      if (e && e.choice === "APPROVED" && e.recipient === me && e.content_sha256 === g.digests[x.id]) out.at[x.id] = e.at; else out.open.push(x.id);
+    });
+    return out;
+  }
+  function rgMarks() {   // his unsent marks for this review, kept on this device
+    var id = D.review.id, key = "aap-groups-" + T;
+    if (!rgDraft || rgDraft.id !== id) {
+      rgDraft = { id: id, edit: {}, rows: {} };
+      try { var kept = JSON.parse(localStorage.getItem(key) || "null"); if (kept && kept.id === id && kept.rows && kept.edit) rgDraft = kept; } catch (e) {}
+    }
+    return rgDraft;
+  }
+  function rgKeep() { try { localStorage.setItem("aap-groups-" + T, JSON.stringify(rgDraft)); } catch (e) {} }
+  function rgParts() { var g = rgBound(); return g.groups.concat(g.risks.map(function (r) { return { id: r.id, group: r.group, rows: [{ id: r.id, name: r.text, says: r.text, why: r.why }] }; })); }
+  function rgMarked(id) {
+    var rows = rgMarks().rows[id] || {};
+    return Object.keys(rows).filter(function (k) { return rows[k].pick || String(rows[k].note || "").trim(); });
+  }
+  function rgAnyMarked() { return rgParts().some(function (p) { return rgMarked(p.id).length; }); }
+  function rgStaff() { return !!ACTOR || lookStaff(); }
+  function rgStuck() { return readOnly || !online || rgStaff() || pendingTaps > 0 || postBusy || needsApprovalBlocked(D) || Object.keys(rgBusy).length > 0; }
+  function rgReady() {
+    if (!rgOn() || rgStuck() || rgAnyMarked()) return false;
+    var s = rgState(D, state);
+    return !!s.opened && s.open.length === 1 && s.open[0] === "value";
+  }
+  function rgFinalLine(g) { return "By approving you agree to our " + (/^software-/.test(g.terms) ? "Software" : "Service") + " Terms."; }
+  function rgFinal() { var g = rgBound(); return { id: "value", pdf_sha256: g.pdf_sha256, content_sha256: g.digests.value, sentence: rgFinalLine(g), time: new Date().toISOString() }; }
+  function rgTermsUrl(g) { return "https://appraisalpartners.net/terms" + (/^software-/.test(g.terms) ? "-software-" : "-") + g.terms.replace(/^(service|software)-/, "") + ".html"; }
+  function rgFinalLabel(g) { return "Approve " + g.value + (String(O.payment_due || "").trim() && !payLater() ? "" : " and download"); }
+  function rgSend(key, tap) {
+    if (rgBusy[key] || !rgOn()) return;
+    var review = D.review.id, doc = { t: T, request_id: newId(), review_tap: Object.assign(tap, { review_id: review, pdf_sha256: rgBound().pdf_sha256, time: new Date().toISOString() }) };
+    if (D.recipient_attribution) { doc.r = R; doc.actor = ACTOR; }
+    rgBusy[key] = true; delete rgBad[key];
+    var item = outboxAdd("tap", JSON.stringify(doc), doc.request_id);
+    paintStatus();
+    function once() {
+      return post(item.doc).catch(function () {}).then(read).then(function (r) {
+        if (r.form && (r.form.review || {}).id !== review) throw { code: "review_changed", form: r.form, saved: r.saved };
+        var mine = ((r.saved || {}).action_receipts || {})[doc.request_id];
+        if (mine && mine.recipient === "no tag") rgNoTag = true;   // the server does not know this link's tag
+        if (r.form && newer(r.form)) refresh(r.form);
+        verifyAction(item, r);
+        if (r.saved) apply(r.saved);
+        return r;
+      });
+    }
+    writing = writing.catch(function () {}).then(function () { return settle(item, once, 3); }).then(function () {
+      delete rgBusy[key]; paintStatus();
+    }, function (e) {
+      outboxDrop(item); delete rgBusy[key]; rgWant = "";
+      if (e && e.code === "review_changed") { if (e.form) refresh(e.form); if (e.saved) apply(e.saved); banner("Your report changed. Read the new version first.", "warn"); }
+      else if (e && e.code === "unknown") { closed(); return; }
+      else rgBad[key] = key === "open" ? "Not saved. Open your report again." : "Not saved. Tap Approve again.";
+      paintStatus();
+    });
+  }
+  function rgOpened(how) {   // he opened this print: his Approve buttons turn on once that is saved
+    if (!rgOn() || rgStaff() || readOnly || rgState(D, state).opened || rgBusy.open) return;
+    if (!online) { rgWant = how; return; }
+    rgWant = ""; rgSend("open", { kind: "open", how: how });
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[href], #pv-host button, #pv-host img") : null, id = rgOn() && reportPdfId(D.report_pdf);
+    if (!a || !id) return;
+    if (a.tagName === "A" ? reportPdfId(a.href) === id : true) rgOpened(a.tagName === "A" ? "pdf" : "page");
+  }, true);
+  window.addEventListener("blur", function () {   // a tap inside the report's own frame
+    var n = document.activeElement;
+    if (n && n.tagName === "IFRAME" && n.closest("#report, #pv-host")) rgOpened("inline");
+  });
+  function rgBefore() {   // the last review he saw with groups, for "Changed"
+    var id = D.review.id, seen = (D.log || []).filter(function (e) { return e && e.what === "pdf" && e.review && e.review.groups && e.review.id !== id; }).pop(), map = {};
+    if (!seen) return null;
+    seen.review.groups.groups.forEach(function (p) { p.rows.forEach(function (r) { map[p.id + "/" + r.id] = canon(r); }); });
+    return map;
+  }
+  function rgMark(part, row, pick, note) {
+    var m = rgMarks(), rows = m.rows[part] = m.rows[part] || {}, was = rows[row] = rows[row] || { pick: "", note: "" };
+    if (pick !== null) was.pick = was.pick === pick ? "" : pick;
+    if (note !== null) was.note = note;
+    rgKeep(); paintGroups();
+  }
+  function rgEditor(part, row) {
+    var mine = (rgMarks().rows[part] || {})[row.id] || { pick: "", note: "" }, off = rgStuck(), key = part + "/" + row.id;
+    var note = el("textarea", { rows: "2", maxlength: "1000", placeholder: "Add a note if you want", "aria-label": "Note on " + row.name, "data-rg": key + "/note" });
+    note.value = mine.note || ""; note.disabled = off;
+    note.addEventListener("input", function () { rgMark(part, row.id, null, this.value); });
+    return el("div", { cls: "rg-edit" }, [el("div", { cls: "taps", role: "group", "aria-label": "Change " + row.name }, (row.options || RG_OPTIONS).map(function (o) {
+      var b = el("button", { type: "button", cls: "tap", text: o, "aria-pressed": String(mine.pick === o), "data-rg": key + "/" + o });
+      b.disabled = off; b.addEventListener("click", function () { rgMark(part, row.id, o, null); });
+      return b;
+    })), mine.pick || mine.note ? note : null]);   // taps first; the box only after one
+  }
+  function rgButtons(part, label, s, name) {
+    var m = rgMarks(), marks = rgMarked(part), approved = !!s.at[part], last = part === "value", off = rgStuck(), g = rgBound();
+    var yes = el("button", { type: "button", cls: "st rg-yes", text: rgBusy[part] ? "Saving…" : label, "data-rg": part + "/yes" }), change = el("button", { type: "button", cls: "st", text: m.edit[part] ? "Close" : RG_TITLES[part] ? "Change some" : "Change this", "aria-expanded": String(!!m.edit[part]), "data-rg": part + "/change" });
+    if (!last) yes.setAttribute("aria-label", label + ": " + name);
+    change.setAttribute("aria-label", change.textContent + ": " + name);
+    yes.disabled = last ? !rgReady() : off || !s.opened || marks.length > 0;
+    change.disabled = off;
+    yes.addEventListener("click", function () { if (last) setStatus("DONE"); else rgSend(part, { kind: "approve", id: part, content_sha256: g.digests[part], sentence: RG_LINE }); });
+    change.addEventListener("click", function () { m.edit[part] = !m.edit[part]; rgKeep(); paintGroups(); });
+    var kids = approved && !marks.length ? [change] : [yes, change], line = null;
+    if (last) {
+      line = el("p", { cls: "rg-line" }, ["By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: /^software-/.test(g.terms) ? "Software Terms" : "Service Terms" }), "."]);
+    } else if (!approved) line = el("p", { cls: "rg-line", text: RG_LINE });
+    if (line) kids.push(line);
+    if (last && !yes.disabled) {} else if (last) {
+      var left = rgParts().filter(function (p) { return p.id !== "value" && !s.at[p.id]; }).map(function (p) { return RG_TITLES[p.id] || "the marked item"; });
+      var why = rgAnyMarked() ? "Send your changes first." : left.length ? "Approve first: " + left.filter(function (x, i) { return left.indexOf(x) === i; }).join(", ") + "." : "";
+      if (why) kids.push(el("p", { cls: "rg-line", text: why }));
+    }
+    if (last && String(O.payment_due || "").trim() && !payLater()) kids.push(el("p", { cls: "rg-line", text: "Your report comes to you once it is paid." }));
+    if (rgBad[part]) kids.push(el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad[part] }));
+    return el("div", { cls: "rg-do" + (kids[1] === change ? " two" : "") }, kids);
+  }
+  function rgStateLine(part, s) {
+    var n = rgMarked(part).length;
+    return n ? el("span", { cls: "rg-state mark", text: n + (n === 1 ? " change" : " changes") + " marked" }) : s.at[part] ? el("span", { cls: "rg-state ok", text: "Approved ✓ " + when(s.at[part]) }) : el("span", { cls: "rg-state", text: part === "value" ? "Last step" : "Not approved yet" });
+  }
+  function rgRow(part, row, before, edit) {
+    var old = before && before[part + "/" + row.id], tag = !before ? "" : old === undefined ? "New" : old !== canon(row) ? "Changed" : "";
+    return el("li", { cls: "rg-row" }, [
+      el("p", { cls: "rg-name" }, [el("span", { text: row.name }), tag ? el("span", { cls: "rg-tag", text: tag }) : null]),
+      el("p", { cls: "rg-says", text: row.says }), el("p", { cls: "rg-why", text: row.why }),
+      row.by ? el("ul", { cls: "rg-by" }, row.by.map(function (b) { return el("li", null, [el("span", { text: b[0] }), el("b", { text: b[1] })]); })) : null,
+      edit ? rgEditor(part, row) : null
+    ]);
+  }
+  function paintGroups() {
+    var on = rgOn(), card = $("rg-card"), link = $("rg-record"), rec = D.decisions_record;
+    document.body.classList.toggle("rg-on", on);
+    var showRec = !!rec && PV_ID.test(rec.id || "") && !!D.review && rec.review_id === D.review.id;
+    if (link && !showRec) link.remove();
+    else if (showRec && !link) $("returned-intro").appendChild(el("p", { id: "rg-record" }, [el("a", { href: "https://drive.google.com/file/d/" + rec.id + "/view", target: "_blank", rel: "noopener noreferrer", text: "Your decisions record (PDF)" })]));
+    if (!on) { if (card) card.remove(); return; }
+    var g = rgBound(), s = rgState(D, state), m = rgMarks(), marks = {}, edits = {};
+    rgParts().forEach(function (p) { var rows = m.rows[p.id] || {}; marks[p.id] = Object.keys(rows).map(function (k) { return [k, rows[k].pick, !!String(rows[k].note || "").trim()]; }); edits[p.id] = !!m.edit[p.id]; });
+    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), O.payment_due || "", payLater(), roundsUsed()]);
+    if (card && card.getAttribute("data-shown") === key) return;
+    if (!card) { card = el("section", { cls: "card", id: "rg-card", "aria-labelledby": "rg-title" }); $("report").after(card); }
+    var at = document.activeElement, focus = at && card.contains(at) ? at.getAttribute("data-rg") : null, sel = focus && typeof at.selectionStart === "number" ? [at.selectionStart, at.selectionEnd] : null;
+    card.setAttribute("data-shown", key); card.textContent = "";
+    card.appendChild(el("h2", { id: "rg-title", text: "Approve your report" }));
+    card.appendChild(el("p", { text: "Four short groups. Approve each one, or change some." }));
+    card.appendChild(el("div", { cls: "rg-open" }, [
+      el("a", { cls: "pdf-btn", id: "rg-open", href: D.report_pdf, target: "_blank", rel: "noopener", text: "Open your report", "data-rg": "open" }),
+      el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : "Open it first. Then the Approve buttons turn on.") })
+    ]));
+    var before = rgBefore();
+    g.groups.forEach(function (p, i) {
+      var same = before && p.rows.every(function (r) { return before[p.id + "/" + r.id] === canon(r); });
+      var box = el("section", { cls: "rg-group", "data-group": p.id, "aria-labelledby": "rg-" + p.id }, [
+        el("h3", { id: "rg-" + p.id }, [el("span", { text: (i + 1) + ". " + RG_TITLES[p.id] }), rgStateLine(p.id, s)]),
+        same ? el("p", { cls: "note", text: "No change since your last look." }) : null,
+        el("ul", { cls: "rg-rows" }, p.rows.map(function (r) { return rgRow(p.id, r, before, edits[p.id]); }))
+      ]);
+      g.risks.filter(function (r) { return r.group === p.id; }).forEach(function (r) {
+        box.appendChild(el("div", { cls: "rg-risk", "data-group": r.id }, [el("p", null, [el("b", { text: r.text })]), el("p", { cls: "rg-why", text: r.why }), rgStateLine(r.id, s),
+          edits[r.id] ? rgEditor(r.id, { id: r.id, name: r.text }) : null, rgButtons(r.id, "Approve this", s, r.text)]));
+      });
+      box.appendChild(rgButtons(p.id, p.id === "value" ? rgFinalLabel(g) : "Approve", s, RG_TITLES[p.id]));
+      card.appendChild(box);
+    });
+    if (rgAnyMarked()) {
+      var n = rgParts().reduce(function (t, p) { return t + rgMarked(p.id).length; }, 0), b = el("button", { type: "button", cls: "st", id: "rg-send", text: rgBusy.send ? "Sending…" : "Send my " + (n === 1 ? "change" : n + " changes"), "data-rg": "send" });
+      b.disabled = rgStuck(); b.addEventListener("click", rgSendChanges);
+      card.appendChild(el("div", { cls: "rg-send" }, [b, el("p", { cls: "rg-line", text: roundsUsed() ? "Your change round is used. We fix our mistakes free. Any other change is $18, paid on delivery." : "This is your one change round, so mark everything first. Then you give your final Approve." }),
+        rgBad.send ? el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad.send }) : null]));
+    }
+    if (focus) { var back = Array.prototype.filter.call(card.querySelectorAll("[data-rg]"), function (x) { return x.getAttribute("data-rg") === focus; })[0];
+      if (back) { back.focus({ preventScroll: true }); if (sel) try { back.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+    if (rgWant && online) { var how = rgWant; rgWant = ""; setTimeout(function () { rgOpened(how); }, 0); }
+  }
+  function rgSendChanges() {   // one change request: his words for the report, and the same marks for the record
+    if (!rgOn() || rgStuck() || !rgAnyMarked()) return;
+    var m = rgMarks(), g = rgBound(), lines = [], changes = [];
+    rgParts().forEach(function (p) {
+      var keys = rgMarked(p.id); if (!keys.length) return;
+      var title = RG_TITLES[p.group || p.id];
+      changes.push({ id: p.id, rows: p.rows.filter(function (r) { return keys.indexOf(r.id) >= 0; }).map(function (r) {
+        var x = m.rows[p.id][r.id], note = String(x.note || "").trim();
+        lines.push(title + " · " + r.name + (p.group ? "" : " (" + r.says + ")") + ": " + [x.pick ? x.pick + "." : "", note].filter(Boolean).join(" "));
+        return { id: r.id, pick: x.pick || "", note: note };
+      }) });
+    });
+    var request = { id: "pc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2) + "_" + Math.random().toString(36).slice(2), text: lines.join("\n") };
+    var payload = { t: T, post_change: request, request_id: request.id, review_groups: { review_id: D.review.id, pdf_sha256: g.pdf_sha256, changes: changes } };
+    if (D.recipient_attribution) { payload.r = R; payload.actor = ACTOR; }
+    if (D.acceptance_actions) payload.quote = body(false).quote;
+    if (request.text.length > POST_MAX || JSON.stringify(payload).length > MAX_BODY) { rgBad.send = "Too long to send. Shorten a note."; paintGroups(); return; }
+    rgBusy.send = true; delete rgBad.send;
+    var review = D.review.id, item = outboxAdd("request", JSON.stringify(payload), request.id);
+    paintStatus();
+    function once() {
+      return post(item.doc).catch(function () {}).then(read).then(function (r) {
+        verifyAction(item, r);
+        delete rgBusy.send; rgDraft = null; try { localStorage.removeItem("aap-groups-" + T); } catch (e) {}
+        if (r.form && newer(r.form)) refresh(r.form);
+        if (r.saved) apply(r.saved);
+        return r;
+      }, function (e) { throw e; }).catch(function (e) {
+        if (e && e.form && (e.form.review || {}).id !== review) e.code = "review_changed";
+        throw e;
+      });
+    }
+    writing = writing.catch(function () {}).then(function () { return settle(item, once); }).then(function () { paintStatus(); banner("Changes sent.", "ok"); }, function (e) {
+      outboxDrop(item); delete rgBusy.send;
+      if (e && e.form) refresh(e.form);
+      if (e && e.saved) apply(e.saved);
+      if (e && e.code === "unknown") { closed(); return; }
+      rgBad.send = e && e.code === "quote_changed" ? "The price or terms changed. Check them, then send again." : "Not sent. Try again in a minute.";
+      paintStatus();
+    });
   }
 
   // ---------- status ----------
@@ -6345,6 +6624,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (signoff() && !reviewReady() && ssLane() && callsOpenPage().length && callsOpenPage()[0] !== "calls_list_missing") return ["What to do now", ["Your report is built. Answer your calls below to finish it."], ""];   // held for his calls: before any other card
     var request = changeState();
     if (request && (request.kind === "open" || request.kind === "answered" || request.request.pending)) return ["Nothing to do right now", ["We got your change request.", request.kind === "open" && !request.request.pending && roundsApply() ? shipsLine() : "We’ll post the updated report here and email you."], ""];
+    if (rgOn()) return ["What to do now", ["Open your report and read it.", "Check each group below. Tap Approve, or tap Change some.", "Approve the value last. Then your report is yours."],
+      roundsUsed() ? "" : "You have one change round, so send every change at once. Then you give your final Approve, and it’s yours."];
     if (signoff() && reviewReady()) {
       var steps = ["Read your report below."];
       if (proposalReview() && !factsOnlyReview()) steps.push("Open Your calls. Check each section. Keep it or change it.");
@@ -6400,6 +6681,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function paintStatus() {
     paintFeedback();
     paintLookBar();
+    paintGroups();
     paintChosen();
     $("lane-picker").hidden = !choosingLane();
     var locked = readOnly || approved || pendingTaps > 0 || inProduction() && !roundOpen() || !customerStart() && (answered() || optionSent() && !minimalCalls());
@@ -6463,7 +6745,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     $("returned-headline").textContent = signoff() ? signedOff() ? approvalNote() : !reviewReady() ? request && request.kind === "answered" ? changeWords(request).join(" ") : (state.post_changes || []).length ? (roundsApply() ? "Your changes are with us. " + shipsLine() : "Your changes are with us. We'll post your review PDF below.") : "Your review PDF will appear below." : (approveShips() ? yours + " is ready for your review. " + (byDownload() ? "Tap Approve and deliver and we'll send you your report file by direct link." : "Tap Approve and deliver to send it to your TOTAL folder, or request a change below.") : yours + (byDownload() ? " is ready for your review." : " is in your TOTAL folder.") + " Review it below, then approve or request a change.") : paymentDue && !payLater() ? (byDownload() ? "Your report is ready. Your download link comes by email once payment is received." : "Your report is ready. It goes to your folder once payment is received.") : byDownload() ? (!D.delivered_at ? "Your report is ready. We'll email you a link to download it." : downloadButtonShown() ? "Your report is ready to download. Use the Download button below." : "Your report is ready to download. Use the Download link in our email.") : "Your report is in your TOTAL folder. Review and edit it there.";
     if (request && request.request.pending) $("returned-headline").textContent = changeWords(request).join(" ");
     if(proposalReview() && !factsOnlyReview() && !signedOff() && !delivered() && !pending) $("returned-headline").textContent=yours + " is ready for your review.";
-    if(changesClosed() && !signedOff()) $("returned-headline").textContent="Your review is done. Tap " + (proposalReview() && !factsOnlyReview() ? approveLabel().replace("Approve", "Approve all") : approveLabel()) + " to get your report.";
+    if (rgOn()) $("returned-headline").textContent = yours + " is ready. Approve each group below.";
+    else if(changesClosed() && !signedOff()) $("returned-headline").textContent="Your review is done. Tap " + (proposalReview() && !factsOnlyReview() ? approveLabel().replace("Approve", "Approve all") : approveLabel()) + " to get your report.";
     if(roundsLocked() && !signedOff()) $("returned-headline").textContent="Your change round is done. Your final report is " + (byDownload() ? "on its way to you by download link." : "being delivered to your TOTAL folder.");
     markDelivery($("returned-headline"));
     $("delivered-at").hidden = paymentDue && !payLater() || !D.delivered_at;
@@ -7003,7 +7286,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return outbox.slice().reduce(function (p, item) { return p.then(function () {
       var doc; try { doc = JSON.parse(item.doc); } catch (e) { item.error = "damaged"; outboxSave(); return; }
       if (onlyStarts && !heldStart(item, doc)) return;
-      if (item.error === "look_required") { outboxDrop(item); return; }
+      if (item.error === "look_required" || item.kind === "tap") { outboxDrop(item); return; }   // a group Approve never sends itself later: the record shows whether it landed
       if (item.error) { noteFailure(item, item.error); replayFailed = VERB[item.kind] || "action"; return; }
       if (!doc.request_id || answerAction(item.kind) && !doc.expected_revision) { item.error = "reload_required"; outboxSave(); replayFailed = VERB[item.kind] || "action"; return; }
       function once() {
@@ -8028,6 +8311,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var approving = send && s === "DONE" || reviewItem && reviewItem.choice === "Approve";
     if (approving && needsApprovalBlocked(D)) return Promise.reject({ code: "needs_open" });
     if (reviewItem) payload.review_item = reviewItem;
+    if (send && s === "DONE" && rgBound()) payload.review_group = rgFinal();   // the value group, in the same write as his Approve
     payload.request_id = newId();   // one id per action; a retry repeats the same document
     if (tooLong(payload)) { failed({ code: "too_large" }); return Promise.reject({ code: "too_large" }); }
     var doc = JSON.stringify(payload), item = outboxAdd(send ? (s === "DONE" ? "approve" : "start") : "save", doc, payload.request_id);
@@ -8054,6 +8338,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         if (r.form && r.form.stage === "returned" && (r.form.house_prompts || {}).lane === "review" && v && v.status === "DONE") {
           throw { code: "approved", form: r.form, saved: v };
         }
+        if (send && s === "DONE" && (r.form && (r.form.review || {}).groups) && rgState(r.form, v || {}).open.some(function (id) { return id !== "value"; }))
+          throw { code: "groups_open", form: r.form, saved: v };
         // An opaque POST can hide an approval refusal. Recognize only edits the
         // current approved snapshot cannot accept, so they cannot hold up Send.
         if (!send && r.form && r.form.stage === "returned" && v && v.status === "DONE" && v._revision === JSON.parse(doc).expected_revision) {
@@ -8122,6 +8408,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       pvLookNote = looksBound() ? "Pick a version first: tap its Approve button." : "This report isn’t ready to approve yet. Please check back soon.";
       banner(pvLookNote, "warn");
       paintLookBar();
+    } else if (code === "groups_open") {
+      if (e.form) refresh(e.form);
+      if (e.saved) apply(e.saved);
+      outbox.slice().forEach(function (i) { if (i.error === "groups_open") outboxDrop(i); });
+      paintStatus(); banner("Approve each group first, then the value.", "warn");
     } else if (code === "review_changed") {
       if (e.form) refresh(e.form);
       if (e.saved) apply(e.saved);
@@ -8175,6 +8466,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return (D.questions || []).filter(function (q) { var v = state.answers["q_" + q.id]; return q.kind !== "confirm" && (v == null || !String(v).trim()); }).length;
   }
   function setStatus(s) {
+    if (s === "DONE" && rgBound() && !signedOff() && !rgReady()) { paintGroups(); return; }   // the last group, with the others approved
     if (s === "DONE" && (needsApprovalBlocked(D) || conversionItems() && !paintSignerChoices())) return;
     if (s === "READY" && startPage() && !readOnly && requiredMissing().length) {   // no Start until the required files arrive
       var need = $("required-missing");
@@ -8371,7 +8663,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function newer(f) {
     // A fresh publication can repeat the same words after the stamp. Reply-only updates still use takeLog.
     if (delivered() && deliveredNote(f)?.at !== deliveredNote()?.at) return true;
-    return canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.launch || null) !== canon(F.launch || null) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.report_pages || null) !== canon(F.report_pages || null) || canon(f.looks || null) !== canon(F.looks || null) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
+    return canon(f.decisions_record || null) !== canon(F.decisions_record || null) || canon(f.progress || {}) !== canon(F.progress || {}) || canon(f.launch || null) !== canon(F.launch || null) || canon(f.delivery_status || null) !== canon(F.delivery_status || null) || f.questions_only !== F.questions_only || (f.start_reconfirm || "") !== (F.start_reconfirm || "") || canon(f.matt_hold || null) !== canon(F.matt_hold || null) || canon(f.start_missing || []) !== canon(F.start_missing || []) || canon(f.comp_check || null) !== canon(F.comp_check || null) || canon(f.proposed_calls || null) !== canon(F.proposed_calls || null) || canon(f.file_calls || {}) !== canon(F.file_calls || {}) || canon(f.call_sections || []) !== canon(F.call_sections || []) || canon(f.adjustment_rows || []) !== canon(F.adjustment_rows || []) || canon(f.grid_missing || []) !== canon(F.grid_missing || []) || canon(f.standard_fees || []) !== canon(F.standard_fees || []) || f.minimal_start !== F.minimal_start || f.acceptance_actions !== F.acceptance_actions || f.recipient_attribution !== F.recipient_attribution || canon(f.lane_options || []) !== canon(F.lane_options || []) || canon(f.order || {}) !== canon(F.order || {}) || canon(f.house_prompts || {}) !== canon(F.house_prompts || {}) || (f.start_scope || "") !== (F.start_scope || "") || (f.terms || "") !== (F.terms || "") || (f.change_rounds || 0) !== (F.change_rounds || 0) || canon(f.change_answer || null) !== canon(F.change_answer || null) || f.changes_closed !== F.changes_closed || (f.changes_closed_text || "") !== (F.changes_closed_text || "") || (f.stage || "open") !== stage || f.signoff !== F.signoff || canon(f.review || null) !== canon(F.review || null) || canon(f.questions || []) !== canon(F.questions || []) || canon([f.comps, f.grid_comps, f.subject, f.prefill, f.our_calls]) !== canon([F.comps, F.grid_comps, F.subject, F.prefill, F.our_calls]) || (f.public_note || "") !== (F.public_note || "") || (f.note_kind || "") !== (F.note_kind || "") || canon(f.report_images || []) !== canon(F.report_images || []) || canon(f.report_pages || null) !== canon(F.report_pages || null) || canon(f.looks || null) !== canon(F.looks || null) || canon(f.review_changes || null) !== canon(F.review_changes || null) || canon(f.double_check || []) !== canon(F.double_check || []) || (f.report_pdf || "") !== (F.report_pdf || "") || (f.accepted_at || "") !== (F.accepted_at || "") || canon(f.accepted_quote || null) !== canon(F.accepted_quote || null) || (f.delivered_at || "") !== (F.delivered_at || "") || canon(f.deliveries || []) !== canon(F.deliveries || []) || askedAt(f) !== askedAt(F) || canon(FILES.totalFile(f)) !== canon(FILES.totalFile(F)); }
   function canon(v) { return JSON.stringify(v, function (k, x) { return x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce(function (o, j) { o[j] = x[j]; return o; }, {}) : x; }); }
 
 
