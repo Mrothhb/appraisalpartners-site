@@ -6153,6 +6153,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : "Open it first. Then the Approve buttons turn on.") })
     ]));
     var before = rgBefore();
+    function first(r) { return /^fha-/.test(r.id); }   // an FHA statement is approved before the groups
+    function risk(r) {
+      return el("div", { cls: "rg-risk", "data-group": r.id }, [el("p", null, [el("b", { text: r.text })]), el("p", { cls: "rg-why", text: r.why }), rgStateLine(r.id, s),
+        edits[r.id] ? rgEditor(r.id, { id: r.id, name: r.text }) : null, rgButtons(r.id, "Approve this", s, r.text)]);
+    }
+    g.risks.filter(first).forEach(function (r) { card.appendChild(risk(r)); });
     g.groups.forEach(function (p, i) {
       var same = before && p.rows.every(function (r) { return before[p.id + "/" + r.id] === canon(r); });
       var box = el("section", { cls: "rg-group", "data-group": p.id, "aria-labelledby": "rg-" + p.id }, [
@@ -6160,10 +6166,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         same ? el("p", { cls: "note", text: "No change since your last look." }) : null,
         el("ul", { cls: "rg-rows" }, p.rows.map(function (r) { return rgRow(p.id, r, before, edits[p.id]); }))
       ]);
-      g.risks.filter(function (r) { return r.group === p.id; }).forEach(function (r) {
-        box.appendChild(el("div", { cls: "rg-risk", "data-group": r.id }, [el("p", null, [el("b", { text: r.text })]), el("p", { cls: "rg-why", text: r.why }), rgStateLine(r.id, s),
-          edits[r.id] ? rgEditor(r.id, { id: r.id, name: r.text }) : null, rgButtons(r.id, "Approve this", s, r.text)]));
-      });
+      g.risks.filter(function (r) { return r.group === p.id && !first(r); }).forEach(function (r) { box.appendChild(risk(r)); });
       box.appendChild(rgButtons(p.id, p.id === "value" ? rgFinalLabel(g) : "Approve", s, RG_TITLES[p.id]));
       card.appendChild(box);
     });
