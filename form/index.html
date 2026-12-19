@@ -6420,14 +6420,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-11-03.
       p.hidden = (D.house_prompts || {}).lane === "review" || inProduction() && roundOpen() || (laneOptions(F).length > 0 && !D.selected_lane && !selfOnly() && !startPage()); p.textContent = "";
       if (p.hidden) return;
       if (startOptions() && !laneOptions(F).length && !(startPage() && selfLane())) {
-        p.appendChild(document.createTextNode("Start means go when everything’s in. Terms: "));
+        p.appendChild(document.createTextNode("Start means go when everything’s in. By tapping Start you agree to the terms for the lane you pick: "));
         [["Self-service", "terms-software.html"], ["Reviewed", "terms.html"]].forEach(function (term, i) {
           if (i) p.appendChild(document.createTextNode(" · "));
           p.appendChild(el("a", { href: "https://appraisalpartners.net/" + term[1], target: "_blank", rel: "noopener noreferrer", text: term[0] }));
         });
         return;
       }
-      var words = customerStart() || minimalCalls() || minimalStart() ? "Start accepts our " : filesChecked() && !inProduction() ? "By tapping Start production you accept our " : customerReturned() ? signoff() ? "By approving or requesting a change you accept our " : "By requesting a change you accept our " : asked() ? "By sending your answers you accept our " : "By tapping Ready you accept our ";
+      var words = customerStart() || minimalCalls() || minimalStart() ? "By tapping Start you agree to our " : filesChecked() && !inProduction() ? "By tapping Start production you accept our " : customerReturned() ? signoff() ? "By approving or requesting a change you accept our " : "By requesting a change you accept our " : asked() ? "By sending your answers you accept our " : "By tapping Ready you accept our ";
       p.appendChild(document.createTextNode(words));
       p.appendChild(el("a", { href: url || D.terms_url || "https://appraisalpartners.net/terms.html", target: "_blank", rel: "noopener noreferrer", text: startPage() ? (selfLane() ? "Software Terms" : "terms") : minimalCalls() || selfOnly() ? "Software Terms" : laneOptions(F).length ? ((D.house_prompts || {}).lane === "self-service" ? "Software Terms" : "Service Terms") : "terms" }));
       if (selfLane()) p.appendChild(document.createTextNode(" and ")), p.appendChild(el("a", { href: SELF_NOTICE, target: "_blank", rel: "noopener noreferrer", text: "Self-service notice" }));
