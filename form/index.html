@@ -6032,8 +6032,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function rgAnyMarked() { return rgParts().some(function (p) { return rgMarked(p.id).length; }); }
   function rgStaff() { return !!ACTOR || lookStaff(); }
   function rgStuck() { return readOnly || !online || rgStaff() || pendingTaps > 0 || postBusy || needsApprovalBlocked(D) || Object.keys(rgBusy).length > 0; }
+  function rgAsks() {   // self-service only: the button questions on this review that he has not answered; the last Approve waits for them
+    if (!rgOn() || !/^software-/.test(rgBound().terms || "")) return [];
+    return (D.questions || []).filter(function (q) { return q && q.kind === "choice" && q.material !== false && q.id !== "client_permits" && !String(state.answers["q_" + q.id] == null ? "" : state.answers["q_" + q.id]).trim(); });
+  }
   function rgReady() {
-    if (!rgOn() || rgStuck() || rgAnyMarked()) return false;
+    if (!rgOn() || rgStuck() || rgAnyMarked() || rgAsks().length) return false;
     var s = rgState(D, state);
     return !!s.opened && s.open.length === 1 && s.open[0] === "value";
   }
@@ -6124,6 +6128,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       var left = rgParts().filter(function (p) { return p.id !== "value" && !s.at[p.id]; }).map(function (p) { return RG_TITLES[p.id] || "the marked item"; });
       var why = rgAnyMarked() ? "Send your changes first." : left.length ? "Approve first: " + left.filter(function (x, i) { return left.indexOf(x) === i; }).join(", ") + "." : "";
       if (why) kids.push(el("p", { cls: "rg-line", text: why }));
+      if (rgAsks().length) kids.push(el("p", { cls: "rg-line", text: "Answer the questions above first." }));
     }
     if (last && String(O.payment_due || "").trim() && !payLater()) kids.push(el("p", { cls: "rg-line", text: "Your report comes to you once it is paid." }));
     if (rgBad[part]) kids.push(el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad[part] }));
@@ -6151,7 +6156,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (!on) { if (card) card.remove(); return; }
     var g = rgBound(), s = rgState(D, state), m = rgMarks(), marks = {}, edits = {};
     rgParts().forEach(function (p) { var rows = m.rows[p.id] || {}; marks[p.id] = Object.keys(rows).map(function (k) { return [k, rows[k].pick, !!String(rows[k].note || "").trim()]; }); edits[p.id] = !!m.edit[p.id]; });
-    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), O.payment_due || "", payLater(), roundsUsed()]);
+    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), rgAsks().length, O.payment_due || "", payLater(), roundsUsed()]);
     if (card && card.getAttribute("data-shown") === key) return;
     if (!card) { card = el("section", { cls: "card", id: "rg-card", "aria-labelledby": "rg-title" }); $("report").after(card); }
     var at = document.activeElement, focus = at && card.contains(at) ? at.getAttribute("data-rg") : null, sel = focus && typeof at.selectionStart === "number" ? [at.selectionStart, at.selectionEnd] : null;
