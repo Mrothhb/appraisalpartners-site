@@ -3719,7 +3719,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     document.body.classList.toggle("start-page", active && !std());
     priceFold(active);
     var starting = active && !startReceived() && !inProduction() && !readOnly;
-    prestart((starting || !active && answersStart()) && !pendingStart && !ticket);
+    prestart((starting || !active && answersStart()) && !pendingStart && !ticket && !mattHold());
     var offer = laneOptions(F).find(function (o) { return o.id === D.selected_lane; });
     var start = displayStart();
     var summary = $("choice-summary");
@@ -4673,6 +4673,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     signerDigest = signerError = "";
     if (!review || !window.crypto || !crypto.subtle) return;
     var content = canon([review.id, review.report_sha256, review.signer_review, review.items]);
+    if (/^[0-9a-f]{64}$/.test(review.shown_digest || "")) { signerDigest = review.shown_digest; return; }
     crypto.subtle.digest("SHA-256", new TextEncoder().encode(content)).then(function (hash) {
       if (review !== signerReview) return;
       signerDigest = Array.from(new Uint8Array(hash), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
@@ -6239,7 +6240,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       if (e.event === "review_group") last[e.id] = e;
     });
     if (g.conversion) {
-      g.risks.forEach(function (x) { var e = rgItemAt(f, saved, x.id); if (e && e.choice === "APPROVED") out.at[x.id] = e.at; else out.open.push(x.id); if (e && e.choice === "CHANGE") (out.change = out.change || {})[x.id] = e.at; });
+      g.risks.forEach(function (x) { var e = rgItemAt(f, saved, x.id); if (e && (e.choice === "APPROVED" || e.choice === "CARRIED")) { out.at[x.id] = e.approved_at || e.at; if (e.choice === "CARRIED") (out.carried = out.carried || {})[x.id] = true; } else out.open.push(x.id); if (e && e.choice === "CHANGE") (out.change = out.change || {})[x.id] = e.at; });
       var final = (((saved || {}).history || []).filter(function (e) { return e && e.event === "review_group" && e.id === "value" && e.review_id === r.id; }).pop());
       if (!final) out.open.push("value");
       return out;
@@ -6352,7 +6353,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   }
   function stdItem(it, i, s) {   // one conversion item: its list, Approve, Change
     var changed = (s.change || {})[it.id], at = s.at[it.id], off = rgStuck() || !s.opened || !signerDigest || !!signerSending;
-    var row = el("section", { cls: "rg-group", "data-group": it.id }, [el("h3", null, [el("span", { text: (i + 1) + ". " + (it.kind === "translation" ? "Your calls" : it.kind === "high-risk" ? "Your call" : "New call") }), el("span", { cls: "rg-state" + (at ? " ok" : changed ? " mark" : ""), text: at ? "Approved ✓ " + when(at) : changed ? "Marked for change" : "Not approved yet" })]), el("p", { text: it.text })]);
+    var row = el("section", { cls: "rg-group", "data-group": it.id }, [el("h3", null, [el("span", { text: (i + 1) + ". " + (it.kind === "translation" ? "Your calls" : it.kind === "high-risk" ? "Your call" : "New call") }), el("span", { cls: "rg-state" + (at ? " ok" : changed ? " mark" : ""), text: at ? "Approved ✓ " + when(at) : changed ? "Marked for change" : "Not approved yet" })]), el("p", { text: it.text }), (s.carried || {})[it.id] ? el("p", { cls: "note", text: "No change since your last look." }) : null]);
     addItemList(row, it);
     function tap(choice) {
       return function () {
@@ -6721,6 +6722,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (b && usageLock()) { e.preventDefault(); e.stopImmediatePropagation(); paintUsage(); jumpTo($("usage-lock")); }
   }, true);
 
+  function holdsStart(f, lane) { return !!f && !!f.matt_hold && (f.stage || "open") === "open" && (!laneOptions(f).length && (f.house_prompts || {}).lane !== "self-service" || /^full/.test(lane || "")); }
   function mattHold() { return !!F.matt_hold && (!laneOptions(F).length && !selfLane() || /^full/.test(D.selected_lane || "")) && stage === "open" && !inProduction() && !readOnly; }
   function paintHold() {
     var held = mattHold();
@@ -8637,7 +8639,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     pendingStart = null; goBusy = false; paintStatus();
     if (startReceived()) { banner("Start received", "ok"); return; }
     if (code === "usage") { banner(usageLock() || "Start isn’t open right now. The AI usage line at the top says why.", "warn"); poll(); return; }
-    if (code === "matt_hold") { banner("This order needs a review before it can start. We’ll email you.", "warn"); poll(); return; }
+    if (code === "matt_hold") { banner("This order needs a review before it can start. We’ll email you.", "warn"); if (edits !== savedEdits) write(false).catch(function () {}); poll(); return; }
     banner(code === "quote_changed" ? "The price changed. Review it, then tap Start again." : code === "stage" ? STAGES[stage].refused :
       code === "comps" ? "Your latest file adds a new comp gap. Read the card above, then tap Start again." :
       code === "not_sent" ? "Start not sent. Tap Start again." :
@@ -8672,6 +8674,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         doc = item.doc;
         if (landed(item.kind, JSON.parse(doc), v || {}, item.hash)) { verifyAction(item, r); checkedForm = r.form; return v; }
         if (approving && needsApprovalBlocked(r.form)) throw { code: "needs_open", form: r.form, saved: v };
+        if (send && s === "READY" && holdsStart(r.form, (JSON.parse(doc).quote || {}).lane)) throw { code: "matt_hold", form: r.form, saved: v };
         var refusedAs = (((v || {}).action_receipts || {})[JSON.parse(doc).request_id] || {}).refused;
         if (refusedAs === "calls_open") throw { code: "calls_open", form: r.form, saved: v };
         var seen = JSON.parse(doc).quote;
@@ -8748,6 +8751,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     } else if (code === "stage") {
       state.status = e.status; paintStatus();
       banner(STAGES[stage].refused, "warn");
+    } else if (code === "matt_hold") {
+      if (e.form) refresh(e.form);
+      outbox.slice().forEach(function (i) { if (i.error === "matt_hold") outboxDrop(i); });   // never re-posted: when the hold lifts he taps Start again
+      paintSync();
     } else if (code === "look_required") {
       if (e.form) refresh(e.form);
       if (e.saved) apply(e.saved);
