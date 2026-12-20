@@ -2082,6 +2082,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function filesChecked() { return customerReady() && !!checkedAt(); }
   function newGaps() { var c = D.comp_check || {}; if (state.go && D.start_reconfirm && D.start_reconfirm !== state.go.comp_check_id) return true; return !!state.go && (c.gaps || []).some(function (g) { return Array.isArray(state.go.comp_gaps) ? state.go.comp_gaps.indexOf(g) < 0 : c.id !== (state.go.comp_check_id || (compSaid() || {}).id); }); }
   function realProduction() { return stage === "open" && !!state && (!!state.go && state.go.by !== "desk" && !newGaps() && quoteStands(state.go, currentQuote()) || !!launchRecord()); }
+  function bigStart(w) { return w === "Start" ? "CLICK HERE TO START" : w; }   // Matt 12-20: the start button must be obvious; a button with a price keeps its price
   function startWord() { return customerStart() ? "Start" : asked() && !startOptions() ? "Send answers" : WORD.READY; }   // the button that starts this page
   function answersStart() {   // a Start page whose start is Send answers (a questions round) and where nothing has started yet
     return !ACTOR && stage === "open" && !readOnly && startWord() === "Send answers" && !D.questions_only && ["review", "regression"].indexOf((D.house_prompts || {}).lane) < 0 &&
@@ -3711,7 +3712,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     box.appendChild(el("p", { cls: "gap-note", text: "If an accepted gap causes a revision after delivery, it's $18 per request. We fix our mistakes free." }));
     var sending = gaps.some(function (g) { return gapChoice(g) === "send"; });
     var all = el("button", { type: "button", cls: "gap-all" + (gapPremark && gapPremark.all ? " premark" : ""), id: "gap-accept-all",
-                             text: sending ? "Accept the rest and start when my file arrives" : gapsOpen().length ? "Accept all and start" : "Start" });
+                             text: sending ? "Accept the rest and start when my file arrives" : gapsOpen().length ? "Accept all and start" : bigStart("Start") });
     all.addEventListener("click", function () { gapsOpen().forEach(function (g) { gapAnswer(g, "accept"); }); changed(); paintGaps(); setStatus("READY"); });
     box.appendChild(all);
     if (gapPremark && !gapScrolled) {
@@ -3763,7 +3764,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if ($("banner").textContent === "Start received") $("now").hidden = true;
     var btn = statusBtns.find(function (b) { return b.dataset.s === "READY"; });
     if (btn) {
-      btn.textContent = "Start";
+      btn.textContent = bigStart("Start");
       if (starting && btn.disabled && (D.selected_lane || serviceLine(F)) && missing().some(function(m) { return m.key !== "q_report_path"; })) {
         $("start-missing").textContent = startWhy(); $("start-missing").hidden = !$("start-missing").textContent;
       }
@@ -3776,7 +3777,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       $("start-missing").hidden = false;
     }
     if (INSTANT_START && btn && starting && (!online || !navigator.onLine) && !pendingTaps && !goBusy && !mattHold() && !usageLock() && !permissionPending()) btn.disabled = false;
-    $("start-production").textContent = "Start";
+    $("start-production").textContent = bigStart("Start");
     if (start && !sameQuote(start.quote, currentQuote())) $("chosen").hidden = true;
     if (start && !$("chosen").hidden) {
       var offer = laneOptions(F).find(function (o) { return o.id === start.quote.lane; });
@@ -4998,7 +4999,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       try { if (tap) tap.click(); } finally { oneButtonPicking = false; }
     }
     var start = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "READY"; })[0];
-    if (start && start.textContent === "Start" && O.price) start.textContent = "Start · " + O.price;
+    if (start && start.textContent === bigStart("Start") && O.price) start.textContent = "Start · " + O.price;
   }
   function waitingNext(view) { return view === "setup" || view === "building"; }
   function pastStart() {
@@ -6118,7 +6119,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (stdStage() !== "start") return;
     statusBtns.forEach(function (b) {
       if (b.getAttribute("data-s") !== "READY") return;
-      b.hidden = false; b.textContent = "Start" + (stdPrice() ? " · " + stdPrice() : "");
+      b.hidden = false; b.textContent = stdPrice() ? "Start · " + stdPrice() : bigStart("Start");
       b.disabled = readOnly || !online || pendingTaps > 0 || goBusy || !!ACTOR || !stdStartReady();
     });
     document.querySelectorAll("#action [data-terms]").forEach(function (t) { t.classList.add("rg-line"); });   // the same small line as under the last Approve
@@ -7211,7 +7212,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     $("quote").hidden = !quoteMoved() && (!!startRecord() || simpleStart() || laneOptions(F).length && !D.selected_lane || stage !== "open" && !!accepted && !quoteChanged());
     $("quote").textContent = quoteMoved() ? movedQuote() : "";
     $("start-production").hidden = D.questions_only || asked() && !isStartForm(F, D) || customerStart() || !filesChecked() || inProduction() || (D.house_prompts || {}).lane === "review";
-    $("start-production").textContent = simpleStart() ? "Start" : "Start production";
+    $("start-production").textContent = simpleStart() ? bigStart("Start") : "Start production";
     $("start-production").disabled = readOnly || !online || pendingTaps > 0 || goBusy;
     document.querySelectorAll("#lane-picker button, #lane-picker input, #lane-picker textarea").forEach(function (b) { b.disabled = locked || !!startRecord(); });
     if (optionSent()) $("help").textContent = readyNote();
@@ -7508,15 +7509,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       }
       if (b.getAttribute("data-s") !== "READY") return;
       var go = startWord();
-      b.textContent = pendingStart ? "Sending…" : inProduction() ? roundOpen() ? answered() ? "Answers sent" : "Send answers" : "Start received" : customerStart() ? "Start" : answered() ? "Answers sent" : go;
+      b.textContent = pendingStart ? "Sending…" : inProduction() ? roundOpen() ? answered() ? "Answers sent" : "Send answers" : "Start received" : customerStart() || ACTOR && startStage() && go === WORD.READY && !answered() ? bigStart("Start") : answered() ? "Answers sent" : go;
       if (!b.hidden && (!inProduction() || roundOpen()) && !answered() && !simpleStart() && !minimalCalls()) lead = "Still to answer:";
       b.classList.toggle("wait", left.length > 0);
     });
-    if (minimalCalls() && customerStart() && !roundOpen()) statusBtns.forEach(function(b){if(b.dataset.s === "READY") {b.textContent = pendingStart ? "Sending…" : inProduction() ? "Start received" : "Start"; b.disabled = readOnly || !online || pendingTaps > 0 || goBusy || inProduction() || left.length > 0;}});
+    if (minimalCalls() && customerStart() && !roundOpen()) statusBtns.forEach(function(b){if(b.dataset.s === "READY") {b.textContent = pendingStart ? "Sending…" : inProduction() ? "Start received" : bigStart("Start"); b.disabled = readOnly || !online || pendingTaps > 0 || goBusy || inProduction() || left.length > 0;}});
     if (received) statusBtns.forEach(function (b) {
       if (b.dataset.s === "READY") { b.textContent = "Start received"; b.disabled = true; }
     });
-    if (startPage()) statusBtns.forEach(function (b) { if (b.dataset.s === "READY") { b.textContent = "Start"; if (received || launchView() || requiredMissing().length) b.hidden = true; } });
+    if (startPage()) statusBtns.forEach(function (b) { if (b.dataset.s === "READY") { b.textContent = bigStart("Start"); if (received || launchView() || requiredMissing().length) b.hidden = true; } });
     musts.forEach(function (m) { if (left.indexOf(m) < 0) m.node.classList.remove("need"); });
     var shown = !approved && !readOnly && !(customerReturned() && (!signoff() || !reviewReady() || signedOff()));   // the status bar's own rule (paintStatus)
     var allBtn = $("approve-all-btn"), done = statusBtns.filter(function (b) { return b.getAttribute("data-s") === "DONE"; })[0];
