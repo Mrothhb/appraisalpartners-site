@@ -1089,6 +1089,13 @@ body.rg-on #action > :is([data-status], #approve-all, #post-request, [data-terms
 .rg-do .rg-yes:disabled { background: var(--field-off); border-color: var(--edge); color: var(--ink-2); }
 .rg-line { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .rg-bad { font-weight: 600; color: var(--danger); }
+.rv-item-list ol { margin: var(--s-2) 0; padding-inline-start: 1.6em; overflow-wrap: anywhere; }
+.rg-top { margin: 0 0 var(--s-3); }
+.rg-fold > summary { gap: var(--s-2); list-style: none; }
+.rg-fold > summary::-webkit-details-marker { display: none; }
+.rg-fold > summary::before { content: ""; flex: none; width: 0; height: 0; border-left: 8px solid var(--primary); border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+.rg-fold[open] > summary::before { transform: rotate(90deg); }
+.rg-nest { padding-left: var(--s-4); border-left: 2px solid var(--line-2); }
 .rg-send { position: sticky; bottom: 0; z-index: 2; display: grid; gap: var(--s-2); margin: var(--s-6) calc(-1 * var(--card-px)) 0; padding: var(--s-4) var(--card-px); border-top: 1px solid var(--line-2); background: var(--card); }
 .rg-send .st { width: 100%; background: var(--primary); color: #fff; }
 .rg-send .st:disabled { background: var(--field-off); color: var(--ink-2); }
@@ -3931,7 +3938,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     $("feedback-empty").after(group);
   }
   function questions(last) {
-    if ($("delivery-questions")) return [];   // one control per key, already in Messages
+    if ($("delivery-questions") || rgList()) return [];   // one control per key, already in Messages, or in the one list
     var settled = D.stage === "returned" && (D.house_prompts || {}).lane !== "review" && !!D.delivered_at && !(Date.parse(askedAt(D)) > Date.parse(D.delivered_at));
     var items = (D.questions || []).filter(function (q) { return q.id !== "client_permits"; }).concat(last || choosingLane() ? [] : startAsk());
     return (startOptions() ? items.concat(permissionQuestion()) : permissionQuestion().concat(items)).filter(function (q) { return q.kind !== "confirm" && (D.stage !== "returned" || (D.house_prompts || {}).lane === "review" || q.material !== false); }).filter(function (q) {
@@ -4046,7 +4053,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (mode === "pay_first" || mode === "grandfathered") return mode === "pay_first";
     return !!String(o.payment_due || "").trim();
   }
-  function finalApprove() { return selfLane() || ssLane() || D.stage === "returned" && finalNeeded(); }   // self-service: after his change round the report comes back for one final Approve
+  function finalApprove() { return !rgOneSent() && (selfLane() || ssLane() || D.stage === "returned" && finalNeeded()); }   // self-service: after his change round the report comes back for one final Approve
   // Code.gs finalApproveRequired_: self-service, a conversion or a four-group review is never his without his Approve of that exact print.
   function finalNeeded() {
     var house = (D.house_prompts || {}).lane || "", lane = D.selected_lane || ((ssSubmission || {}).quote || {}).lane || (D.accepted_quote || {}).lane || house, r = D.review || {};
@@ -4121,6 +4128,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var box = $("rounds-line");   // one line: the rule, or that no round is left, and the one link that explains it
     box.hidden = !show; box.textContent = "";
     if (box.hidden) return;
+    if (rgList()) { box.hidden = true; return; }   // the one list says it itself
     box.append(roundsText("below")[0] + " ", el("a", { href: "https://appraisalpartners.net/change-rounds.html", target: "_blank", rel: "noopener", text: "How changes work" }));
   }
   function proposalReview() { return false; }   // the proposal screens are off: the calls list is the only calls screen
@@ -5126,7 +5134,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var returned = D.stage === "returned" && (D.house_prompts || {}).lane !== "review";
     callsBox.textContent = ""; callsBox.hidden = true;
     callsBox.setAttribute("aria-label", D.signoff === true ? "For your review" : "Our calls");
-    var showCalls = returned && reviewOpen();
+    var showCalls = returned && reviewOpen() && !rgList();
     if (showCalls && D.signoff === true) {
       var memo = rich(D.note_kind !== "not_ready" ? D.public_note : "", "memo", true, lane, true);
       callsBox.hidden = !memo.children.length;
@@ -6448,6 +6456,134 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       edit ? rgEditor(part, row) : null
     ]);
   }
+  // ONE LIST (MAIN 25131, 25133, 12-20): a four-group review whose note has closed lists ("> title", then "- " lines) shows as one short
+  // list: his questions, then one Approve for all the rest. All kept: it sends the same approvals as the four groups, one after another, then
+  // the last one. Any fix or typed change (MAIN 25136): that same tap is his approval with those fixes, by name: one request that says so, word for
+  // word, and no plain Approve of this print's value.
+  // Note: plain lines = the top. "= words [question id]" = a title over that question. "+ words [question id]" = a small line under its buttons.
+  // "> title [question id]" = a closed list under that question; without an id, under the last item. "# words" = the last item's own words.
+  // ">> title" with no questions = the fixed print after his changes (LD 12:16:52): that list shown open and one button, "Approve and download".
+  // A choice that starts with Keep or Approve leaves the report as it is. "Change some" / "Change it" opens the box. NEVER on software terms or an Illinois order (MAIN 25144): those keep the four groups. A note without a "> " line:
+  // the page is as it always was.
+  function rgList() {   // read from the review itself: the note and the questions draw before the page has its stage
+    var g = (D.review || {}).groups;
+    return !std() && D.stage === "returned" && (D.house_prompts || {}).lane !== "review" && !!g && g.v === 1 && !g.kind && Array.isArray(g.groups) && g.groups.length === 4 && Array.isArray(g.risks) && !g.risks.length && !!g.digests && /^service-/.test(g.terms || "") && !(D.review.signer_review || (D.review.scope || {}).kind === "conversion" && D.review.items) && !/,\s*(IL|Illinois)\b/i.test(O.property || "") && /^>>?\s+\S/m.test(String(D.public_note || ""));
+  }
+  function rgOne() { return rgList() && rgOn(); }
+  function rgOneNote() {
+    var out = { top: [], lists: [], heads: {}, subs: {}, rest: "Everything else is yours, carried over." }, at = null;
+    String(D.public_note || "").split(/\r?\n/).forEach(function (l) {
+      l = l.trim(); var m = /^(>>?|[=+])\s+(.*?)(?:\s+\[([a-z0-9_-]+)\])?$/.exec(l);
+      if (!l) return;
+      if (m && m[1][0] === ">") out.lists.push(at = { title: m[2], id: m[3] || "", rows: [], shown: m[1] === ">>" });
+      else if (m && m[3]) { if (m[1] === "=") out.heads[m[3]] = m[2]; else out.subs[m[3]] = m[2]; }
+      else if (/^#\s+/.test(l)) out.rest = l.replace(/^#\s+/, "");
+      else if (at && /^-\s+/.test(l)) at.rows.push(l.replace(/^-\s+/, ""));
+      else out.top.push(l);
+    });
+    return out;
+  }
+  function rgOneAsks() { return (D.questions || []).filter(function (q) { return q && q.kind === "choice" && String(q.text || "").trim(); }); }
+  function rgOneSaid(q) { var v = state.answers["q_" + q.id]; v = String(v == null ? "" : v).trim(); return (q.choices || []).indexOf(v) >= 0 ? v : ""; }   // an older question's answer is no answer to this one
+  function rgOneText() { var m = rgMarks(); return m.one = m.one || {}; }   // what he typed under "Change some", kept on this device
+  function rgOneBoxes() { return rgOneAsks().filter(function (q) { return /^Change (some|it)$/.test(rgOneSaid(q)); }).map(function (q) { return q.id; }).concat(rgMarks().edit.all ? ["all"] : []); }
+  function rgOneTyped(k) { return String(rgOneText()[k] || "").trim(); }
+  function rgOneChanges() { return rgOneAsks().some(function (q) { var v = rgOneSaid(q); return v && !/^(Keep|Approve)\b/.test(v); }) || !!rgMarks().edit.all; }
+  function rgOneAnd(a) { return (a.length > 1 ? a.slice(0, -1).join(", ") + " and " : "") + a[a.length - 1]; }
+  function rgOneWait(s) {   // the last button waits only for him to open the report, and for words in a box he opened (MAIN 25139: untouched = as is)
+    var boxes = rgOneBoxes(), blank = rgOneAsks().map(function (q, i) { return boxes.indexOf(q.id) >= 0 && !rgOneTyped(q.id) ? i + 1 : 0; }).filter(Boolean);
+    if (boxes.indexOf("all") >= 0 && !rgOneTyped("all")) blank.push(rgOneAsks().length + 1);
+    return !s.opened ? "Open your report first." : blank.length ? "Type your change under " + rgOneAnd(blank) + " first." : "";
+  }
+  function rgOneKeep() {   // what he did not tap is saved as "As is": our words for it, never one of the buttons
+    var open = rgOneAsks().filter(function (q) { return !rgOneSaid(q) && state.answers["q_" + q.id] !== "As is"; });
+    open.forEach(function (q) { put("q_" + q.id, "As is"); });
+    if (open.length) changed();
+  }
+  var rgFolds = {};   // which lists he has open, so a repaint leaves them open
+  function rgFold(key, title, body) {
+    var d = el("details", { cls: "rv-item-list rg-fold" }, [el("summary", { text: title })].concat(body));
+    d.open = !!rgFolds[key]; d.addEventListener("toggle", function () { rgFolds[key] = d.open; });
+    return d;
+  }
+  function rgOneLists(note, id) {
+    return note.lists.filter(function (l) { return l.id === id; }).map(function (l) {
+      return rgFold(l.title, l.title, [el(l.rows.every(function (r) { return /^\d+\.\s/.test(r); }) ? "ol" : "ul", null, l.rows.map(function (r) { return el("li", { text: r.replace(/^\d+\.\s+/, "") }); }))]);
+    });
+  }
+  function rgOneBox(id, name) {   // the one box to type in; the last button sends it
+    var t = rgOneText(), box = el("textarea", { rows: "3", maxlength: "1000", placeholder: "Tell us what to change", "aria-label": "What to change: " + name, "data-rg": "one/" + id });
+    box.value = t[id] || ""; box.disabled = rgStuck();
+    box.addEventListener("input", function () { t[id] = this.value; rgKeep(); paintGroups(); });
+    return el("div", { cls: "rg-edit" }, [box]);
+  }
+  var RG_ONE_OK = "Approved, with these changes:";
+  function rgOneSent() { return rgList() && (state.post_changes || []).some(function (p) { return p && String(p.text || "").indexOf(RG_ONE_OK) === 0; }); }
+  function rgOneSend() {   // one change request with every fix he picked and every word he typed, the same path as every change request
+    var same = [], text = rgOneAsks().map(function (q, i) {
+      var v = rgOneSaid(q); if (!v || /^(Keep|Approve)\b/.test(v)) { same.push(i + 1); return ""; }
+      return (i + 1) + ". " + q.text + " " + v + (/^Change (some|it)$/.test(v) ? ": " + rgOneTyped(q.id) : /[.?!]$/.test(v) ? "" : ".");
+    }).concat(rgMarks().edit.all ? ["Everything else. Change some: " + rgOneTyped("all")] : []).filter(Boolean);
+    text.push("As is: " + (rgMarks().edit.all ? same.length ? rgOneAnd(same) + "." : "" : same.length ? same.join(", ") + " and everything else." : "everything else."));
+    if (text[text.length - 1] === "As is: ") text.pop();
+    text = [RG_ONE_OK].concat(text, rgOneTerms(rgBound())).join("\n");
+    var request = { id: "pc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2) + "_" + Math.random().toString(36).slice(2), text: text };
+    rgPost(request, { t: T, post_change: request, request_id: request.id });
+  }
+  function rgOneFixed() { return rgOne() && !rgOneAsks().length && rgOneNote().lists.some(function (l) { return l.shown; }); }
+  function rgOneTerms(g) { return RG_LINE + " By approving you agree to our " + (/^software-/.test(g.terms) ? "Software Terms" : "Service Terms") + "."; }
+  function rgOneLast() {   // the four approvals the server asks for, then the last one; a part that did not save stops the last one
+    var g = rgBound(), s = rgState(D, state), id = D.review.id, tries = 0;
+    if (!rgOne() || rgStuck() || rgOneWait(s)) return;
+    rgOneKeep();
+    if (rgOneChanges()) { rgOneSend(); return; }
+    delete rgBad.all; rgBusy.all = true;
+    s.open.filter(function (x) { return x !== "value"; }).forEach(function (x) { rgSend(x, { kind: "approve", id: x, content_sha256: g.digests[x], sentence: RG_LINE }); });
+    paintStatus();
+    writing = writing.catch(function () {}).then(function () { setTimeout(function last() {
+      delete rgBusy.all;
+      if (D.review && D.review.id === id && rgOne() && !rgOneWait(rgState(D, state)) && !rgOneChanges()) {
+        if (rgReady()) { setStatus("DONE"); return; }
+        if (!rgState(D, state).open.some(function (x) { return x !== "value"; }) && ++tries < 50) { rgBusy.all = true; setTimeout(last, 200); return; }
+      }
+      rgBad.all = "Not saved. Tap it again."; paintStatus();
+    }, 0); });
+  }
+  function rgOneRows(card, g, s, before) {
+    var note = rgOneNote(), m = rgMarks(), asks = rgOneAsks(), why = rgOneWait(s), off = rgStuck(), boxes = rgOneBoxes(), changes = rgOneChanges();
+    if (rgOneFixed()) {   // his changes are in: what we changed, and the one Approve of the new print
+      var ok = el("button", { type: "button", cls: "st rg-yes", text: rgBusy.all ? "Saving…" : "Approve and download", "data-rg": "all/yes" }); ok.disabled = off || !!why; ok.addEventListener("click", rgOneLast);
+      note.lists.filter(function (l) { return l.shown; }).forEach(function (l) { card.appendChild(el("section", { cls: "rg-group", "data-group": "changed" }, [el("h3", null, [el("span", { text: l.title })]), el("div", { cls: "rv-item-list" }, [el("ul", null, l.rows.map(function (x) { return el("li", { text: x }); }))])])); });
+      card.appendChild(el("div", { cls: "rg-do" }, [ok, why ? el("p", { cls: "rg-line", text: why }) : null,
+        el("p", { cls: "rg-line" }, [RG_LINE + " By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: /^software-/.test(g.terms) ? "Software Terms" : "Service Terms" }), "."]),
+        String(O.payment_due || "").trim() && !payLater() ? el("p", { cls: "rg-line", text: "Your report comes to you once it is paid." }) : null,
+        rgBad.all ? el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad.all }) : null]));
+      return;
+    }
+    asks.forEach(function (q, i) {
+      var row = questionRow(Object.assign({}, q, { text: (i + 1) + ". " + q.text })), lbl = row.querySelector(".lbl");
+      rgOneLists(note, q.id).reverse().forEach(function (d) { lbl.after(d); });
+      if (controls["q_" + q.id]) controls["q_" + q.id].set(rgOneSaid(q) || undefined);
+      row.addEventListener("click", function () { setTimeout(paintGroups, 0); });   // his box opens on the tap, not after the save
+      card.appendChild(el("section", { cls: "rg-group", "data-group": q.id }, [note.heads[q.id] ? el("h3", null, [el("span", { text: note.heads[q.id] })]) : null, row,
+        note.subs[q.id] ? el("p", { cls: "rg-line", text: note.subs[q.id] }) : null, boxes.indexOf(q.id) >= 0 ? rgOneBox(q.id, q.text) : null]));
+    });
+    var yes = el("button", { type: "button", cls: "st rg-yes", text: rgBusy.all ? "Saving…" : rgBusy.send ? "Sending…" : changes ? "Approve all, with my changes" : "Approve all, " + g.value, "data-rg": "all/yes" }), change = el("button", { type: "button", cls: "st", text: m.edit.all ? "Close" : "Change some", "aria-expanded": String(!!m.edit.all), "data-rg": "all/change" });
+    yes.disabled = off || !!why; change.disabled = off;
+    yes.addEventListener("click", rgOneLast);
+    change.addEventListener("click", function () { m.edit.all = !m.edit.all; rgKeep(); paintGroups(); });
+    var parts = g.groups.map(function (p) { return rgFold("g-" + p.id, RG_TITLES[p.id] + " (" + p.rows.length + ")", [el("div", { cls: "rg-rows", role: "list" }, p.rows.map(function (r) { var li = rgRow(p.id, r, before, false); return el("div", { cls: "rg-row", role: "listitem" }, [].slice.call(li.childNodes)); }))]); });
+    card.appendChild(el("section", { cls: "rg-group", "data-group": "all" }, [
+      el("div", { cls: "line wide" }, [el("span", { cls: "lbl", text: (asks.length + 1) + ". " + note.rest })])
+    ].concat(rgOneLists(note, ""), [rgFold("groups", "See your comps, adjustments, property and value", [el("div", { cls: "rg-nest" }, parts)]),
+      m.edit.all ? rgOneBox("all", note.rest) : null,
+      el("p", { cls: "rg-line", text: "Anything you don\u2019t tap stays as is. If you pick a fix, we make it and you get one button to download the finished file." }),
+      el("div", { cls: "rg-do two" }, [yes, change,
+        why ? el("p", { cls: "rg-line", text: why }) : null,
+        el("p", { cls: "rg-line" }, [RG_LINE + " By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: /^software-/.test(g.terms) ? "Software Terms" : "Service Terms" }), "."]),
+        String(O.payment_due || "").trim() && !payLater() ? el("p", { cls: "rg-line", text: "Your report comes to you once it is paid." }) : null,
+        rgBad.all || rgBad.send ? el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad.all || rgBad.send }) : null])])));
+  }
   function paintGroups() {
     var on = rgOn(), card = $("rg-card"), link = $("rg-record"), rec = D.decisions_record;
     document.body.classList.toggle("rg-on", on);
@@ -6457,16 +6593,17 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (!on) { if (card) card.remove(); return; }
     var g = rgBound(), s = rgState(D, state), m = rgMarks(), marks = {}, edits = {};
     rgParts().forEach(function (p) { var rows = m.rows[p.id] || {}; marks[p.id] = Object.keys(rows).map(function (k) { return [k, rows[k].pick, !!String(rows[k].note || "").trim()]; }); edits[p.id] = !!m.edit[p.id]; });
-    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), rgAsks().length, std() ? [signerSending, signerError, !!signerDigest, stdQuestions().map(function (q) { return state.answers["q_" + q.id] || ""; })] : 0, O.payment_due || "", payLater(), roundsUsed()]);
+    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), rgAsks().length, rgOne() ? [D.public_note, !!m.edit.all, rgOneBoxes().map(function (k) { return [k, !!rgOneTyped(k)]; }), rgOneAsks().map(function (q) { return [q.text, state.answers["q_" + q.id] || ""]; })] : 0, std() ? [signerSending, signerError, !!signerDigest, stdQuestions().map(function (q) { return state.answers["q_" + q.id] || ""; })] : 0, O.payment_due || "", payLater(), roundsUsed()]);
     if (card && card.getAttribute("data-shown") === key) return;
-    if (!card) { card = el("section", { cls: "card", id: "rg-card", "aria-labelledby": "rg-title" }); $("report").after(card); }
+    if (!card) { card = el("section", { cls: "card", id: "rg-card", "aria-labelledby": "rg-title" }); (rgOne() ? $("returned-intro") : $("report")).after(card); }
     var at = document.activeElement, focus = at && card.contains(at) ? at.getAttribute("data-rg") : null, sel = focus && typeof at.selectionStart === "number" ? [at.selectionStart, at.selectionEnd] : null;
     card.setAttribute("data-shown", key); card.textContent = "";
     card.appendChild(el("h2", { id: "rg-title", text: "Approve your report" }));
-    card.appendChild(el("p", { text: g.conversion ? (stdSecondLook() ? "Here is what changed. Approve it, then your report." : "Approve each one, or tap Change.") : stdSecondLook() ? "Here is what you asked for and what changed. Approve those, then the value." : "Four short groups. Approve each one, or change some." }));
+    if (rgOne()) rgOneNote().top.forEach(function (l) { card.appendChild(el("p", { cls: "rg-top", text: l })); });
+    else card.appendChild(el("p", { text: g.conversion ? (stdSecondLook() ? "Here is what changed. Approve it, then your report." : "Approve each one, or tap Change.") : stdSecondLook() ? "Here is what you asked for and what changed. Approve those, then the value." : "Four short groups. Approve each one, or change some." }));
     card.appendChild(el("div", { cls: "rg-open" }, [
       el("a", { cls: "pdf-btn", id: "rg-open", href: D.report_pdf, target: "_blank", rel: "noopener", text: "Open your report", "data-rg": "open" }),
-      el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : "Open it first. Then the Approve buttons turn on.") })
+      el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : (rgOne() ? "Open it first. Then Approve turns on." : "Open it first. Then the Approve buttons turn on.")) })
     ]));
     if (g.conversion) {
       stdAskRows(card);
@@ -6487,9 +6624,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       return el("div", { cls: "rg-risk", "data-group": r.id }, [el("p", null, [el("b", { text: r.text })]), el("p", { cls: "rg-why", text: r.why }), rgStateLine(r.id, s),
         edits[r.id] ? rgEditor(r.id, { id: r.id, name: r.text }) : null, rgButtons(r.id, "Approve this", s, r.text)]);
     }
+    if (rgOne()) rgOneRows(card, g, s, before);
     g.risks.filter(first).forEach(function (r) { card.appendChild(risk(r)); });
     stdAskRows(card);
-    g.groups.forEach(function (p, i) {
+    (rgOne() ? [] : g.groups).forEach(function (p, i) {
       var same = before && p.rows.every(function (r) { return before[p.id + "/" + r.id] === canon(r); });
       if (stdSecondLook() && (s.carried || {})[p.id] && p.id !== "value") {
         card.appendChild(el("section", { cls: "rg-group", "data-group": p.id, "aria-labelledby": "rg-" + p.id }, [el("h3", { id: "rg-" + p.id }, [el("span", { text: (i + 1) + ". " + RG_TITLES[p.id] }), rgStateLine(p.id, s)]), el("p", { cls: "note", text: "No change since your last look." }),
@@ -7084,10 +7222,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     $("returned-intro").hidden = !customerReturned();
     var request = changeState(), yours = request && request.kind === "done" && request.made ? "Your updated report" : "Your report";
     var pending = request && (request.kind === "open" || request.kind === "answered");   // his latest request, not yet answered by a new report
-    $("returned-headline").textContent = signoff() ? signedOff() ? approvalNote() : !reviewReady() ? request && request.kind === "answered" ? changeWords(request).join(" ") : (state.post_changes || []).length ? (roundsApply() ? "Your changes are with us. " + shipsLine() : "Your changes are with us. We'll post your review PDF below.") : "Your review PDF will appear below." : (approveShips() ? yours + " is ready for your review. " + (byDownload() ? "Tap Approve and deliver and we'll send you your report file by direct link." : "Tap Approve and deliver to send it to your TOTAL folder, or request a change below.") : yours + (byDownload() ? " is ready for your review." : " is in your TOTAL folder.") + " Review it below, then approve or request a change.") : paymentDue && !payLater() ? (byDownload() ? "Your report is ready. Your download link comes by email once payment is received." : "Your report is ready. It goes to your folder once payment is received.") : byDownload() ? (!D.delivered_at ? "Your report is ready. We'll email you a link to download it." : downloadButtonShown() ? "Your report is ready to download. Use the Download button below." : "Your report is ready to download. Use the Download link in our email.") : "Your report is in your TOTAL folder. Review and edit it there.";
+    $("returned-headline").textContent = signoff() ? signedOff() ? approvalNote() : !reviewReady() ? request && request.kind === "answered" ? changeWords(request).join(" ") : (state.post_changes || []).length ? (rgOneSent() ? "Approved, with your changes. We make them, then you get one button here to download the finished file." : roundsApply() ? "Your changes are with us. " + shipsLine() : "Your changes are with us. We'll post your review PDF below.") : "Your review PDF will appear below." : (approveShips() ? yours + " is ready for your review. " + (byDownload() ? "Tap Approve and deliver and we'll send you your report file by direct link." : "Tap Approve and deliver to send it to your TOTAL folder, or request a change below.") : yours + (byDownload() ? " is ready for your review." : " is in your TOTAL folder.") + " Review it below, then approve or request a change.") : paymentDue && !payLater() ? (byDownload() ? "Your report is ready. Your download link comes by email once payment is received." : "Your report is ready. It goes to your folder once payment is received.") : byDownload() ? (!D.delivered_at ? "Your report is ready. We'll email you a link to download it." : downloadButtonShown() ? "Your report is ready to download. Use the Download button below." : "Your report is ready to download. Use the Download link in our email.") : "Your report is in your TOTAL folder. Review and edit it there.";
     if (request && request.request.pending) $("returned-headline").textContent = changeWords(request).join(" ");
     if(proposalReview() && !factsOnlyReview() && !signedOff() && !delivered() && !pending) $("returned-headline").textContent=yours + " is ready for your review.";
-    if (rgOn()) $("returned-headline").textContent = yours + " is ready. Approve each group below.";
+    if (rgOn()) $("returned-headline").textContent = yours + (rgOne() ? " is ready." : " is ready. Approve each group below.");
     else if(changesClosed() && !signedOff()) $("returned-headline").textContent="Your review is done. Tap " + (proposalReview() && !factsOnlyReview() ? approveLabel().replace("Approve", "Approve all") : approveLabel()) + " to get your report.";
     if(roundsLocked() && !signedOff()) $("returned-headline").textContent="Your change round is done. Your final report is " + (byDownload() ? "on its way to you by download link." : "being delivered to your TOTAL folder.");
     markDelivery($("returned-headline"));
