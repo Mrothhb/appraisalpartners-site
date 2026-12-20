@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Start a free UAD 3.6 tryout or submit a live UAD 3.6 report request. Every accepted report includes a private tracker and optional email or text updates.">
+<meta name="description" content="Try one free, or send a live order. Convert UAD 2.6 to UAD 3.6 for $55. Your name and email are all we need to start.">
 <meta name="referrer" content="no-referrer">
 <!-- Public configuration; the Apps Script deployment passed the private accepted/duplicate/rejected smoke test. -->
 <meta name="ap-intake-endpoint" content="https://script.google.com/macros/s/AKfycbyf_YUnCq8lWuJSCl8fYXuMvBDX8CJ48oLRHhP-tpTZI6X-bjal_IhAy7gduJFC2GkWQg/exec">
@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://appraisalpartners.net/og-image.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>&#128395;</text></svg>">
-<title>Start a Report | Appraisal Partners</title>
+<title>Send us a report | Appraisal Partners</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
@@ -195,6 +195,32 @@
   .optional fieldset { border: 0; margin: 0 0 12px; padding: 0; }
   .optional fieldset legend { padding-left: 0; }
   .optional .hint { padding-bottom: 12px; }
+  /* The short page: the questions are the biggest type, as on the home page. */
+  .letterhead .nav { width: auto; font-size: 13px; padding-top: 0; }
+  .ask { font-size: clamp(32px, 9vw, 58px); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; margin: 0 0 18px; }
+  h1.ask { margin: 40px 0 20px; }
+  .part { border-top: 1px solid var(--rule); margin-top: 40px; padding-top: 34px; }
+  .modepick { border: 0; padding: 0; margin: 0 0 6px; }
+  .modepick .opt { border: 1.5px solid var(--rule-strong); padding: 0; margin: 0 0 12px; position: relative; }
+  .modepick .opt input { position: absolute; left: 18px; top: 23px; margin: 0; width: 20px; height: 20px; accent-color: var(--accent); }
+  .modepick .opt label { cursor: pointer; padding: 17px 18px 17px 54px; width: 100%; }
+  .modepick label strong { display: block; font-size: 20px; line-height: 1.35; text-wrap: balance; }
+  .modepick label span { font-size: 16px; line-height: 1.55; margin-top: 3px; }
+  .modepick .opt:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .modepick[data-missing="yes"] .opt { border-color: #8A3F35; }
+  .pick-first { color: #8A3F35; font-weight: 700; margin: 0 0 6px; }
+  .field label { font-size: 13px; }
+  .field input[type="text"], .field input[type="email"] { font-size: 18px; padding: 13px 14px; }
+  .consent { font-size: 16px; line-height: 1.6; margin: 6px 0 20px; }
+  .consent input { width: 20px; height: 20px; margin-top: 3px; }
+  button.btn { font-size: 15px; padding: 16px 28px; }
+  .fineprint { font-size: 15.5px; }
+  ol.three { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  ol.three li { border-top: 2px solid var(--accent); padding-top: 11px; }
+  ol.three .n { display: block; margin-bottom: 7px; font-family: "IBM Plex Mono", "Courier New", monospace; font-size: 12px; letter-spacing: .1em; color: var(--accent); }
+  footer { font-size: 12.5px; line-height: 1.7; }
+  footer p { flex-basis: 100%; margin: 0; }
+  @media (max-width: 620px) { ol.three { grid-template-columns: 1fr; } button.btn { width: 100%; } }
 </style>
 </head>
 <body>
@@ -203,40 +229,26 @@
 <div class="sheet">
   <header class="letterhead">
     <a class="name" href="index.html">Appraisal Partners</a>
-    <span class="cred">Secure report request</span>
     <nav class="nav" aria-label="Primary">
-      <a href="uad36.html">UAD 3.6</a>
-      <a href="convert.html">Convert</a>
-      <a href="software.html">Self-service</a>
-      <a href="how-it-works.html">How it works</a>
-      <a href="how-it-works.html#pricing">Pricing</a>
-      <a href="technology.html">Behind the desk</a>
-      <a href="portrait.html">The portrait</a>
-      <a href="story.html">Four appraisers</a>
       <a href="about.html">About us</a>
-      <a href="faq.html">FAQ</a>
-      <a href="contact.html">Contact</a>
-      <a href="start.html">Start with one report</a>
+      <a href="faq.html">Questions</a>
+      <a href="tel:+14692968726">(469) 296-8726</a>
     </nav>
   </header>
 
   <main id="main" tabindex="-1">
-
-  <h1>Tell us what you need.</h1>
-  <p class="lede">Choose a free UAD 3.6 tryout or a live order. This first step collects no property address, borrower name or assignment documents. We email you a private link to send your files. Before you tap Start, your order&rsquo;s form shows the price and which terms apply, and a <a href="software.html">self-service</a> order says so.</p>
-
-  <fieldset class="modepick">
-    <legend>Choose one</legend>
-    <div class="opt"><input type="radio" id="m-trial" name="ordermode" value="Free trial on a past assignment" checked><label for="m-trial"><strong>Free UAD 3.6 tryout</strong><span>Use a completed estate, divorce, private-party or other assignment you are allowed to share. No live client, deadline or charge.</span></label></div>
-    <div class="opt"><input type="radio" id="m-live" name="ordermode" value="Live UAD 3.6 order"><label for="m-live"><strong>Live UAD 3.6 order</strong><span>Need help on a current order? Start here. You do not need to try us first.</span></label></div>
+  <h1 class="ask">What are you sending?</h1>
+  <fieldset class="modepick" id="modepick" aria-describedby="pick-first">
+    <div class="opt"><input type="radio" id="m-trial" name="ordermode" value="Free trial on a past assignment"><label for="m-trial"><strong>An old report, to try us free</strong><span>One you&rsquo;re allowed to share. One free try each.</span></label></div>
+    <div class="opt"><input type="radio" id="m-live" name="ordermode" value="Live UAD 3.6 order"><label for="m-live"><strong>A live order</strong><span>$55 if you finished it on UAD&nbsp;2.6, for homes in Texas and Illinois. $85 from scratch, Texas only.</span></label></div>
   </fieldset>
-  <p class="human-help">Questions? Text, call or email Matt any day of the week at <a href="tel:+14692968726">(469) 296-8726</a>.</p>
+  <p class="pick-first" id="pick-first" role="alert" hidden>Pick one of these two first.</p>
 
-  <form id="startform" action="start.html" method="post">
+  <form id="startform" action="start.html" method="post" novalidate>
     <noscript>
       <div class="note">
-        <p><strong>JavaScript is off, so this form will not send.</strong></p>
-        <p>Nothing has been submitted. Email <a href="mailto:mrr@appraisalpartners.net?subject=Free%20past-report%20trial">mrr@appraisalpartners.net</a> with the subject &ldquo;Free past-report trial&rdquo; instead.</p>
+        <p><strong>This form needs JavaScript, and it&rsquo;s off in your browser.</strong></p>
+        <p>Nothing was sent. Email <a href="mailto:mrr@appraisalpartners.net?subject=Send%20a%20report">mrr@appraisalpartners.net</a> instead.</p>
       </div>
     </noscript>
     <div class="honeypot" aria-hidden="true">
@@ -245,132 +257,64 @@
     </div>
     <input type="hidden" id="f-form-version" name="form_version" value="ap-intake-v1">
     <input type="hidden" id="f-trial-consent-version" name="trial_consent_version" value="trial-authority-2026-08-30">
-    <input type="hidden" id="f-sms-consent-version" name="sms_consent_version" value="sms-transactional-2026-08-30">
     <input type="hidden" id="f-consent-source" name="consent_source" value="https://appraisalpartners.net/start.html">
     <input type="hidden" id="f-request-id" name="request_id" value="">
     <input type="hidden" id="f-started-at" name="started_at" value="">
-    <input type="hidden" id="f-ordermode" name="ordermode" value="Free trial on a past assignment">
-    <h2 class="form-heading">About you</h2>
-    <div class="grid2">
+    <input type="hidden" id="f-ordermode" name="ordermode" value="">
+    <input type="hidden" name="software" value="Not asked">
+    <input type="hidden" name="scenario" value="full-interior">
+    <input type="hidden" name="datalane" value="My data and comps">
+    <input type="hidden" name="compdir" value="Use my comps">
+    <input type="hidden" name="format" value="Editable working file">
+    <input type="hidden" name="notify-email" value="on">
+    <div class="part">
+      <h2 class="ask">Who are you?</h2>
       <div class="field">
         <label for="f-name">Your name</label>
         <input type="text" id="f-name" name="name" autocomplete="name" maxlength="100" required>
       </div>
-      <div class="field">
-        <label for="f-license">License # and state</label>
-        <input type="text" id="f-license" name="license" maxlength="80" placeholder="e.g. TX 1234567-CR">
-      </div>
-      <div class="field">
-        <label for="f-email">Email</label>
-        <input type="email" id="f-email" name="email" autocomplete="email" maxlength="254" required>
-      </div>
-      <div class="field">
-        <label for="f-software">Your report software &amp; version</label>
-        <input type="text" id="f-software" name="software" maxlength="100" placeholder="Your current UAD 3.6 report software" required>
-        <p class="hint">We confirm the working-file format and delivery route before acceptance.</p>
+      <div class="grid2">
+        <div class="field">
+          <label for="f-email">Email</label>
+          <input type="email" id="f-email" name="email" autocomplete="email" maxlength="254" required>
+        </div>
+        <div class="field">
+          <label for="f-license">License # and state</label>
+          <input type="text" id="f-license" name="license" maxlength="80">
+        </div>
       </div>
     </div>
 
-    <h2 class="form-heading">The assignment</h2>
-    <div class="field">
-      <label for="f-scenario">What kind of assignment?</label>
-      <select id="f-scenario" name="scenario">
-        <option value="full-interior">Full interior inspection (I walked the property)</option>
-        <option value="exterior">Exterior-only</option>
-        <option value="desktop">Desktop / data-supplied</option>
-        <option value="rental">Rental income needed (rent schedule or income addendum)</option>
-      </select>
-          </div>
-
-    <fieldset hidden>
-      <legend>How much should we handle?</legend>
-      <div class="opt"><input type="radio" id="d-mine" name="datalane" value="My data and comps" checked><label class="choice-label" for="d-mine"><strong>Use my data &amp; comps</strong><span>You complete the report from my inspection material, subject data, comp set &amp; direction.</span></label></div>
-    </fieldset>
-
-    <details class="optional">
-      <summary>Report preferences (optional)</summary>
-      <fieldset>
-        <legend>Comp direction</legend>
-        <div class="opt"><input type="radio" id="c-mine" name="compdir" value="Use my comps" checked><label for="c-mine">Use my comps</label></div>
-        <div class="opt"><input type="radio" id="c-proceed" name="compdir" value="Prepare candidates and proceed"><label for="c-proceed">Pick them for me</label></div>
-        <div class="opt"><input type="radio" id="c-memo" name="compdir" value="Candidate memo before the grid"><label for="c-memo">Send me candidates to confirm</label></div>
-      </fieldset>
-      <fieldset>
-        <legend>Return format</legend>
-        <div class="opt"><input type="radio" id="fmt-zap" name="format" value="Editable working file" checked><label for="fmt-zap">Raw file (opens clean in your report software)</label></div>
-        <div class="opt"><input type="radio" id="fmt-zip" name="format" value="XML/PDF package"><label for="fmt-zip">UAD 3.6 XML, PDF &amp; exhibits package (.ZIP)</label></div>
-        <div class="opt"><input type="radio" id="fmt-unsure" name="format" value="Not sure"><label for="fmt-unsure">Not sure, I'll decide later</label></div>
-      </fieldset>
-      <p class="hint">Skip this and we&rsquo;ll confirm it before acceptance.</p>
-    </details>
-
-    <fieldset>
-      <legend>Report updates</legend>
-      <p class="hint">Every accepted report gets a private tracker. Select how you want later report milestones sent.</p>
-      <div class="notify-toggle">
-        <input type="checkbox" id="n-email" name="notify-email" checked>
-        <label for="n-email"><strong>Email updates</strong><span>Private order thread &amp; report milestones.</span></label>
-      </div>
-      <div class="notify-toggle">
-        <input type="checkbox" id="n-text" name="notify-text">
-        <label for="n-text"><strong>Text updates</strong><span>Report milestones only. Never marketing.</span></label>
-      </div>
-      <p class="hint">Turn both off to use the tracker only.</p>
-    </fieldset>
-
-    <div id="text-update-fields" hidden>
-      <div class="field">
-        <label for="f-mobile">Mobile number for order texts</label>
-        <input type="tel" id="f-mobile" name="mobile" autocomplete="tel" inputmode="tel" maxlength="30" aria-describedby="sms-details">
-        <p class="hint" id="sms-details">These transactional updates follow the order milestones you selected. Your number and consent stay in the private request record and never go in the status-page data.</p>
-      </div>
-      <div class="consent">
-        <input type="checkbox" id="f-sms-consent" name="sms_consent" value="yes">
-        <label for="f-sms-consent">I agree to receive transactional text messages from Appraisal Partners at the mobile number above about my trial or orders. No marketing messages. Message and data rates may apply. Reply STOP to opt out. Consent is not a condition of purchase.</label>
-      </div>
-    </div>
-
-    <div class="consent" id="consent-trial">
-      <input type="checkbox" id="f-permission" name="trial_authority_consent" value="yes" required>
+    <div class="consent" id="consent-trial" hidden>
+      <input type="checkbox" id="f-permission" name="trial_authority_consent" value="yes">
       <label for="f-permission">This is a closed prior assignment, not live client work. I have reviewed the engagement restrictions and have actual authority and client permission to share it for this trial. It will not be signed, delivered, or relied on.</label>
-      <p class="hint">The trial and any later order run under the terms your order&rsquo;s form names: the <a href="terms.html">Service Terms</a> for the reviewed service, or the <a href="terms-software.html">Software Terms</a> for self-service.</p>
     </div>
     <div class="consent" id="consent-live" hidden>
       <input type="checkbox" id="f-live-permission" name="live_authority_consent" value="yes">
       <label for="f-live-permission">I am the signing appraiser on this assignment. My client and engagement permit outside production assistance, and I will make every final appraisal decision, sign and deliver the report myself.</label>
-      <p class="hint">Nothing enters production until we confirm scope and price in writing, and you accept. Live orders run under the terms your order&rsquo;s form names: the <a href="terms.html">Service Terms</a> for the reviewed service, or the <a href="terms-software.html">Software Terms</a> for self-service.</p>
     </div>
 
-    <button class="btn" id="submit-intake" type="submit" disabled>Submit free tryout request</button>
-    <div class="form-result" id="intake-result" role="status" aria-live="polite" hidden></div>
-    <p class="fineprint">This submits the request only, not the assignment documents. Uploading through your private link authorizes storage for intake; it does not start production. One free tryout per appraiser or firm, subject to scope &amp; capacity. Prefer email? <a id="email-fallback" href="mailto:mrr@appraisalpartners.net?subject=Free%20past-report%20trial">mrr@appraisalpartners.net</a>.</p>
+    <button class="btn" id="submit-intake" type="submit" disabled>Send my request</button>
+    <div class="form-result" id="intake-result" role="status" aria-live="polite" tabindex="-1" hidden></div>
+    <p class="fineprint">Rather email? <a id="email-fallback" href="mailto:mrr@appraisalpartners.net?subject=Send%20a%20report">mrr@appraisalpartners.net</a>. Rather talk? <a href="tel:+14692968726">(469) 296-8726</a>.</p>
   </form>
 
-  <section id="next">
-    <h2>After you submit</h2>
-    <ol class="steps">
-      <li><span class="n">1.</span><span><strong>We email you a private upload link.</strong></span></li>
-      <li><span class="n">2.</span><span><strong>Send your files there.</strong> We check them and send your order number and Start button.</span></li>
-      <li><span class="n">3.</span><span><strong>If we can take it, we send the fee.</strong> Nothing enters production until you accept in writing. The tryout is $0.</span></li>
+  <section id="next" class="part">
+    <h2 class="ask">What happens next?</h2>
+    <ol class="three">
+      <li><span class="n">01</span>We email you a private link.</li>
+      <li><span class="n">02</span>You upload your report there.</li>
+      <li><span class="n">03</span>You see the price and the terms, then tap Start. Nothing begins until you do.</li>
     </ol>
   </section>
-
-
-
-  <div class="note">
-    <p><strong>Want to look around first?</strong> View the <a href="uad36-work-sample.pdf">sample UAD 3.6 report</a> or the <a href="status.html#v1.l9PPZzbtmScG8iP6ch64ng.l6H5EsjQ2qPYGuai4s-4m_LYGjjK3rGZU4pJl8zNJTA">live tracking demo</a>.</p>
-  </div>
   </main>
 
   <footer>
-    <span>TX #1361115-CR &middot; CO #CR200002387</span>
-    <span><a href="index.html">Appraisal Partners of Texas, Inc.</a></span>
-    <span><a href="how-it-works.html">How it works</a>
-      <a href="how-it-works.html#pricing">Pricing</a></span>
-    <span><a href="terms.html">Service Terms</a></span>
-    <span>Self-service: M ROTH SOFTWARE CONSULTING LLC &middot; <a href="terms-software.html">Software Terms</a></span>
-    <address class="postal-address">Business mail: 10900 Research Blvd, Suite 160C &middot; Austin, TX 78759</address>
+    <p><a href="convert.html">More on converting</a> &middot; <a href="uad36.html">About UAD&nbsp;3.6</a> &middot; <a href="how-it-works.html#pricing">Prices</a> &middot; <a href="software.html">Self-service</a></p>
+    <p>Appraisal Partners of Texas, Inc. &middot; <a href="terms.html">Service Terms</a><br>Software by M ROTH SOFTWARE CONSULTING LLC &middot; <a href="terms-software.html">Software Terms</a></p>
+    <address class="postal-address">10900 Research Blvd, Suite 160C, Austin, TX 78759</address>
   </footer>
+
 </div>
 
 <script>
@@ -379,10 +323,8 @@
   var submitButton = document.getElementById('submit-intake');
   var result = document.getElementById('intake-result');
   var emailFallback = document.getElementById('email-fallback');
-  var sel = document.getElementById('f-scenario');
-  var textUpdateFields = document.getElementById('text-update-fields');
-  var mobile = document.getElementById('f-mobile');
-  var smsConsent = document.getElementById('f-sms-consent');
+  var modeBox = document.getElementById('modepick');
+  var pickFirst = document.getElementById('pick-first');
   var modeInputs = document.querySelectorAll('input[name="ordermode"]');
   var trialConsent = document.getElementById('consent-trial');
   var liveConsent = document.getElementById('consent-live');
@@ -390,47 +332,21 @@
   var liveBox = document.getElementById('f-live-permission');
   var orderModeField = document.getElementById('f-ordermode');
   function isLive() { return document.getElementById('m-live').checked; }
+  function isTrial() { return document.getElementById('m-trial').checked; }
   function showMode() {
-    var live = isLive();
-    orderModeField.value = live ? 'Live UAD 3.6 order' : 'Free trial on a past assignment';
-    trialConsent.hidden = live; liveConsent.hidden = !live;
-    trialBox.required = !live; liveBox.required = live;
-    if (live) { trialBox.checked = false; } else { liveBox.checked = false; }
-    submitButton.textContent = live ? 'Submit live order request' : 'Submit free tryout request';
+    var live = isLive(), trial = isTrial();
+    orderModeField.value = live ? 'Live UAD 3.6 order' : trial ? 'Free trial on a past assignment' : '';
+    trialConsent.hidden = !trial; liveConsent.hidden = !live;
+    trialBox.required = trial; liveBox.required = live;
+    if (!trial) trialBox.checked = false;
+    if (!live) liveBox.checked = false;
+    if (live || trial) { pickFirst.hidden = true; modeBox.removeAttribute('data-missing'); }
   }
+  // The home page can open this page with the right choice already made.
+  if (window.location.hash === '#live') document.getElementById('m-live').checked = true;
+  if (window.location.hash === '#free') document.getElementById('m-trial').checked = true;
   for (var mi = 0; mi < modeInputs.length; mi += 1) modeInputs[mi].addEventListener('change', showMode);
   showMode();
-
-  function r(name) {
-    var el = document.querySelector('input[name="' + name + '"]:checked');
-    return el ? el.value : '';
-  }
-  function emailUpdatesSelected() {
-    var el = document.getElementById('n-email');
-    return !!(el && el.checked);
-  }
-  function textUpdatesSelected() {
-    var el = document.getElementById('n-text');
-    return !!(el && el.checked);
-  }
-  function notificationPreferenceLabel() {
-    var e = emailUpdatesSelected(), t = textUpdatesSelected();
-    if (e && t) return 'Email & text';
-    if (e) return 'Email only';
-    if (t) return 'Text only';
-    return 'Status page only';
-  }
-  function showTextUpdateFields() {
-    var selected = textUpdatesSelected();
-    textUpdateFields.hidden = !selected;
-    mobile.required = selected;
-    smsConsent.required = selected;
-  }
-  var notificationOptions = document.querySelectorAll('#n-email, #n-text');
-  for (var i = 0; i < notificationOptions.length; i++) {
-    notificationOptions[i].addEventListener('change', showTextUpdateFields);
-  }
-  showTextUpdateFields();
 
   function requestId() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -449,8 +365,6 @@
   }
 
   function preparedEmailHref() {
-    var notificationPreference = notificationPreferenceLabel();
-    var includesText = textUpdatesSelected();
     var id = v('f-request-id');
     var lines = [
       isLive() ? 'Live UAD 3.6 order request' : 'Free prior-assignment trial request',
@@ -459,17 +373,7 @@
       'Name: ' + v('f-name'),
       'License: ' + v('f-license'),
       'Email: ' + v('f-email'),
-      'Software: ' + v('f-software'),
-      'Request type: ' + r('ordermode'),
-      'Assignment type: ' + sel.options[sel.selectedIndex].text,
-      'Trial scope: ' + r('datalane'),
-      'Comps: ' + r('compdir'),
-      'Working format: ' + r('format'),
-      'Updates: ' + notificationPreference,
-      'Mobile: ' + (includesText ? v('f-mobile') : 'not provided'),
-      'SMS consent: ' + (includesText && smsConsent.checked
-        ? 'Yes (' + v('f-sms-consent-version') + '): transactional trial and order updates only; no marketing messages; message and data rates may apply; reply STOP to opt out; consent is not a condition of purchase.'
-        : 'Not requested'),
+      'Request type: ' + orderModeField.value,
       '',
       (isLive()
         ? 'Live order authority consent: I am the signing appraiser on this assignment. My client and engagement permit outside production assistance, and I will make every final appraisal decision, sign and deliver the report myself.'
@@ -511,7 +415,6 @@
     if (data.ok) {
       form.reset();
       showMode();
-      showTextUpdateFields();
       submitButton.textContent = 'Request received';
       submitButton.disabled = true;
       showResult('success', '<p><strong>Your request was received.</strong></p><p>We&rsquo;ll email you a private link to send your files. No attachments needed.</p>');
@@ -523,12 +426,16 @@
   document.getElementById('f-request-id').value = requestId();
   document.getElementById('f-started-at').value = String(Date.now());
   submitButton.disabled = false;
-  if (!allowedEndpoint) submitButton.textContent = 'Prepare free tryout request';
 
   form.addEventListener('submit', function (e) {
     var trap = document.getElementById('f-apx-verify');
     if (trap) trap.value = '';
     e.preventDefault();
+    if (!isLive() && !isTrial()) {
+      pickFirst.hidden = false; modeBox.setAttribute('data-missing', 'yes');
+      modeBox.scrollIntoView({ block: 'center' }); document.getElementById('m-trial').focus({ preventScroll: true });
+      return;
+    }
     if (!form.reportValidity()) return;
     emailFallback.href = preparedEmailHref();
 
