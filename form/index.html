@@ -6325,7 +6325,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       outboxDrop(item); delete rgBusy[key]; rgWant = "";
       if (e && e.code === "review_changed") { if (e.form) refresh(e.form); if (e.saved) apply(e.saved); banner("Your report changed. Read the new version first.", "warn"); }
       else if (e && e.code === "unknown") { closed(); return; }
-      else rgBad[key] = key === "open" ? "Not saved. Open your report again." : "Not saved. Tap Approve again.";
+      else { rgBad[key] = key === "open" ? "Not saved. Open your report again." : "Not saved. Tap Approve again."; if (key === "open") rgLost = { how: tap.how, review: review }; }
       paintStatus();
     });
   }
@@ -6334,6 +6334,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (!online) { rgWant = how; return; }
     rgWant = ""; rgSend("open", { kind: "open", how: how });
   }
+  var rgLost = null;   // his open that did not save (the phone left the page mid-save), and the print it was on: send it once more when he is back, on that print only
+  function rgAgain() {
+    var lost = rgLost; if (!lost || document.visibilityState === "hidden" || !online) return;
+    rgLost = null; delete rgBad.open;
+    if ((D.review || {}).id !== lost.review) { paintGroups(); return; }   // republished while he was away: he never opened the new print, so nothing is sent
+    rgOpened(lost.how);
+  }
+  document.addEventListener("visibilitychange", rgAgain); window.addEventListener("online", rgAgain); window.addEventListener("pageshow", rgAgain);
   document.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("a[href], #pv-host button, #pv-host img") : null, id = rgOn() && reportPdfId(D.report_pdf);
     if (!a || !id) return;
