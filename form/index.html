@@ -6256,6 +6256,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   }
   function rgOn() { return !!rgBound() && signoff() && reviewReady() && !signedOff(); }
   function rgMe() { return !rgNoTag && /^[a-f0-9]{64}$/.test(R) ? R : "no tag"; }
+  function stdPlainLink() { return !OWN_LINK && !rgStaff() && rgMe() === "no tag"; }   // a conversion's items are saved only from his own link: say so before he taps, never after. A new-style link (aap2-) is his own by itself
   function rgState(f, saved) {   // Code.gs reviewGroupState_, for this link
     var g = rgBound(f), r = f.review, me = rgMe(), last = {}, out = { opened: "", at: {}, open: [] };
     ((saved || {}).history || []).forEach(function (e) {
@@ -6385,7 +6386,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return blank.length === 1 ? "Answer first: " + blank[0].text.replace(/^FHA:\s*/, "").replace(/([.?!]).*$/, "$1").replace(/[.?!]$/, "") + "." : "Answer first: the " + blank.length + " questions above.";
   }
   function stdItem(it, i, s) {   // one conversion item: its list, Approve, Change
-    var changed = (s.change || {})[it.id], at = s.at[it.id], off = rgStuck() || !s.opened || !signerDigest || !!signerSending;
+    var changed = (s.change || {})[it.id], at = s.at[it.id], off = rgStuck() || !s.opened || !signerDigest || !!signerSending || stdPlainLink();
     var row = el("section", { cls: "rg-group", "data-group": it.id }, [el("h3", null, [el("span", { text: (i + 1) + ". " + (it.kind === "translation" ? "Your calls" : it.kind === "high-risk" ? "Your call" : "New call") }), el("span", { cls: "rg-state" + (at ? " ok" : changed ? " mark" : ""), text: at ? "Approved ✓ " + when(at) : changed ? "Marked for change" : "Not approved yet" })]), el("p", { text: it.text }), (s.carried || {})[it.id] ? el("p", { cls: "note", text: "No change since your last look." }) : null]);
     addItemList(row, it);
     function tap(choice) {
@@ -6619,7 +6620,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (!on) { if (card) card.remove(); return; }
     var g = rgBound(), s = rgState(D, state), m = rgMarks(), marks = {}, edits = {};
     rgParts().forEach(function (p) { var rows = m.rows[p.id] || {}; marks[p.id] = Object.keys(rows).map(function (k) { return [k, rows[k].pick, !!String(rows[k].note || "").trim()]; }); edits[p.id] = !!m.edit[p.id]; });
-    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), rgAsks().length, rgOne() ? [D.public_note, !!m.edit.all, rgOneBoxes().map(function (k) { return [k, !!rgOneTyped(k)]; }), rgOneAsks().map(function (q) { return [q.text, state.answers["q_" + q.id] || ""]; })] : 0, std() ? [signerSending, signerError, !!signerDigest, stdQuestions().map(function (q) { return state.answers["q_" + q.id] || ""; })] : 0, O.payment_due || "", payLater(), roundsUsed(), rgAll]);
+    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), rgAsks().length, rgOne() ? [D.public_note, !!m.edit.all, rgOneBoxes().map(function (k) { return [k, !!rgOneTyped(k)]; }), rgOneAsks().map(function (q) { return [q.text, state.answers["q_" + q.id] || ""]; })] : 0, std() ? [signerSending, signerError, !!signerDigest, stdPlainLink(), stdQuestions().map(function (q) { return state.answers["q_" + q.id] || ""; })] : 0, O.payment_due || "", payLater(), roundsUsed(), rgAll]);
     if (card && card.getAttribute("data-shown") === key) return;
     if (!card) { card = el("section", { cls: "card", id: "rg-card", "aria-labelledby": "rg-title" }); (rgOne() ? $("returned-intro") : $("report")).after(card); }
     var at = document.activeElement, focus = at && card.contains(at) ? at.getAttribute("data-rg") : null, sel = focus && typeof at.selectionStart === "number" ? [at.selectionStart, at.selectionEnd] : null;
@@ -6633,6 +6634,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : (rgOne() ? "Open it first. Then Approve turns on." : "Open it first. Then the Approve buttons turn on.")) })
     ]));
     if (g.conversion) {
+      if (stdPlainLink()) card.appendChild(el("p", { cls: "rg-line rg-bad", id: "rg-plain", role: "status", text: "To approve this report, open it from the button in our email. Your Approve buttons work from there." }));
       stdAskRows(card);
       g.risks.forEach(function (it, i) { card.appendChild(stdItem(it, i, s)); });
       card.appendChild(stdFinal(g, s));
