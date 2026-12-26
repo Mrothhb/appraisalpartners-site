@@ -328,7 +328,7 @@
 
   function formAttachmentCode(href) {
     if (typeof href !== 'string') return '';
-    const match = /^https:\/\/appraisalpartners\.net\/form\/\?t=([A-Za-z0-9_-]{32,64})(?:&r=[a-f0-9]{64})?$/.exec(href);
+    const match = /^https:\/\/appraisalpartners\.net\/form\/(?:\?|#(?=t=aap2-))t=([A-Za-z0-9_-]{32,64})(?:&r=[a-f0-9]{64})?$/.exec(href);
     return match && match[0] === href ? match[1] : '';
   }
   function formAttachmentLink(href) {
