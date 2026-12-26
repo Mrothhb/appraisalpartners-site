@@ -6256,7 +6256,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   }
   function rgOn() { return !!rgBound() && signoff() && reviewReady() && !signedOff(); }
   function rgMe() { return !rgNoTag && /^[a-f0-9]{64}$/.test(R) ? R : "no tag"; }
-  function stdPlainLink() { return !OWN_LINK && !rgStaff() && rgMe() === "no tag"; }   // a conversion's items are saved only from his own link: say so before he taps, never after. A new-style link (aap2-) is his own by itself
+  function stdPlainLink() { return !rgStaff() && rgMe() === "no tag"; }   // a conversion's items are saved only from a link that carries his own tag (r=), old style or new (aap2-): say so before he taps, never after
   function rgState(f, saved) {   // Code.gs reviewGroupState_, for this link
     var g = rgBound(f), r = f.review, me = rgMe(), last = {}, out = { opened: "", at: {}, open: [] };
     ((saved || {}).history || []).forEach(function (e) {
@@ -6631,7 +6631,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       stdSecondLook() ? "Here is what you asked for and what changed. Approve those, then the value." : "Four short groups. Approve each one, or change some." }));
     card.appendChild(el("div", { cls: "rg-open" }, [
       el("a", { cls: "pdf-btn", id: "rg-open", href: D.report_pdf, target: "_blank", rel: "noopener", text: "Open your report", "data-rg": "open" }),
-      el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : (rgOne() ? "Open it first. Then Approve turns on." : "Open it first. Then the Approve buttons turn on.")) })
+      el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : (g.conversion && stdPlainLink() ? "" : rgOne() ? "Open it first. Then Approve turns on." : "Open it first. Then the Approve buttons turn on.")) })
     ]));
     if (g.conversion) {
       if (stdPlainLink()) card.appendChild(el("p", { cls: "rg-line rg-bad", id: "rg-plain", role: "status", text: "To approve this report, open it from the button in our email. Your Approve buttons work from there." }));
