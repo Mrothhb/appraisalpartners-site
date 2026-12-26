@@ -303,7 +303,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   var DESK = deskSign() === true;
   var SOLO = (location.hash || "").split("/")[0] === "#new";   // opened straight to New order: just the order page, no portal around it
-  var FORM = /^https:\/\/appraisalpartners\.net\/form\/\?t=([A-Za-z0-9_-]{32,64})(?:&r=([a-f0-9]{64}))?$/, ID = /^[A-Za-z0-9_-]{10,}$/;
+  var FORM = /^https:\/\/appraisalpartners\.net\/form\/(?:\?|#(?=t=aap2-))t=([A-Za-z0-9_-]{32,64})(?:&r=([a-f0-9]{64}))?$/, ID = /^[A-Za-z0-9_-]{10,}$/;
   var B = null, last = null, sentAt = 0, find = {}, status = {}, open = {}, drafts = {}, boxKey = "aap-board-outbox-" + T, agentInit = false, agentReady = false;
   function $(id) { return document.getElementById(id); }
   function h(spec, props) {
@@ -1122,7 +1122,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     if (button.matches("a.street")) {
       var meta = button.parentNode.querySelector(".meta"), flag = meta.querySelector(".new-message");
       var order = byCode(button.dataset.message), link = n && !DESK && formOf(order);
-      if (link && !flag) meta.appendChild(h("a.new-message", { href: link + "#feedback",
+      if (link && !flag) meta.appendChild(h("a.new-message", { href: link + (link.includes("#") ? "&go=" : "#") + "feedback",
         "aria-label": "New message for " + (order.street || order.order) }, "New message"));
       if (!link && flag) flag.remove();
     }
@@ -1166,7 +1166,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     var b = h(spec, { type: "button", "data-message": order || "" }, msgIcon(), "Send us a message");
     markButton(b); b.addEventListener("click", function () { 
       var link = order && formOf(byCode(order));   // an order's messages live on its form; only an order with no form link writes here
-      if (talkViewer()) talkWrite(order); else if (link) location.href = link + "#feedback"; else openMsg(order || "");
+      if (talkViewer()) talkWrite(order); else if (link) location.href = link + (link.includes("#") ? "&go=" : "#") + "feedback"; else openMsg(order || "");
     }); return b;   // a pilot board: the desk's talk, never the message box
   }
   function replyFormHref(message, scope) {
