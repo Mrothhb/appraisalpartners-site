@@ -5248,7 +5248,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (fixes.children.length) box.appendChild(el("details", { cls: "card fold" }, [el("summary", { text: "See what we fixed (" + fixed + ")" }), fixes]));
     return box;
   }
-  // A private Drive preview stays viewable during payment holds; viewer permissions prevent download, print and copy.
+  // A protected Drive preview stays viewable during payment holds; viewer permissions prevent download, print and copy.
   function sizeTotalImages() {
     document.querySelectorAll(".total-pages img").forEach(function (img) {
       var width = img.naturalWidth || Number(img.getAttribute("width"));
@@ -6385,9 +6385,22 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (!blank.length) return open.length === 1 ? "One answer above still holds this. See the line under it." : "Your answers above still hold this. See the line under each.";
     return blank.length === 1 ? "Answer first: " + blank[0].text.replace(/^FHA:\s*/, "").replace(/([.?!]).*$/, "$1").replace(/[.?!]$/, "") + "." : "Answer first: the " + blank.length + " questions above.";
   }
+  function stdHead(it) {   // a block's heading = its own first words, up to the first ": " or ". " (never the dot in "2.6"); too long or none: a plain name
+    var t = String(it.text || "").trim(), m = /^(.{2,60}?)[:.](?:\s+|$)/.exec(t);
+    if (!m) return { title: it.kind === "translation" ? "Calls we made" : it.kind === "high-risk" ? "Your call" : "New call", rest: t };
+    var rest = t.slice(m[0].length); return { title: m[1], rest: rest.charAt(0).toUpperCase() + rest.slice(1) };
+  }
+  function stdPapers() {   // lines he only reads: they are in the review's signer_review, never in its items, so no tap and no release rule waits for them
+    var p = ((D.review || {}).signer_review || {}).from_papers; if (!p || typeof p !== "object") return null;
+    function said(n) { return typeof n === "string" && !!n.trim(); }
+    var lines = (Array.isArray(p.lines) ? p.lines : []).filter(said).slice(0, 8), boxes = (Array.isArray(p.boxes) ? p.boxes : []).filter(function (b) { return b && typeof b === "object" && said(b.source); });
+    if (!lines.length && !boxes.length) return null;
+    var row = el("section", { cls: "rg-group", "data-papers": "" }, [el("h3", { text: "Things you should know" }), el("p", { text: said(p.text) ? p.text : "Nothing to approve here." }), lines.length ? el("ul", null, lines.map(function (n) { return el("li", { text: n }); })) : null]);
+    addItemList(row, { boxes: boxes }); return row;
+  }
   function stdItem(it, i, s) {   // one conversion item: its list, Approve, Change
     var changed = (s.change || {})[it.id], at = s.at[it.id], off = rgStuck() || !s.opened || !signerDigest || !!signerSending || stdPlainLink();
-    var row = el("section", { cls: "rg-group", "data-group": it.id }, [el("h3", null, [el("span", { text: (i + 1) + ". " + (it.kind === "translation" ? "Your calls" : it.kind === "high-risk" ? "Your call" : "New call") }), el("span", { cls: "rg-state" + (at ? " ok" : changed ? " mark" : ""), text: at ? "Approved ✓ " + when(at) : changed ? "Marked for change" : "Not approved yet" })]), el("p", { text: it.text }), (s.carried || {})[it.id] ? el("p", { cls: "note", text: "No change since your last look." }) : null]);
+    var row = el("section", { cls: "rg-group", "data-group": it.id }, [el("h3", null, [el("span", { text: (i + 1) + ". " + stdHead(it).title }), el("span", { cls: "rg-state" + (at ? " ok" : changed ? " mark" : ""), text: at ? "Approved ✓ " + when(at) : changed ? "Marked for change" : "Not approved yet" })]), stdHead(it).rest ? el("p", { text: stdHead(it).rest }) : null, (s.carried || {})[it.id] ? el("p", { cls: "note", text: "No change since your last look." }) : null]);
     addItemList(row, it);
     function tap(choice) {
       return function () {
@@ -6406,7 +6419,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function stdFinal(g, s) {   // a conversion's last button: the value, off until the report is open and every item is approved
     var left = g.risks.filter(function (x) { return !s.at[x.id]; }), changed = Object.keys(s.change || {}).length, yes = el("button", { type: "button", cls: "st rg-yes", text: rgBusy.value ? "Saving…" : rgFinalLabel(g), "data-rg": "value/yes" });
     yes.disabled = !rgReady(); yes.addEventListener("click", function () { setStatus("DONE"); });
-    var names = left.map(function (x) { return x.kind === "translation" ? "your calls" : x.text.replace(/[:.].*$/, "").toLowerCase(); });
+    var names = left.map(function (x) { return stdHead(x).title.replace(/^[A-Z](?=[a-z])/, function (c) { return c.toLowerCase(); }); });
     return el("div", { cls: "rg-group", "data-group": "value" }, [el("div", { cls: "rg-do" }, [yes,
       el("p", { cls: "rg-line" }, ["By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: STD_TERMS }), "."]),
       changed ? el("p", { cls: "rg-line", text: "Send your changes first." }) : left.length ? el("p", { cls: "rg-line", text: "Approve first: " + names.join(", ") + "." }) : null,
@@ -6637,6 +6650,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       if (stdPlainLink()) card.appendChild(el("p", { cls: "rg-line rg-bad", id: "rg-plain", role: "status", text: "To approve this report, open it from the button in our email. Your Approve buttons work from there." }));
       stdAskRows(card);
       g.risks.forEach(function (it, i) { card.appendChild(stdItem(it, i, s)); });
+      var papers = stdPapers(); if (papers) card.appendChild(papers);
       card.appendChild(stdFinal(g, s));
       var asked = Object.keys(s.change || {}).length;
       if (asked) {
@@ -9948,21 +9962,21 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function drawStart() {
     if (!ticket || reviewingStart) return;
     var age = Date.now() - ticket.pressed, done = !!ticket.received, code = ticket.reason;
-    var privateSend = !done && inMemory, exception = code === "permission" || code === "unknown";
-    var title = privateSend ? (attemptedInMemory ? "We couldn't save that. Please reply to our email with the word Start." :
+    var unsavedSend = !done && inMemory, exception = code === "permission" || code === "unknown";
+    var title = unsavedSend ? (attemptedInMemory ? "We couldn't save that. Please reply to our email with the word Start." :
       "Please keep this page open while we send your Start.") : code === "permission" ?
       "We need your client's OK before we start. We'll email you." : code === "unknown" ?
       "This link is no longer in use. Please open the newest email from us." : ticket.missing.length ?
       "Got it. We'll start as soon as your file arrives." : "Got it. We're starting.";
     $("start-card-title").textContent = title;
-    $("start-check").hidden = privateSend || exception;
+    $("start-check").hidden = unsavedSend || exception;
     $("start-address").textContent = [ticket.address,ticket.label].filter(Boolean).join(" · ");
-    $("start-card-line").textContent = exception || privateSend ? "" : code === "matt_hold" ?
+    $("start-card-line").textContent = exception || unsavedSend ? "" : code === "matt_hold" ?
       "This order needs a review before it can start. We're looking at this and will get back to you shortly." : code === "usage" ?
       "You're in line. We start this one when your other two finish." : ticket.missing.length ?
       ticket.missing.join("\n") : "Nothing more to do. We'll email you when it's ready.";
     $("start-card-time").textContent = ticket.expired ? "We haven't reached our office from this device. Please email desk@aandap.com." : done ? "Received " + new Date(ticket.received).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) :
-      exception || privateSend || code && code !== "busy" && code !== "unconfirmed" ? "" : age >= 300000 ?
+      exception || unsavedSend || code && code !== "busy" && code !== "unconfirmed" ? "" : age >= 300000 ?
       "We haven't reached our office from this device yet. Your Start is saved here and will send by itself. In a hurry? Email desk@aandap.com." :
       age >= 60000 ? "Still sending. Please keep this page open a moment." : "";
     document.body.classList.add("got-start"); $("start-card").hidden = false;
