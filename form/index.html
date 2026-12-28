@@ -1078,6 +1078,12 @@ body.rg-on #action > :is([data-status], #approve-all, #post-request, [data-terms
 .rg-why { font-size: 15px; color: var(--ink-2); }
 .rg-by { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--s-1) var(--s-4); margin: var(--s-2) 0 0; padding: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
 .rg-by li { display: flex; justify-content: space-between; gap: var(--s-2); }
+#rg-newer, #rg-left { overflow-wrap: anywhere; }
+#rg-newer p, #rg-left p { white-space: pre-wrap; }
+.rg-send #rg-newer { max-height: 40vh; overflow-y: auto; }
+.rg-pick { display: block; width: 100%; min-height: 44px; padding: var(--s-1) 0; text-align: left; font: inherit; color: inherit; border: 0; background: none; cursor: pointer; overflow-wrap: anywhere; }
+.rg-pick[aria-pressed="true"] { background: var(--warning-bg); }
+.rg-pick + .rg-edit textarea { overflow: auto; }
 .rg-edit { display: grid; gap: var(--s-2); margin: var(--s-3) 0 0; }
 .rg-edit textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: #fff; color: var(--ink); font: 400 16px/1.5 var(--font); resize: vertical; }
 .rg-risk { margin: var(--s-4) 0 0; padding: var(--s-4); border: 2px solid var(--warning-edge); border-radius: var(--r-2); background: var(--warning-bg); }
@@ -1431,7 +1437,7 @@ html[data-std="start"] #now { display: inline-flex !important; }
 #rate .st { width: 100%; margin: 0; } #rate .st.fill { background: var(--primary); border-color: var(--primary); color: #fff; }
 @media (max-width: 360px) { #rate .star { width: 52px; } #rate .star svg { width: 48px; height: 48px; } }
 #std-rate { display: flex; justify-content: center; margin: 0 0 var(--gap); }
-#std-rate button { min-height: 44px; font-size: 17px; }
+#std-rate button { min-height: 44px; font-size: 17px; } #std-rate .note { align-self: center; margin: 0 0 0 12px; }
 
 /* One-button mode (prefill.mode "one-button"): the same page with fewer parts on show. Each rule needs the
    data-one-button attribute, which the page sets only for that mode, so no other form is touched. */
@@ -2299,7 +2305,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         put(name, repeat && !followUp ? "" : o);
         var nudge = $("choice-nudge");
         if (nudge && state.answers[name] && box.parentNode.contains(nudge)) nudge.remove();
-        paint(state.answers[name]); changed();
+        paint(state.answers[name]); if (!stdAnswer(name)) changed();
       });
       btns.push(b); box.appendChild(b);
     });
@@ -6193,7 +6199,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       link = el("p", { id: "std-rate" }, [el("button", { type: "button", cls: "link-inline", text: "Rate this report" })]);
       link.firstChild.addEventListener("click", function () { if (rateAllowed()) rateOpen(); });
     }
-    if ($("returned-intro").nextElementSibling !== link) $("returned-intro").after(link);
+    if ($("returned-intro").nextElementSibling !== link) $("returned-intro").after(link); rateLine();
   }
   function ratePaint(n) {
     $("rate-stars").querySelectorAll(".star").forEach(function (b, i) { if (i < n) b.setAttribute("data-on", ""); else b.removeAttribute("data-on"); b.setAttribute("aria-pressed", String(i + 1 === n)); });
@@ -6201,9 +6207,49 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     $("rate-box").hidden = $("rate-send").hidden = !n;
     $("rate-label").textContent = n === 5 ? "What did you like?" : "What would have made it a 5?";
   }
+  // On a conversion the words he writes here stay on this device, by order and print, until they have arrived: closing the box or the page, or a bad connection, loses none of them.
+  var rateHeld = {}, rateBusy = "", RATE_NOTE = $("rate-box").querySelector(".rate-note"), RATE_NOTE_WORDS = RATE_NOTE.textContent;
+  function rateKey() { return "aap-rate-" + T + "-" + ((D.review || {}).id || ""); }
+  function rateDraft(key) {
+    var d = rateHeld[key], was = rated();
+    if (!d) try { d = JSON.parse(localStorage.getItem(key)); } catch (e) { d = null; }
+    if (!d || typeof d.note !== "string" || !d.note.trim()) return null;
+    if (key === rateKey() && was && was.note === d.note.trim() && rateBusy !== key) { rateKeep(key, null); return null; }   // it arrived after all
+    return d;
+  }
+  function rateKeep(key, d) {
+    if (d) rateHeld[key] = d; else delete rateHeld[key];
+    try { if (d) localStorage.setItem(key, JSON.stringify(d)); else localStorage.removeItem(key); } catch (e) {}   // a browser that keeps nothing: this page still has them
+  }
+  function rateLine() {   // under his words and beside the link: what became of them
+    if (!stdConversion()) return;
+    var key = rateKey(), d = rateDraft(key), busy = rateBusy === key, bad = !busy && d && d.bad ? "Not sent. Try again." : "", link = $("std-rate"), at = link && link.querySelector(".note");
+    RATE_NOTE.textContent = busy ? "Sending…" : bad || RATE_NOTE_WORDS; $("rate-send").disabled = busy;
+    if (at && !bad) at.remove();
+    if (link && bad && !at) link.appendChild(el("span", { cls: "note", role: "status", text: " " + bad }));
+  }
+  $("rate-text").addEventListener("input", function () {
+    if (!stdConversion() || !rateAllowed()) return;
+    var key = rateKey(), was = rateDraft(key);
+    rateKeep(key, this.value.trim() ? { note: this.value, stars: rateStars(), bad: !!(was && was.bad) } : null); rateLine();
+  });
+  function rateStars() { return $("rate-stars").querySelectorAll("[data-on]").length; }
+  function rateSendKept(n, note) {
+    var key = rateKey(), was = rated();
+    if (rateBusy) return;
+    function over(ok) {
+      var d = rateDraft(key); rateBusy = "";
+      if (d && ok && d.note.trim() === note) rateKeep(key, null); else if (d) rateKeep(key, { note: d.note, stars: d.stars, bad: !ok });
+      rateLine();
+      if (ok && !$("rate").hidden && rateKey() === key && $("rate-text").value.trim() === note) rateDone();
+    }
+    rateKeep(key, { note: $("rate-text").value, stars: n, bad: false }); rateBusy = key; rateLine();
+    if (was && was.note === note && was.stars === n) { over(true); return; }   // the first Send arrived, only its answer was lost
+    stdTap("rating", { rating: { review_id: (D.review || {}).id || "", stars: n, note: note } }).then(function () { over(true); }, function () { over(false); });
+  }
   function rateOpen() {
-    var was = rated(); rateOpenNow = true;
-    ratePaint(was ? was.stars : 0); $("rate-text").value = was && was.note || ""; $("rate-thanks").hidden = true; $("rate-no").textContent = "Not now";
+    var was = stdConversion() && rateDraft(rateKey()) || rated(); rateOpenNow = true;
+    ratePaint(was ? was.stars : 0); $("rate-text").value = was && was.note || ""; $("rate-thanks").hidden = true; $("rate-no").textContent = "Not now"; rateLine();
     $("rate").hidden = false; document.querySelector(".wrap").inert = true; $("rate-stars").querySelector(".star").focus();
   }
   function rateClose() { if ($("rate").hidden) return; $("rate").hidden = true; rateOpenNow = false; if (!document.querySelector(".pop:not([hidden])")) document.querySelector(".wrap").inert = false; }
@@ -6215,15 +6261,17 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function rateSend(n, note) { stdTap("rating", { rating: { review_id: (D.review || {}).id || "", stars: n, note: note } }).catch(function () {}); }
   for (var starN = 1; starN <= 5; starN++) (function (n) {
     var b = el("button", { type: "button", cls: "star", "aria-label": n + (n === 1 ? " star" : " stars"), "aria-pressed": "false" });
-    b.innerHTML = STAR; b.addEventListener("click", function () { ratePaint(n); $("rate-thanks").hidden = true; rateSend(n, ""); });
+    b.innerHTML = STAR; b.addEventListener("click", function () { ratePaint(n); $("rate-thanks").hidden = true; rateSend(n, ""); var d = stdConversion() && rateDraft(rateKey()); if (d) rateKeep(rateKey(), { note: d.note, stars: n, bad: d.bad }); });
     $("rate-stars").appendChild(b);
   })(starN);
   $("rate-send").addEventListener("click", function () {
     var n = $("rate-stars").querySelectorAll("[data-on]").length, note = $("rate-text").value.trim();
     if (!n) return;
+    if (note && stdConversion()) { rateSendKept(n, note); return; }   // Thanks only once it has arrived
     if (note) rateSend(n, note);
-    $("rate-box").hidden = $("rate-send").hidden = true; $("rate-thanks").hidden = false; $("rate-no").textContent = "Close"; $("rate-no").focus();
+    rateDone();
   });
+  function rateDone() { $("rate-box").hidden = $("rate-send").hidden = true; $("rate-thanks").hidden = false; $("rate-no").textContent = "Close"; $("rate-no").focus(); }
   $("rate-no").addEventListener("click", rateClose);
   $("rate").addEventListener("click", function (e) { if (e.target === this) rateClose(); });
   $("rate").addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); rateClose(); } });
@@ -6248,6 +6296,117 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return (f || customerReturned()) && g && g.v === 1 && Array.isArray(g.groups) && (g.groups.length === 4 || g.kind === "setup" && g.groups.length > 0 && g.groups.length < 3) && Array.isArray(g.risks) && g.digests && g.pdf_sha256 ? g : null;
   }
   // A conversion's items in the same shape: each item is its own Approve, then the value. Their taps are the signed item taps.
+  var STD_WORDS = {
+    none: "You haven't asked us to change anything.",
+    change: "We have your change:",
+    changes: "We have your {n} changes:",
+    message: "We have your message:",
+    silent: "You tapped Change here but didn't say what. Mark the line, or approve it.",
+    cancelled: "You cancelled your change. Approve it, or mark a line.",
+    checking: "Checking what we have from you.",
+    offline: "No connection right now. Keep this page open, we'll try again.",
+    moved: "Something new came in. Please look at it, then approve.",
+    rating: "In your report: {rating}."
+  };
+  var stdLast, stdDown = false, stdDeviceId, stdEntries = {}, stdStored;
+  function stdReview() { return stdConversion() && customerReturned() && D.review && D.review.conversion && Array.isArray(D.review.items) && !rgStaff(); }
+  function stdDevice() {
+    try { stdDeviceId = stdDeviceId || localStorage.getItem("aap-device"); } catch (e) {}
+    if (!/^[a-z]{8}$/.test(stdDeviceId || "")) {
+      stdDeviceId = Array.from({ length: 8 }, function () { return String.fromCharCode(97 + Math.floor(Math.random() * 26)); }).join("");
+      try { localStorage.setItem("aap-device", stdDeviceId); } catch (e) {}
+    }
+    return stdDeviceId;
+  }
+  function stdDevices(r, saved) {
+    var mine = "_d" + stdDevice(), here = false, other = false;
+    function see(id, e) {
+      if (!e || (e.review_id ? e.review_id !== r.id : !(Date.parse(e.at) >= Date.parse(r.at))) || !/_d[a-z]{8}$/.test(id)) return;
+      if (!id.endsWith(mine)) other = true;
+      else if (e.event === "report_open") here = true;
+    }
+    Object.entries(saved.action_receipts || {}).forEach(function (pair) { see(pair[0], pair[1]); });
+    (saved.history || []).forEach(function (e) { if (e) see(e.request_id || "", e); });
+    return { here: here, other: other };
+  }
+  // Keep the receipt separate from state. Painting and typing both change state.
+  function stdRemember(r) {
+    var review = r.form.review, saved = r.saved || {};
+    stdDown = false;
+    if (!review || !review.conversion || !Array.isArray(review.items)) { stdLast = null; return; }
+    var history = (saved.history || []).filter(function (e) { return e && e.review_id === review.id && e.event === "signer_item"; });
+    stdLast = {
+      id: review.id, revision: saved._revision, form: r.form, saved: saved, history: history, answers: Object.assign({}, saved.answers),
+      devices: stdDevices(review, saved), standing: stdStanding(review, history),
+      stamp: canon([review, r.form.report_pdf, r.form.questions, saved.post_changes, history, saved.answers, saved.changes, saved.status,
+        (r.form.log || []).filter(function (e) { return e && e.what === "reply"; })])
+    };
+    var have = stdLast.have = stdHave(review, saved);
+    // A newly visible empty receipt must be seen before the final tap too.
+    if (have.other && !have.lines.length && !have.messages.length && !have.silent.length && STD_WORDS.none) stdLast.stamp += "|none";
+    if (!stdReview() || D.review.id !== review.id) return;
+    outbox.forEach(function (item) {
+      var receipt = (saved.action_receipts || {})[item.id];
+      if (item.page !== PAGE_ID || !receipt || receipt.refused || receipt.revision == null) return;
+      var skew = Date.parse(receipt.at) - (item.sentAt || Date.parse(item.at)), m = rgMarks();
+      if (!isFinite(skew) || skew === m.skew) return;
+      if (m.skew == null) Object.values(m.rows).forEach(function (rows) {
+        Object.values(rows).forEach(function (mark) { if (mark.at) mark.at += skew; });
+      });
+      if (m.skew == null) Object.keys(m.edit).forEach(function (id) { if (typeof m.edit[id] === "number") m.edit[id] += skew; });
+      m.skew = skew; rgKeep();
+    });
+  }
+  // Up to when his messages are answered on this form: an answer to one of them covers what he wrote before it, any other note of ours what stood there then.
+  function stdAnswered(saved) {
+    var latest = {};
+    (stdLast.form.log || []).forEach(function (e) { if (e && e.what === "reply" && typeof e.text === "string") latest[e.id || (e.re || "") + "@" + e.at] = e; });
+    return Object.keys(latest).reduce(function (until, k) {
+      var e = latest[k], at = Date.parse(e.at);
+      if (!e.text.trim() || e.handoff || cannedReply(e)) return until;   // taken down, "the desk will answer", or an old automatic line: no answer
+      if (e.re) try { at = Date.parse(JSON.parse(saved.answers[e.re]).at); } catch (x) { return until; }
+      return at > until ? at : until;
+    }, 0);
+  }
+  function stdHave(review, saved) {
+    if (!review) return stdLast && stdLast.id === D.review.id ? stdLast.have : { lines: [], messages: [], silent: [] };
+    var at = Date.parse(review.at), ids = review.request_ids || [], lines = [], messages = [], until = stdAnswered(saved), answered = false;
+    (saved.post_changes || []).forEach(function (p) {
+      if (!p || p.by === "desk" || !p.text) return;
+      var included = ids.indexOf(p.id) >= 0;
+      if (review.round) { if (ids.length ? !included : !(Date.parse(p.at) < at)) return; }
+      else if (!included && Date.parse(p.at) < at) return;
+      var parts = p.text.split(/\r?\n/), before = lines.length;
+      for (var i = 0; i + 2 < parts.length; i++) {
+        if (!/^Change: .+/.test(parts[i]) || !/^Now: /.test(parts[i + 1]) || !/^Should be: /.test(parts[i + 2])) continue;
+        var title = parts[i].slice(8), words = parts[i + 2].slice(11);
+        i += 2;
+        while (/^> /.test(parts[i + 1])) words += "\n" + parts[++i].slice(2);
+        lines.push(title + ": " + words);
+      }
+      if (before === lines.length) lines.push(Array.from(p.text).slice(0, 300).join(""));
+    });
+    Object.keys(saved.answers || {}).forEach(function (key) {
+      if (!/^q_fb_/.test(key)) return;
+      try {
+        var msg = JSON.parse(saved.answers[key]);
+        if (msg && msg.by !== "desk" && msg.text && Date.parse(msg.at) > at) { if (Date.parse(msg.at) <= until) answered = true; else messages.push(msg.text); }
+      } catch (e) {}
+    });
+    return { lines: lines, messages: messages, silent: stdLast.standing, other: stdLast.devices.other && !answered };   // he did ask something: "You haven't asked us ..." would be wrong
+  }
+  function stdNowAt() { return Date.now() + (rgMarks().skew || 0); }
+  function stdOwes(id) {
+    if (!stdLast || stdLast.id !== D.review.id || !stdCanMark()) return false;
+    // His tap on Change in a block that isn't approved (edit holds its time) counts like a marked line: the desk sees him, and so does his other device.
+    var m = rgMarks(), marked = rgMarked(id), times = marked.map(function (k) { return m.rows[id][k].at || 0; }).concat(typeof m.edit[id] === "number" ? [m.edit[id]] : []);
+    if (!times.length) return false;
+    var last = stdLast.history.filter(function (e) { return e.item_id === id && e.by !== "desk"; }).pop();
+    if (!last) return true;
+    if (last.choice !== "APPROVED" && last.choice !== "CARRIED") return false;
+    var at = Math.max.apply(null, times);
+    return !at || !(Date.parse(last.approved_at || last.at) > at + (m.skew == null ? 300000 : 5000));
+  }
   function rgConversion(r) { return { v: 1, conversion: true, value: r.conversion.value, terms: r.conversion.terms, pdf_sha256: r.conversion.pdf_sha256, groups: [], risks: r.items, digests: { value: r.conversion.digest || "" } }; }
   function rgItemAt(f, saved, id) {   // his Approve of one conversion item, as the server counts it
     var r = f.review, last = null;
@@ -6256,7 +6415,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   }
   function rgOn() { return !!rgBound() && signoff() && reviewReady() && !signedOff(); }
   function rgMe() { return !rgNoTag && /^[a-f0-9]{64}$/.test(R) ? R : "no tag"; }
-  function stdPlainLink() { return !rgStaff() && rgMe() === "no tag"; }   // a conversion's items are saved only from a link that carries his own tag (r=), old style or new (aap2-): say so before he taps, never after
+  function stdPlainLink() { return !rgStaff() && rgMe() === "no tag"; }   // a conversion's items are saved only from a link that carries his own tag (r=), of either kind: say so before he taps, never after
   function rgState(f, saved) {   // Code.gs reviewGroupState_, for this link
     var g = rgBound(f), r = f.review, me = rgMe(), last = {}, out = { opened: "", at: {}, open: [] };
     ((saved || {}).history || []).forEach(function (e) {
@@ -6276,32 +6435,281 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     });
     return out;
   }
+  function stdRemind(left, mark) {
+    if (mark.note.trim() && !left.some(function (x) { return x.title === mark.title && x.note === mark.note; }))
+      left.push({ title: mark.title, note: mark.note, from: mark.from });
+  }
+  function stdEachLine(m, visit) {
+    Object.keys(m.rows).forEach(function (id) {
+      var rows = m.rows[id];
+      Object.keys(rows).forEach(function (i) { visit(rows[i], id + "/" + i, rows, i, id); });
+    });
+  }
+  // Freeze which versions went with this request before merging another tab's edits.
+  function stdSent(m) {
+    if (!m.request || m.sent && m.sent.id === m.request.id) return;
+    m.sent = { id: m.request.id, lines: {} };
+    if (!m.edited) stdEachLine(m, function (mark, key) {
+      if (mark.pick !== false) m.sent.lines[key] = [mark.at || 0, mark.note];
+    });
+  }
+  function stdUnsent(m, sent) {
+    stdEachLine(m, function (mark, key, rows, i) {
+      var line = sent && sent.lines[key];
+      if (mark.pick === false) stdRemind(m.left, mark);
+      else if (!line || line[0] !== mark.at || line[1] !== mark.note) return;
+      delete rows[i];
+      m.gone[key] = Math.max(Date.now() + (m.skew || 0), (mark.at || 0) + 1);
+    });
+    if (m.sent === sent) { delete m.request; delete m.sent; delete m.edited; }
+    m.rest = {}; m.edit = {};
+  }
+  // A different review can reorder a block. Never guess between two equal answers.
+  function stdMove(old, review, locked, focused) {
+    stdDraft(old);
+    var current = old === rgDraft && stdMergeStored(old);
+    // Another tab has already moved the draft, including its receipts and withdrawals.
+    if (current && current.id === review.id) {
+      if (rgBad.keep) stdOlderNotes(old, current);
+      return stdDraft(current);
+    }
+    stdFrom = old.id;
+    if (old.request && (review.request_ids || []).indexOf(old.request.id) >= 0) stdUnsent(old, old.sent);
+    var next = { id: review.id, conversion: true, rows: {}, edit: {}, rest: {}, notice: "top", left: old.left.slice(), gone: {}, skew: old.skew };
+    Object.keys(old.rows).forEach(function (id) {
+      var item = review.items.find(function (it) { return it.id === id; });
+      var rows = item && !locked ? stdRows(item) : [], taken = {};
+      Object.keys(old.rows[id]).forEach(function (index) {
+        var mark = old.rows[id][index];
+        var matches = rows.filter(function (p) { return p[0] === mark.title && p[1] === mark.answer; });
+        var j = matches.length === 1 ? rows.indexOf(matches[0]) : -1;
+        if (j < 0 || taken[j] || (mark.where || "") !== rows[j][2] || mark.cells != null && mark.cells !== rows[j].cells) {
+          stdRemind(next.left, mark);
+          return;
+        }
+        taken[j] = Object.assign(stdMark(rows[j]), { note: mark.note, pick: mark.pick !== false, at: mark.at || 0 });
+        if (focused === id + "/line/" + index + "/note") next.focus = id + "/line/" + j + "/note";
+      });
+      if (Object.keys(taken).length) next.rows[id] = taken;
+    });
+    return next;
+  }
+  function stdNewer(card, m) {
+    if (stdPlainLink() || !m.notice && !(m.left || []).length) return;
+    var anchor = Array.prototype.find.call(card.querySelectorAll("button[data-rg]"), function (b) { return b.dataset.rg === m.notice; });
+    var note = el("div", { id: m.notice ? "rg-newer" : "rg-left", cls: "rg-open rg-line", role: "status" }, m.notice ? [
+      el("p", { cls: "rg-bad", text: "There is a newer report. Open it, then approve." }),
+      el("a", { cls: "pdf-btn", href: D.report_pdf, target: "_blank", rel: "noopener", text: "Open the newer report", "data-rg": "newer" })
+    ] : []);
+    if ((m.left || []).length) note.appendChild(el("p", { text: "This line has changed since you wrote. Please look and write it again, or leave it." }));
+    (m.left || []).forEach(function (line, i) {
+      note.appendChild(el("p", { text: 'You had written for "' + line.title + '": "' + line.note + '".' }));
+      var leave = el("button", { type: "button", cls: "tap", text: "Leave it as it is", "data-rg": "left/" + i + "/leave" });
+      leave.addEventListener("click", function () {
+        var at = m.left.indexOf(line);
+        if (at >= 0) { m.left.splice(at, 1); rgKeep(); }
+        paintGroups();
+      });
+      note.appendChild(leave);
+    });
+    if (m.notice) {
+      function openedHere() { delete m.notice; rgKeep(); paintGroups(); }
+      note.querySelector("a").addEventListener("click", openedHere);
+      $("rg-open").addEventListener("click", openedHere);
+    }
+    (anchor || card.querySelector(".rg-open")).after(note);
+  }
+  function stdRefused(e, target) {
+    if (!stdConversion() || !e || e.code !== "review_changed" || !e.form || !e.form.review || e.form.review.id === (D.review || {}).id) return false;
+    refresh(e.form, target);
+    if (e.saved) apply(e.saved);
+    paintStatus();
+    // Final approval temporarily hides the card. Wait for the caller to put it back.
+    setTimeout(function () {
+      var n = $("rg-newer");
+      if (n && target !== "top") n.scrollIntoView({ block: "center" });
+    }, 0);
+    return true;
+  }
+  // Replay runs before boot. Usually the line draft is there. Keep a queue-only copy apart too.
+  function stdKeepQueued(doc, r) {
+    var msg = doc.post_change, key = "aap-groups-" + T;
+    if (!doc.review_items || !msg || !msg.text || ((r.form.review || {}).request_ids || []).indexOf(msg.id) >= 0 ||
+        ((r.saved || {}).post_changes || []).some(function (p) { return p.id === msg.id; })) return;
+    try {
+      var m = JSON.parse(localStorage.getItem(key) || "null") || { id: doc.review_items.review_id, conversion: true, rows: {}, edit: {} };
+      if (m.request && m.request.id === msg.id) return;
+      stdRemind(m.left || (m.left = []), { title: "Change", note: msg.text });
+      localStorage.setItem(key, JSON.stringify(m));
+    } catch (e) { storageFailed = true; return false; }
+  }
+  var stdBase, stdFrom, stdWatching;
+  function stdDraft(m) {
+    m.gone = m.gone || {}; m.left = m.left || [];
+    stdEachLine(m, function (mark) { if (!mark.at) mark.at = 0; });
+    stdSent(m);
+    return m;
+  }
+  function stdDraftText(m) {
+    return JSON.stringify(m, function (k, v) { return k === "pending" && this.pick != null ? undefined : v; });
+  }
+  function stdMergeStored(m, focus) {
+    var kept;
+    try { kept = JSON.parse(localStorage.getItem("aap-groups-" + T)); } catch (e) { return; }
+    if (!kept || !kept.conversion) return;
+    if (kept.id === m.id) {
+      stdMerge(m, stdDraft(kept), focus);
+      // A subsequent save must not date an incoming edit at the time of the receipt.
+      stdBase = JSON.parse(stdDraftText(m));
+    }
+    return kept;
+  }
+  function stdOlderNotes(m, disk) {
+    stdEachLine(m, function (mark, path, rows, i, id) {
+      var prev = (stdBase.rows[id] || {})[i], from = m.id + "/" + path;
+      var left = disk.left || [];
+      if (prev && prev.note === mark.note && !left.some(function (x) { return x.from === from; })) return;
+      disk.left = left.filter(function (x) { return x.from !== from; });
+      if (mark.note.trim()) disk.left.push({ from: from, title: mark.title, note: mark.note });
+    });
+  }
+  // Compare with the last copy this tab saw. Typing again here replaces our own
+  // previous letter. Only a competing edit in the other tab needs a reminder.
+  function stdMerge(m, disk, focus) {
+    var base = stdBase && stdBase.id === m.id ? stdBase : { rows: {}, gone: {}, left: [] };
+    if (!rgBusy.send && (m.request || {}).id === (base.request || {}).id && (disk.request || {}).id !== (m.request || {}).id) {
+      m.request = disk.request; m.sent = disk.sent; m.edited = disk.edited;
+    }
+    function has(lines, x) { return lines.some(function (l) { return l.title === x.title && l.note === x.note; }); }
+    m.left = m.left.filter(function (x) { return !has(base.left, x) || has(disk.left, x); });
+    disk.left.forEach(function (x) { if (!has(base.left, x)) stdRemind(m.left, x); });
+    if (m.skew === base.skew && disk.skew != null) m.skew = disk.skew;
+    var now = Date.now() + (m.skew || 0);
+    Object.keys(disk.gone).forEach(function (k) { if (k !== focus) m.gone[k] = Math.max(m.gone[k] || 0, disk.gone[k]); });
+    var ids = Object.assign({}, base.rows, disk.rows, m.rows);
+    Object.keys(ids).forEach(function (id) {
+      var was = base.rows[id] || {}, other = disk.rows[id] || {}, mine = m.rows[id] || (m.rows[id] = {});
+      Object.keys(Object.assign({}, was, other, mine)).forEach(function (i) {
+        var key = id + "/" + i, a = mine[i], b = other[i], prev = was[i];
+        if (key === focus) return;
+        var touched = a ? !prev || prev.note !== a.note || prev.pick !== a.pick : !!prev;
+        if (touched && base.id) {
+          var at = Math.max(now, (prev && prev.at || 0) + 1, (base.gone[key] || 0) + 1);
+          if (a) a.at = at;
+          if (!a || a.pick === false) m.gone[key] = Math.max(at, m.gone[key] || 0);
+          if (!a && b && prev && b.note !== prev.note && b.at <= at) stdRemind(m.left, b);
+          if (a && !b && disk.gone[key] >= a.at && (!prev || prev.note !== a.note)) stdRemind(m.left, a);
+        }
+        if (b && a && touched && (!prev || prev.at !== b.at || prev.note !== b.note) && a.note !== b.note)
+          stdRemind(m.left, b.at > a.at ? a : b);
+        if (b && (!a || b.at > a.at || !touched && b.at === a.at && b.note !== a.note)) {
+          // The textarea listener still holds the mark object until the next paint.
+          a = a ? Object.assign(a, b) : b;
+          var card = $("rg-card"); if (card) card.removeAttribute("data-shown");
+        }
+        if (a && (m.gone[key] == null || m.gone[key] < a.at || a.pick === false && a.at === m.gone[key])) mine[i] = a;
+        else delete mine[i];
+      });
+    });
+  }
+  function stdWatchDraft() {
+    if (stdWatching || typeof window === "undefined" || !window.addEventListener) return;
+    stdWatching = true;
+    function update() {
+      if (!rgDraft || !rgDraft.conversion || !stdConversion() || rgStaff()) return;
+      var disk = stdMergeStored(rgDraft);
+      if (!disk || disk.id !== rgDraft.id) return;
+      // If two writes crossed, restore any line absent from the last write.
+      var repair = Object.keys(rgDraft.gone).some(function (k) { return !(k in disk.gone) || disk.gone[k] < rgDraft.gone[k]; });
+      stdEachLine(rgDraft, function (mark, key, rows, i, id) {
+        var other = (disk.rows[id] || {})[i];
+        if (!other || mark.at > other.at) repair = true;
+      });
+      if (repair) rgKeep();
+      var card = $("rg-card");
+      if (card) { card.removeAttribute("data-shown"); paintGroups(); }
+    }
+    window.addEventListener("storage", function (e) {
+      if (e.key !== "aap-groups-" + T || !stdConversion() || !rgDraft || rgStaff()) return;
+      var active = document.activeElement;
+      var focus = active && /^(.*)\/line\/(\d+)\/note$/.exec(active.getAttribute("data-rg") || "");
+      if (focus) {
+        stdMergeStored(rgDraft, focus[1] + "/" + focus[2]);
+        active.addEventListener("blur", update, { once: true });
+      } else update();
+    });
+  }
   function rgMarks() {   // his unsent marks for this review, kept on this device
     var id = D.review.id, key = "aap-groups-" + T;
     if (!rgDraft || rgDraft.id !== id) {
       rgDraft = { id: id, edit: {}, rows: {} };
-      try { var kept = JSON.parse(localStorage.getItem(key) || "null"); if (kept && kept.id === id && kept.rows && kept.edit) rgDraft = kept; } catch (e) {}
+      try {
+        var kept = JSON.parse(localStorage.getItem(key) || "null");
+        if (kept && kept.rows && kept.edit) {
+          if (kept.id === id) rgDraft = kept;
+          else if (kept.conversion && stdConversion() && !stdPlainLink()) {
+            rgDraft = stdMove(kept, D.review, stdOneRound() || stdSecondLook());
+            rgKeep();
+          }
+        }
+      } catch (e) {}
+      if (stdConversion()) {
+        rgDraft.conversion = true;
+        stdBase = JSON.parse(stdDraftText(stdDraft(rgDraft)));
+      }
+    }
+    if (stdConversion()) {
+      stdWatchDraft();
+      var request = rgDraft.request;
+      if (request && !rgBusy.send && (state.post_changes || []).some(function (p) {
+        return p && !p.pending && p.id === request.id && p.text === request.text;
+      })) rgClearDraft();
     }
     return rgDraft;
   }
-  function rgKeep() { try { localStorage.setItem("aap-groups-" + T, JSON.stringify(rgDraft)); } catch (e) {} }
+  function rgKeep() {
+    var kept = true, key = "aap-groups-" + T;
+    try {
+      if (rgDraft && rgDraft.conversion && stdConversion()) {
+        var m = rgDraft, disk = JSON.parse(localStorage.getItem(key));
+        stdSent(m);
+        if (disk && disk.id !== m.id && disk.id !== stdFrom) {
+          // A tab still looking at an older print must not put it back over a newer draft.
+          stdOlderNotes(m, disk);
+          localStorage.setItem(key, stdDraftText(disk));
+        } else {
+          if (disk && disk.id === m.id) stdMerge(m, stdDraft(disk));
+          else if (stdBase && stdBase.id === m.id) stdMerge(m, stdBase);
+          var text = stdDraftText(m);
+          localStorage.setItem(key, text);
+          stdBase = JSON.parse(text); stdFrom = null;
+        }
+      } else localStorage.setItem(key, JSON.stringify(rgDraft));
+    } catch (e) { kept = false; }
+    if (rgDraft && rgDraft.conversion) {
+      var warning = $("rg-keep");
+      if (kept) delete rgBad.keep;
+      else rgBad.keep = "This device could not save your changes. Keep this page open.";
+      if (warning) { warning.hidden = kept; warning.textContent = rgBad.keep || ""; }
+    }
+  }
   function rgParts() { var g = rgBound(); return g.groups.concat(g.risks.map(function (r) { return { id: r.id, group: r.group, rows: [{ id: r.id, name: r.text, says: r.text, why: r.why }] }; })); }
   function rgMarked(id) {
-    var rows = rgMarks().rows[id] || {};
-    return Object.keys(rows).filter(function (k) { return rows[k].pick || String(rows[k].note || "").trim(); });
+    var m = rgMarks(), rows = m.rows[id] || {};
+    return Object.keys(rows).filter(function (k) { return m.conversion ? rows[k].pick !== false : rows[k].pick || String(rows[k].note || "").trim(); });
   }
-  function rgAnyMarked() { return rgParts().some(function (p) { return rgMarked(p.id).length; }); }
+  function rgAnyMarked() { if (rgBound().conversion && !stdCanMark()) return false; return rgParts().some(function (p) { return rgMarked(p.id).length; }); }
   function rgStaff() { return !!ACTOR || lookStaff(); }
-  function rgStuck() { return readOnly || !online || rgStaff() || pendingTaps > 0 || postBusy || needsApprovalBlocked(D) || Object.keys(rgBusy).length > 0; }
+  function rgStuck() { return readOnly || !online || rgStaff() || pendingTaps > 0 || postBusy || needsApprovalBlocked(D) || Object.keys(rgBusy).length > 0 || stdConversion() && !!rgMarks().notice; }
   function stdHold(q) { var v = state.answers["q_" + q.id]; return Array.isArray(q.hold_on) && q.hold_on.indexOf(v) >= 0; }   // an answer FHA does not accept
   function stdQuestions() { return std() && rgOn() ? (D.questions || []).filter(function (q) { return q && q.kind === "choice" && q.blocks_release === true; }) : []; }
   function rgAsks() {   // self-service only: the button questions on this review that he has not answered; the last Approve waits for them
-    if (std()) return stdQuestions().filter(function (q) { return !String(state.answers["q_" + q.id] == null ? "" : state.answers["q_" + q.id]).trim() || stdHold(q); });
+    if (std()) return stdQuestions().filter(function (q) { var v = state.answers["q_" + q.id]; return !String(v == null ? "" : v).trim() || stdHold(q) || stdConversion() && (q.choices || []).indexOf(v) < 0; });
     if (!rgOn() || !/^software-/.test(rgBound().terms || "")) return [];
     return (D.questions || []).filter(function (q) { return q && q.kind === "choice" && q.material !== false && q.id !== "client_permits" && (!String(state.answers["q_" + q.id] == null ? "" : state.answers["q_" + q.id]).trim() || rgSetup() && stdHold(q)); });
   }
   function rgReady() {
-    if (!rgOn() || rgStuck() || rgAnyMarked() || rgAsks().length) return false;
+    if (!rgOn() || rgStuck() || rgAnyMarked() || rgAsks().length || stdConversion() && !!stdCheckLine()) return false;
     var s = rgState(D, state);
     return !!s.opened && s.open.length === 1 && s.open[0] === "value";
   }
@@ -6336,9 +6744,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       });
     }
     writing = writing.catch(function () {}).then(function () { return settle(item, once, 3); }).then(function () {
-      delete rgBusy[key]; paintStatus();
+      delete rgBusy[key]; paintStatus(); if (stdReview()) stdSettle();
     }, function (e) {
-      outboxDrop(item); delete rgBusy[key]; rgWant = "";
+      outboxDrop(stdReview() ? { id: item.id } : item); delete rgBusy[key]; rgWant = "";
+      if (stdRefused(e, "top")) return;
       if (e && e.code === "review_changed") { if (e.form) refresh(e.form); if (e.saved) apply(e.saved); banner("Your report changed. Read the new version first.", "warn"); }
       else if (e && e.code === "unknown") { closed(); return; }
       else { rgBad[key] = key === "open" ? "Not saved. Open your report again." : "Not saved. Tap Approve again."; if (key === "open") rgLost = { how: tap.how, review: review }; }
@@ -6346,18 +6755,24 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     });
   }
   function rgOpened(how) {   // he opened this print: his Approve buttons turn on once that is saved
-    if (!rgOn() || rgStaff() || readOnly || rgState(D, state).opened || rgBusy.open) return;
+    if (!rgOn() || rgStaff() || readOnly || (stdConversion() ? stdLast && stdLast.id === D.review.id && stdLast.devices.here : rgState(D, state).opened) || rgBusy.open || rgBound().conversion && stdPlainLink()) return;
     if (!online) { rgWant = how; return; }
     rgWant = ""; rgSend("open", { kind: "open", how: how });
   }
   var rgLost = null;   // his open that did not save (the phone left the page mid-save), and the print it was on: send it once more when he is back, on that print only
   function rgAgain() {
+    if (stdReview() && stdOffline()) return stdDisconnected();
+    if (!rgLost && stdReview() && document.visibilityState !== "hidden") stdSettle(true);
     var lost = rgLost; if (!lost || document.visibilityState === "hidden" || !online) return;
     rgLost = null; delete rgBad.open;
     if ((D.review || {}).id !== lost.review) { paintGroups(); return; }   // republished while he was away: he never opened the new print, so nothing is sent
     rgOpened(lost.how);
   }
   document.addEventListener("visibilitychange", rgAgain); window.addEventListener("online", rgAgain); window.addEventListener("pageshow", rgAgain);
+  window.addEventListener("offline", function () { if (stdReview()) stdDisconnected(); });
+  window.addEventListener("storage", function (e) {
+    if (stdReview() && rgOn() && (e.key === "aap-answers-" + T || (e.key || "").indexOf(OUTBOX_KEY + "-") === 0)) paintGroups();
+  });
   document.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("a[href], #pv-host button, #pv-host img") : null, id = rgOn() && reportPdfId(D.report_pdf);
     if (!a || !id) return;
@@ -6376,61 +6791,615 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function stdAskRows(card) {
     var qs = stdQuestions(); if (!qs.length) return;
     var box = card.appendChild(el("fieldset", { cls: "rg-qs", "aria-label": "FHA questions" }, qs.map(questionRow)));
-    box.disabled = rgStuck();
+    box.disabled = rgStuck() || !!(rgBound().conversion && stdPlainLink());
     qs.forEach(function (q) { if (controls["q_" + q.id]) controls["q_" + q.id].set(state.answers["q_" + q.id]); });
   }
   function stdAskLine() {   // what the last Approve still waits for among his questions
     var open = rgAsks(), blank = open.filter(function (q) { return !stdHold(q); });
     if (!open.length) return "";
     if (!blank.length) return open.length === 1 ? "One answer above still holds this. See the line under it." : "Your answers above still hold this. See the line under each.";
-    return blank.length === 1 ? "Answer first: " + blank[0].text.replace(/^FHA:\s*/, "").replace(/([.?!]).*$/, "$1").replace(/[.?!]$/, "") + "." : "Answer first: the " + blank.length + " questions above.";
+    return blank.length === 1 ? "Answer first: " + blank[0].text.replace(/^FHA:\s*/, "").replace(rgBound().conversion ? /([.?!])(?=\s|$)[\s\S]*$/ : /([.?!]).*$/, "$1").replace(/[.?!]$/, "") + "." : "Answer first: the " + blank.length + " questions above.";
   }
-  function stdHead(it) {   // a block's heading = its own first words, up to the first ": " or ". " (never the dot in "2.6"); too long or none: a plain name
-    var t = String(it.text || "").trim(), m = /^(.{2,60}?)[:.](?:\s+|$)/.exec(t);
-    if (!m) return { title: it.kind === "translation" ? "Calls we made" : it.kind === "high-risk" ? "Your call" : "New call", rest: t };
-    var rest = t.slice(m[0].length); return { title: m[1], rest: rest.charAt(0).toUpperCase() + rest.slice(1) };
+  function stdHead(it, items) {
+    var state = String(((D.review || {}).signer_review || {}).state || (D.house_prompts || {}).state || "").toUpperCase();
+    var title = it.kind === "translation" ? (state === "IL" || state === "MO") && !/^(our-changes|what-we-changed)$/.test(it.id) ? "Carried from your 2.6" : "What we changed, added or left out" :   // Illinois and Missouri: one grouped block of what stands as he wrote it
+      it.kind === "new" ? (items.filter(function (x) { return x.kind === "new"; }).length > 1 ? "Our best guess" : "Our best guesses") :
+      it.kind === "high-risk" && it.id === "fha-own-calls" ? "FHA: your inspection and your sales" : "Please check this one";
+    var text = String(it.text || ""), tail = text.slice(title.length);
+    if (text.indexOf(title) === 0 && /^(?:[.:](?:\s|$)|\r?\n|$)/.test(tail)) text = tail.replace(/^[.:]?\s*/, "").replace(/^[a-z]/, function (c) { return c.toUpperCase(); });
+    return { title: title, rest: text };
+  }
+  function stdOpenNames(items, approved) {
+    var groups = new Map();
+    items.forEach(function (it, i) {
+      if (approved[it.id]) return;
+      var title = stdHead(it, items).title;
+      if (!groups.has(title)) groups.set(title, []);
+      groups.get(title).push(i + 1);
+    });
+    var names = [];
+    groups.forEach(function (numbers, title) {
+      var repeated = items.filter(function (it) { return stdHead(it, items).title === title; }).length > 1;
+      var prefix = numbers.length > 1 ? numbers.slice(0, -1).join(", ") + " and " + numbers[numbers.length - 1] : numbers[0];
+      names.push((repeated ? prefix + ". " : "") + title);
+    });
+    return names.join("; ");
+  }
+  // Only the customer-facing parts of a conversion box belong on this card.
+  function stdRows(it) {
+    var seen = new Map(), rows = [];
+    (Array.isArray(it.boxes) ? it.boxes : []).forEach(function (box) {
+      if (!box) return;
+      var source = String(box.source || ""), parts = source.split(" | ");
+      if (parts.length !== 3 || !parts[0].trim()) parts = ["Answer", String(box.value || ""), source];
+      var key = JSON.stringify(parts), row = seen.get(key);
+      if (!row) {
+        row = parts; row.cells = []; row.ratings = [];
+        seen.set(key, row); rows.push(row);
+      }
+      row.cells.push(box.cell);
+      var v = box.value;
+      if (/^[CQ][1-6]$/.test(v) && row.ratings.indexOf(v) < 0 && !new RegExp("\\b" + v + "\\b").test(row.join(" "))) row.ratings.push(v);
+    });
+    rows.forEach(function (p) { p.cells = p.cells.sort().join("\n"); });
+    return rows;
+  }
+  function stdLineParts(p) {
+    var parts = [el("b", { text: p[0] + ": " }), p[1], el("span", { cls: "note", text: p[2] })];
+    p.ratings.forEach(function (v) { parts.push(el("span", { cls: "note", text: STD_WORDS.rating.replace("{rating}", v) })); });
+    return parts;
+  }
+  function stdList(rows, title, render) {
+    return el("details", { cls: "rv-item-list" }, [
+      el("summary", { text: title + " (" + rows.length + ")" }),
+      el("ul", null, rows.map(render || function (p) { return el("li", null, stdLineParts(p)); }))
+    ]);
   }
   function stdPapers() {   // lines he only reads: they are in the review's signer_review, never in its items, so no tap and no release rule waits for them
     var p = ((D.review || {}).signer_review || {}).from_papers; if (!p || typeof p !== "object") return null;
     function said(n) { return typeof n === "string" && !!n.trim(); }
-    var lines = (Array.isArray(p.lines) ? p.lines : []).filter(said).slice(0, 8), boxes = (Array.isArray(p.boxes) ? p.boxes : []).filter(function (b) { return b && typeof b === "object" && said(b.source); });
-    if (!lines.length && !boxes.length) return null;
+    var lines = (Array.isArray(p.lines) ? p.lines : []).filter(said).slice(0, 8), boxes = (Array.isArray(p.boxes) ? p.boxes : []).filter(function (b) { return b && typeof b === "object" && said(b.source) && !/\bMAIN[ -]?\d{3,}|\bMatt\b/.test(b.source); });
+    var rows = stdRows({ boxes: boxes });
+    if (!lines.length && !rows.length && !said(p.text)) return null;
     var row = el("section", { cls: "rg-group", "data-papers": "" }, [el("h3", { text: "Things you should know" }), el("p", { text: said(p.text) ? p.text : "Nothing to approve here." }), lines.length ? el("ul", null, lines.map(function (n) { return el("li", { text: n }); })) : null]);
-    addItemList(row, { boxes: boxes }); return row;
-  }
-  function stdItem(it, i, s) {   // one conversion item: its list, Approve, Change
-    var changed = (s.change || {})[it.id], at = s.at[it.id], off = rgStuck() || !s.opened || !signerDigest || !!signerSending || stdPlainLink();
-    var row = el("section", { cls: "rg-group", "data-group": it.id }, [el("h3", null, [el("span", { text: (i + 1) + ". " + stdHead(it).title }), el("span", { cls: "rg-state" + (at ? " ok" : changed ? " mark" : ""), text: at ? "Approved ✓ " + when(at) : changed ? "Marked for change" : "Not approved yet" })]), stdHead(it).rest ? el("p", { text: stdHead(it).rest }) : null, (s.carried || {})[it.id] ? el("p", { cls: "note", text: "No change since your last look." }) : null]);
-    addItemList(row, it);
-    function tap(choice) {
-      return function () {
-        if (this.disabled || signerSending) return;
-        var review = D.review; signerSending = it.id; signerError = ""; clearTimeout(timer); timer = null; paintStatus();
-        write(false, false, { item_id: it.id, choice: choice, time: new Date().toISOString(), pdf_sha256: review.conversion.pdf_sha256, sentence: RG_LINE }).then(done, function () { if (review === D.review) signerError = it.id; done(); });
-        function done() { signerSending = ""; paintStatus(); }
-      };
-    }
-    var yes = el("button", { type: "button", cls: "st rg-yes", text: signerSending === it.id ? "Saving…" : "Approve", "data-rg": it.id + "/yes", "aria-label": "Approve: " + it.text }), no = el("button", { type: "button", cls: "st", text: "Change", "data-rg": it.id + "/change", "aria-label": "Change: " + it.text, "aria-pressed": String(!!changed) });
-    yes.disabled = off || !!at; no.disabled = off || !!changed || stdOneRound(); no.hidden = stdOneRound();
-    yes.addEventListener("click", tap("Approve")); no.addEventListener("click", tap("Change"));
-    row.appendChild(el("div", { cls: "rg-do" + (no.hidden ? "" : " two") }, [at ? null : yes, no, at ? null : el("p", { cls: "rg-line", text: RG_LINE }), signerError === it.id ? el("p", { cls: "rg-line rg-bad", role: "status", text: "Not saved. Tap it again." }) : null]));
+    if (rows.length) row.appendChild(stdFold(stdList(rows, "See the list"), D.review.id + "/papers"));
     return row;
   }
-  function stdFinal(g, s) {   // a conversion's last button: the value, off until the report is open and every item is approved
-    var left = g.risks.filter(function (x) { return !s.at[x.id]; }), changed = Object.keys(s.change || {}).length, yes = el("button", { type: "button", cls: "st rg-yes", text: rgBusy.value ? "Saving…" : rgFinalLabel(g), "data-rg": "value/yes" });
-    yes.disabled = !rgReady(); yes.addEventListener("click", function () { setStatus("DONE"); });
-    var names = left.map(function (x) { return stdHead(x).title.replace(/^[A-Z](?=[a-z])/, function (c) { return c.toLowerCase(); }); });
-    return el("div", { cls: "rg-group", "data-group": "value" }, [el("div", { cls: "rg-do" }, [yes,
-      el("p", { cls: "rg-line" }, ["By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: STD_TERMS }), "."]),
-      changed ? el("p", { cls: "rg-line", text: "Send your changes first." }) : left.length ? el("p", { cls: "rg-line", text: "Approve first: " + names.join(", ") + "." }) : null,
-      stdAskLine() ? el("p", { cls: "rg-line", text: stdAskLine() }) : null,
-      String(O.payment_due || "").trim() && !payLater() || payFirstOwes() ? el("p", { cls: "rg-line", text: "Your report comes to you once it is paid." }) : null])]);
+  function stdCanMark() { return !stdOneRound() && !stdSecondLook() && !stdPlainLink() && !rgStaff(); }
+  function stdOther(n) { return n === 1 ? "the other line" : "the other " + n + " lines"; }
+  function stdMark(p) { return { pick: true, title: p[0], answer: p[1], where: p[2], cells: p.cells, note: "", at: Date.now() + (rgDraft && rgDraft.skew || 0) }; }
+  function stdFocus(key, reveal) {
+    var node = Array.prototype.find.call($("rg-card").querySelectorAll("[data-rg]"), function (n) { return n.dataset.rg === key; });
+    if (!node) return;
+    if (reveal) {
+      var list = node.closest("details"); if (list) list.open = true;
+      node.scrollIntoView({ block: "center" });
+    }
+    node.focus({ preventScroll: true });
   }
-  function stdSendItems() {   // a conversion's change request: which items, nothing typed
-    if (!rgOn() || rgStuck()) return;
-    var g = rgBound(), s = rgState(D, state), ids = Object.keys(s.change || {}); if (!ids.length) return;
-    var request = { id: "pc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2) + "_" + Math.random().toString(36).slice(2), text: g.risks.filter(function (x) { return ids.indexOf(x.id) >= 0; }).map(function (x) { return "Change: " + x.text; }).join("\n") };
-    rgPost(request, { t: T, post_change: request, request_id: request.id, review_items: { review_id: D.review.id, pdf_sha256: g.pdf_sha256, items: ids } });
+  function stdFold(list, key, startOpen) {
+    list.open = key in rgFolds ? rgFolds[key] : !!startOpen;
+    list.addEventListener("toggle", function () { if (list.isConnected) rgFolds[key] = list.open; });
+    return list;
+  }
+  function stdPick(it, p, index, s, fold) {
+    var m = rgMarks(), id = it.id, rows = m.rows[id] || {}, mark = rows[index] && rows[index].pick !== false && rows[index], key = id + "/line/" + index;
+    var li = el("li"), button = el("button", { type: "button", cls: "rg-pick", "data-rg": key, "aria-pressed": String(!!mark) }, stdLineParts(p));
+    button.disabled = rgStuck();   // not while a tap is on its way: a mark is kept here first, and what it owes is sent after it
+    li.appendChild(button);
+    function toggle(discard) {
+      if (button.disabled || rgBusy.send) return;
+      if (!s.opened) {
+        if (!li.querySelector(".rg-bad")) li.appendChild(el("p", { cls: "rg-line rg-bad", role: "status", text: "Open your report first." }));
+        return;
+      }
+      rgFolds[fold] = true;
+      if (discard === true && mark && mark.note.trim()) (m.took || (m.took = {}))[id + "/" + index] = mark.note;
+      if (discard === true) { delete rows[index]; (m.gone || (m.gone = {}))[id + "/" + index] = stdNowAt(); }
+      else if (rows[index]) rows[index].pick = !mark;
+      else rows[index] = stdMark(p);
+      m.rows[id] = rows;
+      if (m.request) m.edited = true;
+      if (m.rest && m.rest[id]) {
+        if (mark || !Array.isArray(m.rest[id])) delete m.rest[id];
+        else m.rest[id] = m.rest[id].filter(function (i) { return i !== index; });
+      }
+      delete rgBad.send; delete rgBad.missing;
+      if (rows[index]) { rows[index].at = stdNowAt(); if (m.gone) delete m.gone[id + "/" + index]; }
+      rgKeep(); paintGroups(); stdSettle(id + "/change");
+      stdFocus(mark ? key : key + "/note", !mark);
+    }
+    button.addEventListener("click", toggle);
+    if (!mark) {   // he wrote here, then one tap on the line or on "Leave it as it is" took the mark away: his words stay in sight
+      var was = rows[index] && rows[index].note || (m.took || {})[id + "/" + index] || "";
+      if (was.trim()) li.appendChild(el("p", { cls: "rg-line", role: "status", text: 'You had written for "' + p[0] + '": "' + was + '".' }));
+      return li;
+    }
+    button.appendChild(el("span", { cls: "rg-state mark", role: "status", text: "Marked" }));
+    var field = el("textarea", { rows: "2", "data-rg": key + "/note", id: "rg-note-" + id + "-" + index });
+    field.value = mark.note; field.disabled = !!rgBusy.send;
+    var leave = el("button", { type: "button", cls: "tap", text: "Leave it as it is", "data-rg": key + "/leave" });
+    leave.disabled = button.disabled; leave.addEventListener("click", function () { toggle(true); });
+    var error = el("p", { cls: "rg-line rg-bad", role: "status", id: field.id + "-error" });
+    if (rgBad.missing === key && !mark.note.trim()) {
+      error.textContent = "Say what it should be";
+      field.setAttribute("aria-invalid", "true"); field.setAttribute("aria-describedby", error.id);
+    } else error.hidden = true;
+    field.addEventListener("input", function () {
+      mark.note = field.value; mark.at = stdNowAt(); if (m.request) m.edited = true; rgKeep(); stdSettle();
+      if (rgBad.missing === key && mark.note.trim()) {
+        delete rgBad.missing; $("rg-card").removeAttribute("data-shown");
+        error.hidden = true; field.removeAttribute("aria-invalid"); field.removeAttribute("aria-describedby");
+      }
+    });
+    li.appendChild(el("div", { cls: "rg-edit" }, [el("label", { for: field.id, text: "What should it be?" }), field, error, leave]));
+    return li;
+  }
+  function stdQueued(answersOnly) {
+    function matches(item) { return item && (!answersOnly || answerAction(item.kind)); }
+    if (outbox.some(matches)) return true;
+    // Another tab may have an earlier value in flight. Inspect the same
+    // per-action records without taking over that tab's writes.
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i), item = null;
+        if (key && key.indexOf(OUTBOX_KEY + "-") === 0) { try { item = JSON.parse(localStorage.getItem(key)); } catch (e) {} if (matches(item)) return true; }   // one nobody can read is waiting for nothing
+      }
+    } catch (e) {}
+    return false;
+  }
+  function stdAnswers() {
+    // Another tab can have changed a choice since the last paint. Keep the
+    // in-memory copy when storage failed and the stored bytes did not change.
+    try {
+      var raw = localStorage.getItem("aap-answers-" + T);
+      if (raw !== stdStored) { stdEntries = JSON.parse(raw) || {}; stdStored = raw; }
+    } catch (e) {}
+    return stdEntries;
+  }
+  function stdKeepAnswers() {
+    try {
+      var raw = Object.keys(stdEntries).length ? JSON.stringify(stdEntries) : null;
+      if (raw) localStorage.setItem("aap-answers-" + T, raw);
+      else localStorage.removeItem("aap-answers-" + T);
+      stdStored = raw;
+    } catch (e) { storageFailed = true; rgBad.keep = "This device could not save your changes. Keep this page open."; }
+  }
+  function stdQuestion(f, key) {
+    var q = (f.questions || []).find(function (q) { return q && q.kind === "choice" && "q_" + q.id === key; });
+    return q && JSON.stringify([q.text, q.choices]);
+  }
+  function stdValue(a, key) { return a && a[key] != null ? a[key] : ""; }
+  function stdAnswer(key) {
+    if (!stdReview() || !rgOn()) return false;
+    var q = stdQuestion(D, key);
+    if (!q) return false;
+    var entries = stdAnswers(), old = entries[key], m = rgMarks();
+    entries[key] = { v: state.answers[key], base: stdValue(stdLast && stdLast.answers, key),
+      sent: old && old.q === q ? old.sent : [], q: q, at: stdNowAt() };
+    stdKeepAnswers();
+    if (m.ask && m.ask[key]) { delete m.ask[key]; rgKeep(); }
+    paintStatus(); stdSettle(true);
+    return true;
+  }
+  // Only a server read can retire an answer. A different answer from another
+  // device needs a fresh choice here, even if that answer would allow release.
+  function stdOverlay(checked) {
+    if (!stdReview() || !state || stdPlainLink()) return;
+    var m = rgMarks(), entries = stdAnswers(), changed = false;
+    var current = checked && stdLast && stdLast.id === D.review.id;
+    Object.keys(entries).forEach(function (key) {
+      var a = entries[key], q = stdQuestion(D, key), v = stdValue(stdLast && stdLast.answers, key);
+      if (a.q !== q || current && v !== a.v && v !== a.base && a.sent.indexOf(v) < 0) {
+        if (q) { (m.ask || (m.ask = {}))[key] = q; rgKeep(); }
+        delete entries[key]; changed = true;
+      } else if (current && v === a.v && !stdQueued(true)) {
+        delete entries[key]; changed = true;
+      } else state.answers[key] = a.v;
+    });
+    if (changed) stdKeepAnswers();
+    Object.keys(m.ask || {}).forEach(function (key) {
+      if (m.ask[key] === stdQuestion(D, key)) state.answers[key] = "";
+    });
+  }
+  // A review tap only ever speaks for the print and answers he saw. A
+  // queued save superseded by the separate answer record cannot speak for it.
+  function stdRetired(item, doc, r) {
+    if (!r.form || std(r.form) !== "conversion" || !doc.review_id || !answerAction(item.kind)) return false;
+    var tap = doc.review_item || doc.review_group, entries = stdAnswers(), saved = r.saved || {};
+    var replaced = doc.review_id !== (r.form.review || {}).id;
+    // Before the separate choice record, a block tap could be the only
+    // copy. A replaced print has no record of the old question's wording:
+    // a blank signature makes the new one ask again instead of guessing.
+    if (tap && item.base && !/_d[a-z]{8}$/.test(item.id)) {
+      Object.keys(doc.answers || {}).forEach(function (key) {
+        var q = stdQuestion(r.form, key), v = doc.answers[key], base = stdValue(item.base.answers, key);
+        if (!q || entries[key] || v === base || v === stdValue(saved.answers, key)) return;
+        entries[key] = { v: v, base: base, sent: [v], q: replaced ? "" : q, at: Date.parse(item.at) || 0 };
+        stdKeepAnswers();
+      });
+    }
+    var keys = Object.keys(entries).filter(function (key) { return key in (doc.answers || {}); });
+    if (!tap && (item.kind !== "save" || !keys.length)) return false;
+    item.replaces = [];
+    if (item.error || replaced || saved._revision !== doc.expected_revision) return true;
+    return keys.some(function (key) { return doc.answers[key] !== entries[key].v || entries[key].q !== stdQuestion(r.form, key); });
+  }
+  function stdSentValues(item) {
+    item.sentAt = Date.now();
+    var answers = JSON.parse(item.doc).answers || {}, entries = stdAnswers(), changed = false;
+    Object.keys(entries).forEach(function (key) {
+      if (key in answers && entries[key].sent.indexOf(answers[key]) < 0) { entries[key].sent.push(answers[key]); changed = true; }
+    });
+    if (changed) stdKeepAnswers();
+  }
+  function stdReceive(r, target) {
+    if (!r.form || r.form.closed_at || r.form.stage === "closed") { closed(); return; }
+    takeLog(r.form);
+    if (stdRefused({ code: "review_changed", form: r.form, saved: r.saved }, target)) return;
+    if (newer(r.form)) refresh(r.form);
+    if (r.saved) apply(r.saved);
+    talkLatest();
+  }
+  function stdTimed() {
+    if (state) return stdConversion();
+    if (stdLast || INLINE && std(INLINE.form) === "conversion") return true;
+    // Before boot a returning device can already know this is a conversion.
+    try { return !!localStorage.getItem("aap-answers-" + T) || !!(JSON.parse(localStorage.getItem("aap-groups-" + T)) || {}).conversion; }
+    catch (e) { return false; }
+  }
+  function stdBound(run, signal, most) {
+    var stop = new AbortController(), t = setTimeout(abort, most || 20000);
+    function abort() { stop.abort(); }
+    if (signal) { if (signal.aborted) abort(); else signal.addEventListener("abort", abort); }
+    return run(stop.signal).finally(function () {
+      clearTimeout(t);
+      if (signal) signal.removeEventListener("abort", abort);
+    });
+  }
+  function stdOffline() { return !online || typeof navigator !== "undefined" && navigator.onLine === false; }
+  function stdDisconnected(e) {
+    if (e && e.code === "unknown") { closed(); return; }
+    stdDown = true; paintStatus();
+  }
+  // The confirming read of each write also serves as the next poll. Never
+  // wait on a typing pause or a refused queue item to check this review.
+  function stdSettle(check, closing, typed) {
+    if (!stdReview() || !signoff() || signedOff() || readOnly) return;
+    var busy = polling || signerSending || pendingTaps || Object.keys(rgBusy).length || outbox.some(function (i) { return !i.error; });
+    var target = typeof check === "string" ? check : "top";
+    if (!busy && !stdOffline() && !stdDown && stdLast && rgOn() && !stdPlainLink()) {
+      if (stdLast.id !== D.review.id) {
+        stdRefused({ code: "review_changed", form: stdLast.form, saved: stdLast.saved }, target);
+        return stdSettle(check, closing, typed);
+      }
+      var due = D.review.items.find(function (it) { return stdOwes(it.id); });
+      if (due && !rgMarks().notice && signerDigest) { stdSaveItem(due.id, "Change"); return; }
+      // A held save keeps the answer record alive, but a matching read
+      // needs no further POST while that other save waits for his review.
+      var answers = stdAnswers(), keys = Object.keys(answers);
+      if (keys.some(function (key) { return answers[key].v !== stdValue(state.answers, key); })) check = true;
+      else if (keys.some(function (key) { return answers[key].v !== stdValue(stdLast.answers, key); })) {
+        return write(false, closing, null, true).catch(function (e) {
+          if (e && (e.code === "conflict" || e.code === "review_changed")) stdSettle();
+        });
+      }
+    }
+    if (typed && edits !== savedEdits) {
+      // A close puts even a waiting typed draft on the durable write chain.
+      if (busy && !closing) return afterEdit();
+      return write(false, closing).then(function () { conn("Saved " + when(new Date().toISOString())); $("saved").hidden = false; }, function () {});
+    }
+    if (stdOffline()) { stdDisconnected(); return; }
+    if (busy || !check) return;
+    polling = true; paintGroups();
+    writing = writing.catch(function () {}).then(read).then(function (r) {
+      polling = false;
+      stdReceive(r, target);
+      stdSettle();
+    }, function (e) { polling = false; stdDisconnected(e); });
+    return writing;
+  }
+  function stdSaveItem(id, choice) {
+    var review = D.review.id;
+    signerSending = id; signerError = ""; paintStatus();
+    stdItemTap(id, choice).then(function () { done(); }, function (e) {
+      if (review === (D.review || {}).id) signerError = id;
+      done(e || {});
+    });
+    function done(error) {
+      signerSending = ""; paintStatus();
+      if (!error || error.code === "conflict" || error.code === "review_changed") stdSettle();
+    }
+  }
+  function stdItemTap(id, choice) {
+    return write(false, false, { item_id: id, choice: choice, time: new Date().toISOString(), pdf_sha256: D.review.conversion.pdf_sha256, sentence: RG_LINE });
+  }
+  function stdNow(answer) {
+    var chars = Array.from(answer);
+    return chars.length > 300 ? chars.slice(0, 300).join("") + "..." : answer;
+  }
+  function stdAskedRows(review, requests, it, rows) {
+    if (!review.round || Array.isArray(review.round.requested) && review.round.requested.indexOf(it.id) < 0) return [];
+    var ids = review.request_ids || [], last, at = Date.parse(review.at);
+    (requests || []).forEach(function (r) {
+      if (!r) return;
+      if (ids.length ? r.id === ids[ids.length - 1] : Date.parse(r.at) < at && (!last || Date.parse(r.at) >= Date.parse(last.at))) last = r;
+    });
+    if (!last) return [];
+    var lines = String(last.text || "").split(/\r?\n/), title = stdHead(it, review.items).title;
+    var found = [], active = true;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (/^(?:Our best guess(?:es)?|What we changed, added or left out|Carried from your 2\.6|FHA: your inspection and your sales|Please check this one)$/.test(line)) {
+        active = line === title || it.kind === "new" && /^Our best guess(?:es)?$/.test(line);
+        continue;
+      }
+      if (!/^Change: .+/.test(line) || !/^Now: /.test(lines[i + 1]) || !/^Should be: /.test(lines[i + 2])) continue;
+      var ref = /^(?:Block (.+?), line|Line) (\d+) of (\d+)(?: — (.*))?$/.exec(lines[i - 1] || "");
+      var name = line.slice(8), now = lines[i + 1].slice(5);
+      i += 2;
+      if (ref && /^\d+$/.test(ref[1])) {
+        // A block number belongs to the print he marked. Some servers keep only its id.
+        var prior = review.round.of && (D.log || []).find(function (e) { return e && e.review && e.review.id === review.round.of; });
+        var print = prior && prior.review, items = print && (print.items || (print.signer_review || {}).items);
+        var block = (items || review.items)[+ref[1] - 1];   // only the id was kept: the block at that place now, when it has such a line
+        if (!block || !block.id || !items && !stdRows(block).some(function (p) { return stdLineText(p[0]) === name; })) { found.unfold = true; continue; }
+        if (block.id !== it.id) continue;
+      } else if (ref && ref[1] ? ref[1] !== it.id : !active) continue;
+      var same = rows.filter(function (p) { return stdLineText(p[0]) === name; });
+      var exact = same.filter(function (p) {
+        return ref ? stdLineText(p[1]) === now && stdLineText(p[2]) === (ref[4] || "") : stdNow(p[1]) === now;
+      });
+      // If the desk changed the answer itself, check the recorded place. Old messages have only the three lines.
+      var atLine = ref && +ref[3] === rows.length && rows[+ref[2] - 1];
+      var placed = atLine && same.indexOf(atLine) >= 0 && (same.length === 1 || stdLineText(atLine[2]) === (ref[4] || ""));
+      var ambiguous = placed && same.some(function (p) { return p !== atLine && stdLineText(p[2]) === stdLineText(atLine[2]); });
+      var match = exact.length === 1 ? exact[0] : placed && !ambiguous && !exact.length ? atLine : null;
+      if (!match && ambiguous) same.unshift(atLine);
+      if (!match) found.unfold = true;
+      (match ? [match] : same).forEach(function (p) {
+        // A lone rating would look like confirmation of a value the report contradicts.
+        if (p.ratings.length) {
+          found.unfold = true;
+          if (/^[CQ][1-6]$/.test(p[1])) return;
+        }
+        if (found.indexOf(p) < 0) found.push(p);
+      });
+    }
+    return found;
+  }
+  function stdLineText(text) { return String(text || "").replace(/[\r\n\u2028\u2029]+/g, " "); }
+  // A saved yes without the original set cannot establish which lines he saw.
+  function stdRest(m, id, total, count) {
+    var rest = (m.rest || {})[id];
+    return Array.isArray(rest) && rest.length === total - count && rest.every(function (i) { return !m.rows[id][i] || m.rows[id][i].pick === false; }) ? rest.length : 0;
+  }
+  function stdItem(it, i, s) {
+    var head = stdHead(it, D.review.items), rows = stdRows(it), m = rgMarks(), id = it.id, fold = D.review.id + "/" + id;
+    var can = stdCanMark(), count = can ? rgMarked(id).length : 0, other = rows.length - count, rest = count && stdRest(m, id, rows.length, count);
+    var at = !count && s.at[id], busy = rgStuck() || !!signerSending, off = busy || !s.opened || !signerDigest || stdPlainLink();
+    var silent = can && !count && stdHave().silent.indexOf(id) >= 0, asking = silent && !(m.edit[id] && !rgAnyMarked());   // he only just tapped Change here: the line above tells him what to do
+    var status = count ? count + (count === 1 ? " line marked" : " lines marked") : at ? "Approved ✓ " + when(at) : "Not approved yet";
+    var row = el("section", { cls: "rg-group", "data-group": id }, [
+      el("h3", null, [el("span", { text: (i + 1) + ". " + head.title }), el("span", { cls: "rg-state" + (at ? " ok" : count || silent ? " mark" : ""), role: "status", text: status })]),
+      head.rest ? el("p", { text: can ? head.rest : head.rest.replace(/ ?Tap Change for anything you want different\./, "") }) : null   // no Change here: no word of it
+    ]);
+    if (can && m.edit[id]) row.appendChild(el("div", { role: "status", "data-rg": id + "/hint", tabindex: "-1" }, [
+      el("p", { text: "Tap the line you want changed." }), el("p", { cls: "note", text: "Not in this list? Write it in the message box at the top." })
+    ]));
+    if (rows.length) {
+      var asked = stdAskedRows(D.review, state.post_changes, it, rows);
+      if (asked.length) {
+        row.appendChild(el("p", { text: "You asked to change:" }));
+        row.appendChild(el("ul", null, asked.map(function (p) { return el("li", null, [el("b", { text: p[0] + ": " }), p[1]]); })));
+      }
+      var list = stdList(rows, asked.length ? "See the whole list" : "See the list", can ? function (p, j) { return stdPick(it, p, j, s, fold); } : null);
+      row.appendChild(stdFold(list, fold, count || asked.unfold));
+    }
+    var yes, no;
+    if (!at && (!count || other && !rest)) {
+      var label = count ? "Approve " + stdOther(other) : "Approve";
+      yes = el("button", { type: "button", cls: "st rg-yes", text: signerSending === id ? "Saving…" : label, "data-rg": id + "/yes", "aria-label": label + ": " + head.title });
+      yes.disabled = off;
+      yes.addEventListener("click", function () {
+        if (yes.disabled || signerSending) return;
+        if (count) {
+          (m.rest || (m.rest = {}))[id] = rows.map(function (_, i) { return i; }).filter(function (i) { return !m.rows[id][i] || m.rows[id][i].pick === false; });
+          if (m.request) m.edited = true;
+          rgKeep(); paintGroups(); return;
+        }
+        if (m.edit[id]) { delete m.edit[id]; rgKeep(); }   // his later word
+        stdSaveItem(id, "Approve");
+      });
+    }
+    if (can) {
+      no = el("button", { type: "button", cls: "st", text: "Change", "data-rg": id + "/change", "aria-label": "Change: " + head.title });
+      no.disabled = off;
+      no.addEventListener("click", function () {
+        m.edit[id] = s.at[id] ? true : stdNowAt(); rgFolds[fold] = true;   // an approved block: a look at the list takes nothing back, the first marked line does
+        if (list) list.open = true;
+        rgKeep(); paintGroups(); stdFocus(id + "/hint", true); stdSettle();
+      });
+    }
+    row.appendChild(el("div", { cls: "rg-do" + (yes && no ? " two" : "") }, [
+      yes, no,
+      rest ? el("p", { cls: "rg-line", role: "status", text: "T" + stdOther(rest).slice(1) + ": approved. It goes with your change." }) : null,
+      yes ? el("p", { cls: "rg-line", text: RG_LINE }) : null,
+      asking ? el("p", { cls: "rg-line rg-bad", role: "status", text: stdCancelled(id) ? STD_WORDS.cancelled : STD_WORDS.silent }) : null,
+      s.at[id] && stdOwes(id) && signerSending !== id ? el("p", { cls: "rg-line rg-bad", role: "status", text: "Not saved yet, so your approval still stands. Keep this page open, we'll try again." }) :
+      signerError === id ? el("p", { cls: "rg-line rg-bad", role: "status", text: "Not saved. Tap it again." }) : null
+    ]));
+    return row;
+  }
+  function stdCheckLine() {
+    if (stdDown || stdOffline()) return STD_WORDS.offline;
+    if (!stdLast || stdLast.id !== D.review.id || !stdLast.revision || stdLast.revision !== answerRevision || rgBusy.value ||
+        stdQueued() || edits !== savedEdits ||
+        Object.keys(stdAnswers()).length || D.review.items.some(function (it) { return stdOwes(it.id); }) ||
+        (D.questions || []).some(function (q) { var k = q && "q_" + q.id; return k && stdValue(state.answers, k) !== stdValue(stdLast.answers, k); })) return STD_WORDS.checking;
+    return "";
+  }
+  var stdChecked = false;
+  // Words still in the message box have not left: they go first, or he takes them out. Words another tab has sent since leave the box here.
+  function stdBoxHeld() {
+    var box = $("feedback-text");
+    if (!stdReview() || !box.getClientRects().length) return false;   // never on a box he can't see, whatever hides it
+    stdMessageFresh("feedback");
+    if (!box.value.trim()) try {   // changed or begun in his other tab and not sent there: they stand here, too. Not while his own message is still on its way without a store
+      if (!stdMsg.failed.feedback) { stdMsg.feedback = stdMessageParts("feedback"); box.value = stdJoined(stdMsg.feedback); grow(box); }
+    } catch (e) {}
+    if (!box.value.trim()) return false;
+    $("feedback-note").textContent = "Not sent"; box.scrollIntoView({ block: "center" }); box.focus({ preventScroll: true });
+    return true;
+  }
+  async function stdConfirm(before) {
+    if (!rgReady() || stdPlainLink() || signerSending) return;
+    if (stdBoxHeld()) return;
+    var r;
+    rgBusy.value = true; delete rgBad.value; paintGroups();
+    try { r = await read(); }
+    catch (e) { delete rgBusy.value; rgBad.value = "Not saved. Tap it again."; stdDisconnected(e); return; }   // this tap is not kept: once the line is good again, it says so
+    delete rgBusy.value;
+    stdReceive(r, "value/yes");
+    if (!stdLast || before !== stdLast.stamp || !rgReady()) {
+      rgBad.value = STD_WORDS.moved; paintStatus();
+      if (!rgOn()) banner(STD_WORDS.moved, "warn");
+      stdSettle(); return;
+    }
+    stdChecked = true;
+    try { setStatus("DONE"); } finally { stdChecked = false; }
+  }
+  function stdFinal(g, s) {   // a conversion's last button: the value, off until the report is open and every item is approved
+    var yes = el("button", { type: "button", cls: "st rg-yes", text: rgBusy.value ? "Saving…" : rgFinalLabel(g), "data-rg": "value/yes" });
+    var shown = stdLast && stdLast.stamp;
+    yes.disabled = !rgReady() || !!signerSending || stdPlainLink(); yes.addEventListener("click", function () { return stdConfirm(shown); });
+    var names = stdOpenNames(g.risks, s.at), have = stdHave(), list = [], check = stdCheckLine();
+    function show(words) { if (words) list.push(el("p", { cls: "rg-line", role: "status", text: words })); }
+    if (have.lines.length) {
+      show(have.lines.length === 1 ? STD_WORDS.change : STD_WORDS.changes.replace("{n}", have.lines.length));
+      list.push(el("ul", null, have.lines.map(function (text) { return el("li", { text: text }); })));
+    }
+    have.messages.forEach(function (text) { show(STD_WORDS.message); show(text); });
+    if (!have.lines.length && !have.messages.length && !have.silent.length && have.other) show(STD_WORDS.none);
+    show(check || rgBad.value);
+    var again = stdCanMark() && stdStanding(D.review, state.history).filter(function (id) { return stdUnmarked([id]); }).map(function (id) {
+      return '"' + stdHead(g.risks.find(function (it) { return it.id === id; }), g.risks).title + '"';
+    }).join(" and ");
+    return el("div", { cls: "rg-group", "data-group": "value" }, list.concat(el("div", { cls: "rg-do" }, [yes,
+      el("p", { cls: "rg-line" }, ["By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: STD_TERMS }), "."]),
+      again ? el("p", { cls: "rg-line", role: "status", text: "Approve " + again + " again, or mark the line you want changed." }) :
+      rgAnyMarked() ? el("p", { cls: "rg-line", role: "status", text: "Send your changes first." }) : names ? el("p", { cls: "rg-line", role: "status", text: "Approve first: " + names + "." }) : null,
+      stdAskLine() ? el("p", { cls: "rg-line", text: stdAskLine() }) : null,
+      String(O.payment_due || "").trim() && !payLater() || payFirstOwes() ? el("p", { cls: "rg-line", text: "Your report comes to you once it is paid." }) : null])));
+  }
+  // The desk matches the last signer choice for each item, including choices made on another device.
+  function stdStanding(review, history) {
+    var latest = new Map();
+    (history || []).forEach(function (e) {
+      if (e && e.review_id === review.id && e.by !== "desk" && e.event === "signer_item") latest.set(e.item_id, e.choice);
+    });
+    return review.items.filter(function (it) { return latest.get(it.id) === "CHANGE"; }).map(function (it) { return it.id; });
+  }
+  // His own "Cancel my change" (today's links) came after his last tap in this block: he did say what, and took it back.
+  function stdCancelled(id) {
+    var last = "";
+    (((stdLast || {}).saved || {}).history || []).forEach(function (e) {
+      if (e && e.review_id === D.review.id && e.by !== "desk" && (e.event === "change_withdrawn" || e.event === "signer_item" && e.item_id === id)) last = e.event;
+    });
+    return last === "change_withdrawn";
+  }
+  function stdRequest(items, m) {
+    if (m === rgDraft && stdConversion()) stdMergeStored(m);   // Send can beat a storage event.
+    var lines = [], ids = [], count = 0, missing = "";
+    items.forEach(function (it) {
+      var marks = m.rows[it.id], n = 0;
+      if (!marks) return;
+      var rows = stdRows(it), twin = items.filter(function (x) { return stdHead(x, items).title === stdHead(it, items).title; }).length > 1;   // he reads this message too: a block says its number only where two have one heading, never its id
+      rows.forEach(function (p, i) {
+        var mark = marks[i]; if (!mark || mark.pick === false) return;
+        if (!n) { ids.push(it.id); lines.push(stdHead(it, items).title); }
+        n++; count++;
+        if (!missing && !mark.note.trim()) missing = it.id + "/line/" + i;
+        lines.push((twin ? "Block " + (items.indexOf(it) + 1) + ", line " : "Line ") + (i + 1) + " of " + rows.length + (p[2] ? " — " + stdLineText(p[2]) : ""),
+          "Change: " + stdLineText(p[0]), "Now: " + stdLineText(p[1]), "Should be: " + mark.note.replace(/\r\n|[\r\n\u0085\u2028\u2029]/g, "\n> "));
+      });
+      if (n && n < rows.length) {
+        var rest = stdRest(m, it.id, rows.length, n);
+        lines.push((rest ? "Approved: " : "Not approved yet: ") + stdOther(rest || rows.length - n) + ".");
+      }
+    });
+    return { text: lines.join("\n"), ids: ids, count: count, missing: missing };
+  }
+  function stdUnmarked(standing) {
+    return standing.some(function (id) { return !rgMarked(id).length; });
+  }
+  function stdSendBar(card, s) {
+    if (!stdCanMark()) return;
+    var standing = stdHave().silent;
+    var count = D.review.items.reduce(function (n, it) { return n + rgMarked(it.id).length; }, 0);
+    if (!count && !standing.length && rgMarks().notice !== "send") return;
+    var go = el("button", { type: "button", cls: "st", id: "rg-send", "data-rg": "send", "aria-live": "polite", text: rgBusy.send ? "Sending…" : count <= 1 ? "Send my change" : "Send my " + count + " changes" });
+    go.disabled = !count || stdUnmarked(standing) || rgStuck() || !!signerSending || !s.opened || !signerDigest;
+    go.addEventListener("click", stdSendItems);
+    var warning = el("p", { id: "rg-keep", cls: "rg-line rg-bad", role: "status", text: rgBad.keep || "" });
+    warning.hidden = !rgBad.keep;
+    var owes = !count ? "" : D.review.items.filter(function (it) { return standing.indexOf(it.id) >= 0 && !rgMarked(it.id).length; }).map(function (it) { return '"' + stdHead(it, D.review.items).title + '"'; }).join(" and ");   // why Send is grey stands at Send, not only at the other block's end
+    card.appendChild(el("div", { cls: "rg-send" }, [go, owes ? el("p", { cls: "rg-line", role: "status", text: "Approve " + owes + " again, or mark the line you want changed." }) : null, el("p", { cls: "rg-line", text: stdRoundLine() }), warning,
+      rgBad.send ? el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad.send }) : null]));
+  }
+  async function stdSendItems() {
+    if (!rgOn() || rgStuck() || !stdCanMark() || signerSending || !signerDigest || !rgState(D, state).opened) return;
+    var review = D.review, m = rgMarks(), plan = stdRequest(review.items, m);
+    if (!plan.count || stdUnmarked(stdHave().silent)) return;
+    if (stdBoxHeld()) return;
+    delete rgBad.send;
+    if (plan.missing) {
+      rgBad.missing = plan.missing;
+      paintGroups(); stdFocus(plan.missing + "/note", true); return;
+    }
+    delete rgBad.missing;
+    var request = m.request && m.request.text === plan.text ? m.request :
+      { id: newId(), text: plan.text };
+    var payload = { t: T, post_change: request, request_id: request.id, review_items: { review_id: review.id, pdf_sha256: review.conversion.pdf_sha256, items: plan.ids } };
+    if (!rgPostFits(request, payload)) return;
+    m.request = request; m.edited = false; rgKeep();
+    rgBusy.send = true; signerError = ""; paintStatus();
+    try {
+      // A lost response can mean the tap already landed. Read before resuming.
+      await writing.catch(function () {});
+      var r = await read();
+      if (((r.saved || {}).post_changes || []).some(function (p) { return p.id === request.id && p.text === request.text; })) {
+        delete rgBusy.send; rgClearDraft(); apply(r.saved); banner("Changes sent.", "ok"); return;
+      }
+      if (r.form && (r.form.review || {}).id !== review.id) throw { code: "review_changed", form: r.form, saved: r.saved };
+      if (r.saved) apply(r.saved);
+      for (var id of plan.ids) {
+        if (!rgOn() || D.review.id !== review.id || !stdCanMark()) throw {};
+        var standing = stdStanding(review, state.history);
+        if (stdUnmarked(standing)) throw {};
+        if (standing.indexOf(id) >= 0) continue;
+        if (!rgMarked(id).length) throw {};
+        await stdItemTap(id, "Change");
+      }
+      if (!rgOn() || D.review.id !== review.id || JSON.stringify(stdStanding(review, state.history)) !== JSON.stringify(plan.ids)) throw {};
+      rgPost(request, payload);
+    } catch (e) {
+      delete rgBusy.send;
+      if (stdRefused(e, "send")) return;
+      if ((D.review || {}).id === review.id) rgBad.send = "Not sent. Try again in a minute.";
+      paintStatus();
+    }
+  }
+  function rgClearDraft() {
+    if (rgDraft && rgDraft.conversion) {
+      var sent = rgDraft.sent;
+      stdMergeStored(rgDraft);
+      stdUnsent(rgDraft, sent);
+      rgKeep(); return;
+    }
+    rgDraft = null;
+    try { localStorage.removeItem("aap-groups-" + T); } catch (e) {}
   }
   function rgBefore() {   // the last review he saw with groups, for "Changed"
     var id = D.review.id, seen = (D.log || []).filter(function (e) { return e && e.what === "pdf" && e.review && e.review.groups && e.review.id !== id; }).pop(), map = {};
@@ -6634,17 +7603,25 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var g = rgBound(), s = rgState(D, state), m = rgMarks(), marks = {}, edits = {};
     rgParts().forEach(function (p) { var rows = m.rows[p.id] || {}; marks[p.id] = Object.keys(rows).map(function (k) { return [k, rows[k].pick, !!String(rows[k].note || "").trim()]; }); edits[p.id] = !!m.edit[p.id]; });
     var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), rgAsks().length, rgOne() ? [D.public_note, !!m.edit.all, rgOneBoxes().map(function (k) { return [k, !!rgOneTyped(k)]; }), rgOneAsks().map(function (q) { return [q.text, state.answers["q_" + q.id] || ""]; })] : 0, std() ? [signerSending, signerError, !!signerDigest, stdPlainLink(), stdQuestions().map(function (q) { return state.answers["q_" + q.id] || ""; })] : 0, O.payment_due || "", payLater(), roundsUsed(), rgAll]);
+    if (g.conversion) {
+      key += JSON.stringify([m.rest, m.notice, m.left, stdHave(), stdCheckLine(), g.risks.map(function (it) { return stdOwes(it.id); })]);
+    }
     if (card && card.getAttribute("data-shown") === key) return;
     if (!card) { card = el("section", { cls: "card", id: "rg-card", "aria-labelledby": "rg-title" }); (rgOne() ? $("returned-intro") : $("report")).after(card); }
     var at = document.activeElement, focus = at && card.contains(at) ? at.getAttribute("data-rg") : null, sel = focus && typeof at.selectionStart === "number" ? [at.selectionStart, at.selectionEnd] : null;
+    function restoreFocus() {
+      if (!focus) return;
+      var back = Array.prototype.find.call(card.querySelectorAll("[data-rg]"), function (x) { return x.getAttribute("data-rg") === focus; });
+      if (back) { back.focus({ preventScroll: true }); if (sel) try { back.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+    }
     card.setAttribute("data-shown", key); card.textContent = "";
     card.appendChild(el("h2", { id: "rg-title", text: "Approve your report" }));
     if (rgOne()) rgOneNote().top.forEach(function (l) { card.appendChild(el("p", { cls: "rg-top", text: l })); });
-    else card.appendChild(el("p", { text: g.conversion ? (stdSecondLook() ? "Here is what changed. Approve it, then your report." : "Approve each one, or tap Change.") : rgSetup() ? (stdSecondLook() ? "Here is what you asked for and what changed. Approve those, then your file." : g.groups.length > 1 ? "Approve what we filled, or change some. Then approve your file." : "Read what is open below. Then approve your file.") :
+    else card.appendChild(el("p", { text: g.conversion ? (stdSecondLook() ? "Here is what changed. Approve it, then your report." : stdOneRound() || stdPlainLink() ? "Approve each one, then your report." : "Approve each one, or tap Change.") : rgSetup() ? (stdSecondLook() ? "Here is what you asked for and what changed. Approve those, then your file." : g.groups.length > 1 ? "Approve what we filled, or change some. Then approve your file." : "Read what is open below. Then approve your file.") :
       stdSecondLook() ? "Here is what you asked for and what changed. Approve those, then the value." : "Four short groups. Approve each one, or change some." }));
     card.appendChild(el("div", { cls: "rg-open" }, [
       el("a", { cls: "pdf-btn", id: "rg-open", href: D.report_pdf, target: "_blank", rel: "noopener", text: "Open your report", "data-rg": "open" }),
-      el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : (g.conversion && stdPlainLink() ? "" : rgOne() ? "Open it first. Then Approve turns on." : "Open it first. Then the Approve buttons turn on.")) })
+      el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving that you opened it…" : (g.conversion && (stdPlainLink() || m.notice) ? "" : rgOne() ? "Open it first. Then Approve turns on." : "Open it first. Then the Approve buttons turn on.")) })
     ]));
     if (g.conversion) {
       if (stdPlainLink()) card.appendChild(el("p", { cls: "rg-line rg-bad", id: "rg-plain", role: "status", text: "To approve this report, open it from the button in our email. Your Approve buttons work from there." }));
@@ -6652,12 +7629,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       g.risks.forEach(function (it, i) { card.appendChild(stdItem(it, i, s)); });
       var papers = stdPapers(); if (papers) card.appendChild(papers);
       card.appendChild(stdFinal(g, s));
-      var asked = Object.keys(s.change || {}).length;
-      if (asked) {
-        var go = el("button", { type: "button", cls: "st", id: "rg-send", text: rgBusy.send ? "Sending…" : asked === 1 ? "Send my change" : "Send my " + asked + " changes", "data-rg": "send" });
-        go.disabled = rgStuck(); go.addEventListener("click", stdSendItems);
-        card.appendChild(el("div", { cls: "rg-send" }, [go, el("p", { cls: "rg-line", text: stdRoundLine() }), rgBad.send ? el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad.send }) : null]));
-      }
+      stdSendBar(card, s);
+      stdNewer(card, m);
+      if (rgBusy.send) {
+        card.querySelectorAll("a, details").forEach(function (n) { n.inert = true; });
+        card.querySelectorAll("button, textarea, input, select").forEach(function (n) { n.disabled = true; });
+      } else restoreFocus();
       if (rgWant && online) { var by = rgWant; rgWant = ""; setTimeout(function () { rgOpened(by); }, 0); }
       return;
     }
@@ -6693,8 +7670,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       card.appendChild(el("div", { cls: "rg-send" }, [b, el("p", { cls: "rg-line", text: std() ? stdRoundLine() : roundsUsed() ? "Your change round is used. We fix our mistakes free. Any other change is $18, paid on delivery." : "This is your one change round, so mark everything first. Then you give your final Approve." }),
         rgBad.send ? el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad.send }) : null]));
     }
-    if (focus) { var back = Array.prototype.filter.call(card.querySelectorAll("[data-rg]"), function (x) { return x.getAttribute("data-rg") === focus; })[0];
-      if (back) { back.focus({ preventScroll: true }); if (sel) try { back.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+    restoreFocus();
     if (rgWant && online) { var how = rgWant; rgWant = ""; setTimeout(function () { rgOpened(how); }, 0); }
   }
   // A setup review (Code.gs setupClean_): Subject and ratings or no group, the FHA item on FHA, then his open lines to read and
@@ -6737,17 +7713,24 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var payload = { t: T, post_change: request, request_id: request.id, review_groups: { review_id: D.review.id, pdf_sha256: g.pdf_sha256, changes: changes } };
     rgPost(request, payload);
   }
-  function rgPost(request, payload) {
+  function rgPostFits(request, payload) {
     if (D.recipient_attribution) { payload.r = R; payload.actor = ACTOR; }
     if (D.acceptance_actions) payload.quote = body(false).quote;
-    if (request.text.length > POST_MAX || JSON.stringify(payload).length > MAX_BODY) { rgBad.send = "Too long to send. Shorten a note."; paintGroups(); return; }
+    if (request.text.length > POST_MAX || JSON.stringify(payload).length > MAX_BODY) { rgBad.send = "Too long to send. Shorten a note."; paintGroups(); return false; }
+    return true;
+  }
+  function rgPost(request, payload) {
+    // A conversion checks the complete request before the first item tap.
+    if (!payload.review_items && !rgPostFits(request, payload)) return;
     rgBusy.send = true; delete rgBad.send;
     var review = D.review.id, item = outboxAdd("request", JSON.stringify(payload), request.id);
     paintStatus();
     function once() {
       return post(item.doc).catch(function () {}).then(read).then(function (r) {
+        if (payload.review_items && r.form && (r.form.review || {}).id !== review && !landed(item.kind, payload, r.saved || {}, item.hash))
+          throw { code: "review_changed", form: r.form, saved: r.saved };
         verifyAction(item, r);
-        delete rgBusy.send; rgDraft = null; try { localStorage.removeItem("aap-groups-" + T); } catch (e) {}
+        delete rgBusy.send; rgClearDraft();
         if (r.form && newer(r.form)) refresh(r.form);
         if (r.saved) apply(r.saved);
         return r;
@@ -6756,12 +7739,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         throw e;
       });
     }
-    writing = writing.catch(function () {}).then(function () { return settle(item, once); }).then(function () { paintStatus(); banner("Changes sent.", "ok"); }, function (e) {
-      outboxDrop(item); delete rgBusy.send;
+    writing = writing.catch(function () {}).then(function () { return settle(item, once, payload.review_items ? 1 : undefined); }).then(function () { paintStatus(); banner("Changes sent.", "ok"); }, function (e) {
+      outboxDrop(payload.review_items ? { id: item.id } : item); delete rgBusy.send;
+      if (payload.review_items && stdRefused(e, "send")) return;
       if (e && e.form) refresh(e.form);
       if (e && e.saved) apply(e.saved);
       if (e && e.code === "unknown") { closed(); return; }
-      rgBad.send = e && e.code === "quote_changed" ? "The price or terms changed. Check them, then send again." : "Not sent. Try again in a minute.";
+      rgBad.send = payload.review_items && e && e.code === "unconfirmed" ?
+        "We couldn't confirm that it arrived. Wait a minute, then open this page again before you change anything." :
+        !payload.review_items && e && e.code === "quote_changed" ? "The price or terms changed. Check them, then send again." : "Not sent. Try again in a minute.";
       paintStatus();
     });
   }
@@ -7696,7 +8682,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
 
 
   var OUTBOX_KEY = "aap-outbox-" + T, outbox = [], lastConn = "", replayFailed = "";
-  var storageFailed = false, storageDamaged = false, confirmedActions = {}, PAGE_ID = newId();
+  var storageFailed = false, storageDamaged = false, storageBlocked = false, confirmedActions = {}, PAGE_ID = newId();
   var BACKOFF = [1500, 3000, 6000, 12000, 24000, 30000], STUCK_AFTER = 4;
   var VERB = { notice: "notice", rating: "rating", save: "Save", start: "Start", go: "Start", feedback: "message", request: "change request", approve: "Approve", upload: "file" };
 
@@ -7749,11 +8735,13 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         if (Object.keys(failures).length) { if (confirmed) flushFailures(); else failureTimer = setTimeout(flushFailures, 30000); }
       });
   }
+  function storageBroken() { return storageDamaged || storageBlocked && !stdConversion(); }
   function outboxLoad() {
     loadFailures();
     try {
-      var legacy = [], found = {};
-      try { legacy = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]"); } catch (e) { storageDamaged = true; }
+      var legacy = [], found = {}, raw;
+      try { raw = localStorage.getItem(OUTBOX_KEY); } catch (e) { storageBlocked = true; throw e; }   // storage switched off is no damage on a conversion: nothing was ever kept here. Every other order says it as before
+      try { legacy = JSON.parse(raw || "[]"); } catch (e) { storageDamaged = true; }
       (Array.isArray(legacy) ? legacy : []).forEach(function (i) { if (i && i.id) found[i.id] = i; else storageDamaged = true; });
       for (var n = 0; n < localStorage.length; n++) {
         var key = localStorage.key(n);
@@ -7777,7 +8765,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     try { outbox.forEach(function (i) { localStorage.setItem(OUTBOX_KEY + "-" + i.id, JSON.stringify(i)); }); storageFailed = false; return true; }
     catch (e) { storageFailed = true; return false; }
   }
-  function newId() { return "rq_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10); }
+  function newId() { return "rq_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10) + (stdReview() ? "_d" + stdDevice() : ""); }
   function answerAction(kind) { return ["save", "start", "approve", "go"].indexOf(kind) >= 0; }
   function outboxAdd(kind, doc, id) {
     var prior = outbox.filter(function (i) { return !i.error; }).slice(-1)[0];
@@ -7866,7 +8854,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     feedbackBusy = outbox.some(function (i) { return i.kind === "feedback" && !i.error; });
     if (state && (postBusy !== wasPostBusy || feedbackBusy !== wasFeedbackBusy)) paintStatus();
     var visible = customerOutbox();
-    var held = visible.some(function (i) { return i.error; }), stuck = storageFailed && visible.length || storageDamaged || held || visible.some(function (i) { return i.tries >= STUCK_AFTER; }), note = $("sync-note");
+    var held = visible.some(function (i) { return i.error; }), stuck = storageFailed && visible.length || storageBroken() || held || visible.some(function (i) { return i.tries >= STUCK_AFTER; }), note = $("sync-note");
     $("conn").textContent = held ? "Not saved" : visible.length ? "Syncing…" : lastConn;
     var hint = $("delivery-save");
     if (hint) {
@@ -7885,7 +8873,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     note.hidden = !stuck;
     if (stuck) {
       note.textContent = "";
-      note.appendChild(el("span", { text: storageFailed && visible.length ? "Please keep this page open while your answers save." : storageDamaged ? "We couldn’t open the answers saved on this device." : held ? "Your answers are on this device. Review them before sending." : "Not sent yet, we’ll keep trying." }));
+      note.appendChild(el("span", { text: storageFailed && visible.length ? "Please keep this page open while your answers save." : storageBroken() ? "We couldn’t open the answers saved on this device." : held ? "Your answers are on this device. Review them before sending." : "Not sent yet, we’ll keep trying." }));
       var b = el("button", { type: "button", text: held ? "Review saved answers" : "Check again" }); b.addEventListener("click", retryNow); note.appendChild(b);
     }
     if (outbox.some(function (i) { return i.kind === "feedback" && i.tries >= STUCK_AFTER; })) { $("feedback-note").textContent = "Not sent yet, we’ll keep trying."; feedbackFold().open = true; }
@@ -7901,37 +8889,63 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return outbox.slice().reduce(function (p, item) { return p.then(function () {
       var doc; try { doc = JSON.parse(item.doc); } catch (e) { item.error = "damaged"; outboxSave(); return; }
       if (onlyStarts && !heldStart(item, doc)) return;
-      if (item.error === "look_required" || item.kind === "tap") { outboxDrop(item); return; }   // a group Approve never sends itself later: the record shows whether it landed
-      if (item.error) { noteFailure(item, item.error); replayFailed = VERB[item.kind] || "action"; return; }
+      if (item.error === "look_required" || item.kind === "tap") {
+        var conversion = /_d[a-z]{8}$/.test(item.id) || /conversion$/.test((doc.quote || {}).lane || "");
+        outboxDrop(conversion ? { id: item.id } : item); return;
+      }
+      function retired(r) {
+        if (stdRetired(item, doc, r)) return true;
+        if (!r.form || std(r.form) !== "conversion" || !(doc.review_item || doc.review_items || doc.review_group)) return false;
+        if ((doc.review_items ? doc.review_items.review_id : doc.review_id) === (r.form.review || {}).id && item.error !== "conflict") return false;
+        if (stdKeepQueued(doc, r) === false) throw { code: "storage_full" };
+        item.replaces = [];
+        return true;
+      }
+      function held() { noteFailure(item, item.error); replayFailed = VERB[item.kind] || "action"; }
+      if (item.error) {
+        if (doc.review_items || doc.review_item && doc.review_item.pdf_sha256 || item.kind === "save" && doc.review_id && /conversion$/.test((doc.quote || {}).lane || "") ||
+            doc.review_group && /conversion$/.test((doc.quote || {}).lane || "")) return read().then(function (r) {
+          if (retired(r)) outboxDrop(item); else held();
+        }).catch(held);
+        return held();
+      }
       if (!doc.request_id || answerAction(item.kind) && !doc.expected_revision) { item.error = "reload_required"; outboxSave(); replayFailed = VERB[item.kind] || "action"; return; }
       function once() {
         return read().then(function (r) {
           var saved = r.saved || {};
           if (landed(item.kind, JSON.parse(item.doc), saved, item.hash)) { verifyAction(item, r); return; }
+          if (retired(r)) return;
           if (((saved.action_receipts || {})[JSON.parse(item.doc).request_id] || {}).refused === "look_required") throw { code: "look_required" };
-          if (answerAction(item.kind) && saved._revision !== JSON.parse(item.doc).expected_revision) throw { code: "conflict" };
+          if (answerAction(item.kind) && saved._revision !== JSON.parse(item.doc).expected_revision) throw { code: "conflict", form: r.form, saved: saved };
           var starts = heldStart(item, doc);
           if ((doc.send && doc.status === "DONE" || doc.review_item && doc.review_item.choice === "Approve") &&
               needsApprovalBlocked(r.form)) throw { code: "needs_open" };
           if (starts && compBlocks(r.form, doc.answers)) throw { code: "comps" };
           if (starts) throw { code: "review" };   // 11-13: a reopened Start never posts by itself; its receipt is read above, else it waits for his own Start tap
-          return post(item.doc).catch(function () {}).then(read).then(function (r2) { verifyAction(item, r2); });
+          return post(item.doc).catch(function () {}).then(read).then(function (r2) {
+            if (!landed(item.kind, doc, r2.saved || {}, item.hash) && retired(r2)) return;
+            verifyAction(item, r2);
+          });
         });
       }
-      return read().then(function (r) { return prepareAction(item, r.saved); }).then(function () { return settle(item, once, 3); }).catch(function (e) { if (e && e.code === "needs_open") return; if (e && e.code === "look_required") { outboxDrop(item); paintSync(); pvLookNote = "Pick a version first: tap its Approve button."; return; } item.error = e && e.code || "unconfirmed"; outboxSave(); paintSync(); if (e && e.code === "unknown") throw e; replayFailed = replayFailed || VERB[item.kind] || "action"; });
+      return read().then(function (r) { return prepareAction(item, r.saved); }).then(function () { return settle(item, once, 3); }).catch(function (e) {
+        if (e && e.code === "storage_full") { storageFailed = true; held(); return; }
+        if (e && e.code === "conflict" && retired(e)) { outboxDrop(item); return; }
+        if (e && e.code === "needs_open") return; if (e && e.code === "look_required") { outboxDrop(item); paintSync(); pvLookNote = "Pick a version first: tap its Approve button."; return; } item.error = e && e.code || "unconfirmed"; outboxSave(); paintSync(); if (e && e.code === "unknown") throw e; replayFailed = replayFailed || VERB[item.kind] || "action"; });
     }); }, Promise.resolve());
   }
 
-  function recoverDraft() {
+  function recoverDraft(latest) {
     clearTimeout(timer); timer = null;
     var held = outbox.filter(function (i) { return i.error; }), quoteRefused = held.some(function (i) { return i.kind === "request" && i.error === "quote_changed"; });
     var typing = edits !== savedEdits ? { kind: "save", doc: JSON.stringify(body(false)), base: JSON.parse(JSON.stringify(answerBase)) } : null;
     var messages = { request: [], feedback: [] };
     function keepMessage(kind, text) { if (text && messages[kind].indexOf(text) < 0) messages[kind].push(text); }
     var unsentRequest = $("post-text").value, unsentFeedback = $("feedback-text").value;
-    return read().then(function (r) {
+    return (latest ? Promise.resolve(latest) : read()).then(function (r) {
       held = held.filter(function (i) { var d; try { d = JSON.parse(i.doc); } catch (e) { return true; }
         if (landed(i.kind, d, r.saved || {}, i.hash)) { verifyAction(i, r); outboxDrop(i); return false; }
+        if (stdRetired(i, d, r)) { outboxDrop({ id: i.id }); return false; }
         if (i.kind === "request" && i.calls === true) { outboxDrop(i); return false; }   // a generated calls reference (its stored marker): never into his draft
         return true; });
       if (r.form) refresh(r.form);
@@ -7952,6 +8966,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         else if (i.kind === "feedback") Object.keys(d.answers || {}).forEach(function (k) { try { keepMessage("feedback", JSON.parse(d.answers[k]).text); } catch (e) {} });
         i.error = "review";
       });
+      if (stdReview()) stdOverlay(true);
       keepMessage("request", unsentRequest); keepMessage("feedback", unsentFeedback);
       if (messages.request.length) { $("post-text").value = messages.request.join("\n\n"); $("post-box").hidden = false; }
       if (messages.feedback.length) { $("feedback-text").value = messages.feedback.join("\n\n"); if (startStage()) feedbackFold().open = true; else grow($("feedback-text")); }
@@ -8052,8 +9067,98 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   }
   var earlierHome = $("feedback-earlier").previousSibling;
   var unfoldedNotes = new Set(), openedForNote = false;
+  // Each box knows the exact records it restored. Clearing it must leave a
+  // newer draft (or the other box) in the originating tab alone.
+  var stdMsg;
+  function stdMessageParts(kind) {
+    var parts = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (!key || !key.startsWith(stdMsg.prefix)) continue;
+      var raw = localStorage.getItem(key), text;
+      try { text = (JSON.parse(raw) || {})[kind]; } catch (e) { continue; }
+      if (typeof text === "string" && text) parts.push({ key: key, text: text });
+    }
+    return parts;
+  }
+  function stdJoined(parts) {
+    return Array.from(new Set(parts.map(function (p) { return p.text; }))).join("\n\n");
+  }
+  function stdMessages() {
+    if (stdMsg || !stdConversion() || rgStaff()) return;
+    var tab = PAGE_ID;
+    try {
+      if (!window.opener) tab = sessionStorage.getItem("aap-msg-tab") || tab;
+      sessionStorage.setItem("aap-msg-tab", tab);
+    } catch (e) {}
+    var prefix = "aap-msg-" + T + "-";
+    stdMsg = { prefix: prefix, key: prefix + tab, failed: {}, post: [], feedback: [] };
+    ["post", "feedback"].forEach(function (kind) {
+      var field = $(kind + "-text");
+      field.addEventListener("blur", function () { stdMessageFresh(kind); });
+      try { stdMsg[kind] = stdMessageParts(kind); } catch (e) { return; }
+      if (!stdMsg[kind].length || field.value) return;
+      field.value = stdJoined(stdMsg[kind]); grow(field);
+      if (kind === "post") { postOpened = true; $("post-box").hidden = false; }
+      else if (startStage()) feedbackFold().open = true;
+    });
+    window.addEventListener("storage", function (e) {
+      if (e.key && e.key.startsWith(prefix)) ["post", "feedback"].forEach(function (kind) {
+        if (document.activeElement !== $(kind + "-text")) stdMessageFresh(kind);
+      });
+    });
+  }
+  // Also check at Send, before a delayed storage event can let him send twice.
+  function stdMessageFresh(kind) {
+    if (!stdMsg || !stdConversion() || rgStaff() || stdMsg.failed[kind]) return true;
+    var field = $(kind + "-text"), parts = stdMsg[kind];
+    if (!parts.length || field.value !== stdJoined(parts)) return true;
+    try {
+      var current = stdMessageParts(kind);
+      stdMsg[kind] = parts.filter(function (p) { return current.some(function (q) { return p.text === q.text; }); });
+      var text = stdJoined(stdMsg[kind]);
+      if (text !== field.value) { field.value = text; grow(field); if (!text && kind === "feedback" && $("feedback-note").textContent === "Not sent") $("feedback-note").textContent = ""; return false; }
+    } catch (e) {}
+    return true;
+  }
+  function stdMessageWrite(kind, text, queued) {
+    if (!stdConversion() || rgStaff()) return;
+    stdMessages();
+    var key = stdMsg.key, old = stdMsg[kind];
+    try {
+      var parts = text ? old : stdMessageParts(kind);
+      if (text) {
+        var record = JSON.parse(localStorage.getItem(key)) || {};
+        record[kind] = text;
+        localStorage.setItem(key, JSON.stringify(record));
+      }
+      parts.forEach(function (part) {
+        if (text && part.key === key) return;
+        if (!text && queued !== part.text.trim() && !old.some(function (p) { return p.text === part.text; })) return;
+        var row = JSON.parse(localStorage.getItem(part.key));
+        if (!row || row[kind] !== part.text) return;
+        delete row[kind];
+        if (Object.keys(row).length) localStorage.setItem(part.key, JSON.stringify(row));
+        else localStorage.removeItem(part.key);
+      });
+      stdMsg[kind] = text ? [{ key: key, text: text }] : [];
+      delete stdMsg.failed[kind];
+    } catch (e) {
+      if (!stdMsg.failed[kind]) banner("This device could not save your changes. Keep this page open.", "warn");
+      stdMsg.failed[kind] = true;
+    }
+  }
+  function stdMessageQueued(kind, text) {
+    if (!stdMsg || !stdConversion() || rgStaff()) return;
+    if (!storageFailed) { stdMessageWrite(kind, "", text); return; }
+    // A memory-only queue may disappear on close. Wait for the receipt.
+    var held = stdMsg[kind];
+    stdMsg.failed[kind] = true;
+    return function () { if (stdMsg[kind] === held) stdMessageWrite(kind, "", text); };
+  }
   function paintFeedback() {
     if (!state) return;
+    stdMessages();
     window.DeskMessage?.refreshAttachments?.();
     paintHome();
     paintTalkPin();
@@ -8202,6 +9307,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   var exact = null, reads = null;
   function takeExact(r) {   // never in the way of the read itself
     if (!r || !r.form) return;   // only a full read of the form says
+    if (std(r.form) === "conversion") stdRemember(r);
     try {
       exact = Array.isArray(r.available_reply_keys) && Array.isArray(r.seen_keys) ? { offered: new Set(r.available_reply_keys),
         seen: new Set(r.seen_keys), at: r.seen && typeof r.seen === "object" && !Array.isArray(r.seen) ? r.seen : {} } : null;
@@ -8484,7 +9590,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     else if (t.closest("#rv-approve, #approve-all-btn") || on("DONE")) deskCard.taps.approve = true;
     else if (on("READY")) deskCard.taps.start = true;
   }, true);
-  $("feedback-text").addEventListener("input", function(){grow(this);});
+  $("feedback-text").addEventListener("input", function(){grow(this); stdMessageWrite("feedback", this.value); if (stdReview() && /^(?:Sent|Not sent$)/.test($("feedback-note").textContent)) $("feedback-note").textContent = this.value.trim() ? "Not sent" : "";});   // the receipt of his last message is not this one's
   $("files-footer").querySelector("a").onclick = function (event) {
     event.preventDefault();
     feedbackFold().open = true; $("feedback-text").focus();
@@ -8712,6 +9818,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     finally { fileSending = false; paintFileRows(); pumpFiles(); }
   }
   window.addEventListener("beforeunload", function (e) {
+    if (stdConversion() && !rgStaff() && (rgBad.keep || stdMsg && Object.keys(stdMsg.failed).length)) {
+      e.preventDefault(); e.returnValue = "";
+    }
     if (fileSending || fileRows.some(r => r.state === "waiting")) {
       e.preventDefault(); e.returnValue = "A file is still sending. Leave anyway?";
     }
@@ -8719,10 +9828,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
 
   $("feedback-send").addEventListener("click", function(){
     if (feedbackBusy || readOnly || !online) return;
+    if (!stdMessageFresh("feedback")) return;
     var text = $("feedback-text").value.trim();
     if (!text) { $("feedback-text").focus(); return; }
     if (text.length > FEEDBACK_MAX) { $("feedback-note").textContent = "Please shorten this message. Your text is still here."; return; }
-    sendFeedback(text);
+    sendFeedback(text, null, { fromBox: true });
   });
 
   function sendFeedback(text, ask, opts) {
@@ -8740,10 +9850,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (ask) payload.ask = ask;
     var doc = JSON.stringify(payload);
     var item = outboxAdd("feedback", doc, rid);
+    var clearDraft = opts.fromBox && stdMessageQueued("feedback", text);
     function once(){ return post(item.doc).catch(function(){}).then(read).then(function(r){ return verifyAction(item, r); }); }
     // Share the save chain so an in-flight autosave cannot erase the new entry.
     var sent = writing.catch(function(){}).then(function(){ return settle(item, once); });
-    writing = sent.then(function(saved){ heardFrom(saved); state.answers[entry.key] = ((saved || {}).answers || {})[entry.key] || value; own[entry.key] = true; if (!quiet) feedbackSent(); paintFeedback(); }, function(e){ if (e && e.code === "unknown") closed(); });
+    writing = sent.then(function(saved){ if (clearDraft) clearDraft(); heardFrom(saved); state.answers[entry.key] = ((saved || {}).answers || {})[entry.key] || value; own[entry.key] = true; if (!quiet) feedbackSent(); paintFeedback(); if (stdReview()) { apply(saved); stdSettle(); } }, function(e){ if (e && e.code === "unknown") closed(); });
     return { key: entry.key, sent: sent };
   }
 
@@ -8774,13 +9885,17 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   var viaScript = false;
   function read(extra, signal) {
     extra = typeof extra === "string" ? extra : ""; // also used as .then(read) after a POST
-    if (OWN_LINK) return ownRead(extra, signal); if (viaScript) return jsonp(extra);
-    return fetch(API + "?t=" + encodeURIComponent(T) + "&client=2" + extra, { credentials: "omit", cache: "no-store", signal: signal })
-      .then(function (r) { return r.json(); })
-      .then(function (r) { if (r && r.ok) { takeExact(r); chatBootstrap = r.chat || chatBootstrap; return r; } throw { code: (r && r.error) || "bad_reply" }; },
-            function () { if (signal && signal.aborted) throw {}; viaScript = true; return jsonp(extra); });
+    if (stdTimed()) return stdBound(get, signal, 60000).catch(function (e) { stdDown = true; throw e; });
+    return get(signal);
+    function get(signal) {
+      if (OWN_LINK) return ownRead(extra, signal); if (viaScript) return jsonp(extra);
+      return fetch(API + "?t=" + encodeURIComponent(T) + "&client=2" + extra, { credentials: "omit", cache: "no-store", signal: signal })
+        .then(function (r) { return r.json(); })
+        .then(function (r) { if (r && r.ok) { takeExact(r); chatBootstrap = r.chat || chatBootstrap; return r; } throw { code: (r && r.error) || "bad_reply" }; },
+              function () { if (signal && signal.aborted) throw {}; viaScript = true; return jsonp(extra, signal); });
+    }
   }
-  function jsonp(extra) {
+  function jsonp(extra, signal) {
     return new Promise(function (resolve, reject) {
       var cb = "aap" + Date.now() + "_" + Math.floor(Math.random() * 1e6), s = document.createElement("script");
       var t = setTimeout(function () { end(null); }, 20000);
@@ -8789,6 +9904,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         if (r) delete window[cb]; else window[cb] = function () { delete window[cb]; };   // a late reply clears itself
         if (r && r.ok) { takeExact(r); chatBootstrap = r.chat || chatBootstrap; resolve(r); } else reject({ code: r && r.error });
       }
+      if (signal && stdTimed()) signal.addEventListener("abort", function () { end(null); }, { once: true });
       window[cb] = end;
       s.onerror = function () { end(null); };
       s.src = API + "?t=" + encodeURIComponent(T) + "&client=2&callback=" + cb + (extra || "");
@@ -8796,8 +9912,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     });
   }
   function post(doc, keepalive, signal) {
-    return fetch(API, { method: "POST", mode: "no-cors", keepalive: !!keepalive, signal: signal,
-                        headers: { "Content-Type": "text/plain;charset=utf-8" }, body: doc });
+    if (stdReview()) {
+      var item = outbox.find(function (i) { return i.doc === doc; });
+      if (item) item.sentAt = Date.now();
+    }
+    function send(signal) {
+      return fetch(API, { method: "POST", mode: "no-cors", keepalive: !!keepalive, signal: signal,
+                          headers: { "Content-Type": "text/plain;charset=utf-8" }, body: doc });
+    }
+    return stdTimed() ? stdBound(send, signal) : send(signal);
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var openedSent = false;
@@ -8823,7 +9946,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     postOpened = true; $("post-title").hidden = !customerReturned(); $("post-box").hidden = false; $("post-open").hidden = true;
     grow($("post-text")); $("post-text").focus();
   });
-  $("post-text").addEventListener("input", function () { grow(this); $("post-error").hidden = true; });
+  $("post-text").addEventListener("input", function () { grow(this); $("post-error").hidden = true; stdMessageWrite("post", this.value); });
   lengthNote($("post-text"), POST_MAX, true);
   var postTalk = talkRow($("post-text"));
   $("post-text").closest(".line").appendChild(postTalk);
@@ -8832,11 +9955,12 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   var NO_CHANGES = /^(?:(?:nothing|none|nope|no|not|n a|no changes?|all good|all set|looks (?:good|great|fine)|ok|okay)(?: (?:no changes?|nothing|needed|requested|to (?:change|add)|(?:for|right) now|at (?:this time|the moment)|yet|here|thanks?|thank you|to me|from me|so far|at all))*)$/;
   $("post-send").addEventListener("click", function () {
     if (reviewNeeds(D) && (ACTOR || lookStaff()) || (!customerReturned() && !approved) || postBusy || readOnly || !online || roundsLocked()) return;
+    if (!stdMessageFresh("post")) return;
     var text = $("post-text").value.trim(), none = NO_CHANGES.test((text.toLowerCase().match(/\w+/g) || []).join(" "));
     if (text.length > POST_MAX) { $("post-error").textContent = "Please shorten this request. Your text is still here."; $("post-error").hidden = false; return; }
     $("post-error").classList.toggle("calm", none);
     if (!text || none) { $("post-error").textContent = !none ? "Tell us what should change." : signedOff() ? "No changes needed. Your approval stands." : "No changes? Just tap " + approveLabel() + "."; $("post-error").hidden = false; $("post-text").focus(); return; }
-    var request = { id: "pc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2) + "_" + Math.random().toString(36).slice(2), text: text }, payload = { t: T, post_change: request };
+    var request = { id: stdReview() ? newId() : "pc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2) + "_" + Math.random().toString(36).slice(2), text: text }, payload = { t: T, post_change: request };
     if (D.recipient_attribution) { payload.r = R; payload.actor = ACTOR; }
     if (D.acceptance_actions) payload.quote = body(false).quote;
     payload.request_id = request.id;
@@ -8846,6 +9970,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     state.post_changes = (state.post_changes || []).concat(stand);
     $("post-text").value = ""; $("post-error").hidden = true; postOpened = false; $("post-box").hidden = !customerReturned(); $("post-open").hidden = customerReturned(); paintStatus();
     var item = outboxAdd("request", doc, request.id);
+    var clearDraft = stdMessageQueued("post", text);
     function once() {
       return post(item.doc).catch(function () {}).then(read).then(function (r) {
         if (r.form && newer(r.form)) refresh(r.form);
@@ -8855,6 +9980,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       });
     }
     writing = writing.catch(function () {}).then(function () { return settle(item, once); }).then(function () {
+      if (clearDraft) clearDraft();
       $("post-error").hidden = true; paintStatus(); banner("Changes sent.", "ok");
       // Retain an approved draft for review instead of resending it as an ordinary save.
       if (state.status !== "DONE" && edits !== savedEdits && outbox.some(function (i) { return i.page === PAGE_ID && i.kind === "save" && i.error === "use_change_request"; }))
@@ -8863,7 +9989,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
 
       if (e && e.form) refresh(e.form);
       state.post_changes = (state.post_changes || []).filter(function (p) { return p.id !== request.id; });
-      $("post-text").value = request.text; grow($("post-text")); $("post-box").hidden = false; $("post-open").hidden = true; paintStatus();
+      $("post-text").value = request.text; stdMessageWrite("post", request.text); grow($("post-text")); $("post-box").hidden = false; $("post-open").hidden = true; paintStatus();
       if (e && e.code === "unknown") { closed(); return; }
       $("post-error").textContent = e && e.code === "quote_changed" ? "The price or terms changed. " + movedQuote() + ". Review it and the terms above, then send again." : e && e.code === "stage" ? STAGES[stage].refused : "Not sent. Try again in a minute."; $("post-error").hidden = false;
     });
@@ -8926,9 +10052,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     write(false).then(function(){conn("Saved " + when(new Date().toISOString())); $("saved").hidden = false; banner("Saved ✓ Come back any time.","ok");},function(){});
   });
   // Saved means this exact request and payload have a committed receipt.
-  function write(send, keepalive, reviewItem) {
+  function write(send, keepalive, reviewItem, answering) {
     var at = edits, s = state.status, payload = body(send), before, checkedForm;
     var approving = send && s === "DONE" || reviewItem && reviewItem.choice === "Approve";
+    var lineChange = reviewItem && reviewItem.choice === "Change" && stdConversion();
+    var conversion = stdReview(), final = conversion && send && s === "DONE";
+    if (conversion) Object.keys(rgMarks().ask || {}).forEach(function (key) {
+      if (stdLast && key in stdLast.answers) payload.answers[key] = stdLast.answers[key]; else delete payload.answers[key];
+    });
     if (approving && needsApprovalBlocked(D)) return Promise.reject({ code: "needs_open" });
     if (reviewItem) payload.review_item = reviewItem;
     var oneStart = send && s === "READY" && !!pendingStart && customerStart() && !compCheck();
@@ -8937,6 +10068,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     payload.request_id = newId();   // one id per action; a retry repeats the same document
     if (tooLong(payload)) { failed({ code: "too_large" }); return Promise.reject({ code: "too_large" }); }
     var doc = JSON.stringify(payload), item = outboxAdd(send ? (s === "DONE" ? "approve" : "start") : "save", doc, payload.request_id);
+    if (conversion && (reviewItem || final || answering)) { item.replaces = []; outboxSave(); }
     if (!send && $("delivery-questions")) item.through = at;
     if (send) pendingTaps++;
     function confirm(tries) {
@@ -8950,7 +10082,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         if (refusedAs === "calls_open") throw { code: "calls_open", form: r.form, saved: v };
         var seen = JSON.parse(doc).quote;
         var current = r.form && laneForm(r.form, JSON.parse(doc).answers);
-        if ((reviewItem || send && s === "DONE") && r.form && (r.form.review || r.form.signoff && !r.form.delivered_at) &&
+        if ((reviewItem || send && s === "DONE" || answering) && r.form && (r.form.review || r.form.signoff && !r.form.delivered_at) &&
             (r.form.house_prompts || {}).lane !== "review" &&
             (!reviewMatches(r.form, v) || r.form.review.id !== JSON.parse(doc).review_id))
           throw { code: "review_changed", form: r.form, saved: v };
@@ -8979,19 +10111,31 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
           setStage(r.form.stage);
           throw { code: "stage", status: v ? v.status : "DRAFT" };
         }
+        if (final && tries === 1) throw { code: "unconfirmed", form: r.form, saved: v };
         if (tries > 1) return wait(1500).then(function () { return confirm(tries - 1); });
         if (OWN_LINK && send && s === "READY") return ownWhy(item.id, seen, r.form, v); throw {};
+      }, function (e) {
+        // A missing reply is not evidence that an older answer needs resending.
+        if (!answering || e && e.code) throw e;
+        if (tries > 1) return confirm(tries - 1);
+        throw { code: "unconfirmed" };
       });
     }
     function once() {
-      var sent = approving ? postApproval(item.doc, keepalive) : post(item.doc, keepalive || oneStart && item.doc.length < 60000).catch(function () {});
+      if (conversion) {
+        if (payload.review_id !== (D.review || {}).id) throw { code: "review_changed" };
+        if (stdLast && Object.keys(stdAnswers()).some(function (key) { return key in payload.answers && payload.answers[key] !== stdAnswers()[key].v; }))
+          throw { code: "conflict", form: stdLast.form, saved: stdLast.saved };
+        stdSentValues(item);
+      }
+      var sent = approving && !final ? postApproval(item.doc, keepalive) : post(item.doc, keepalive || oneStart && item.doc.length < 60000).catch(function () {});
       return sent.then(function () { return confirm(2); });
     }
     writing = writing.catch(function () {}).then(function () {
       if (approved) { item.error = "approved"; outboxSave(); throw { code: "approved" }; }   // keep queued text for review
       before = savedAt;
       if (doc.length > MAX_BODY) { item.error = "too_large"; outboxSave(); throw { code: "too_large" }; }
-      return settle(item, once, reviewItem ? 3 : undefined);   // keeps trying with backoff until a read shows it; a refusal (a code) stops it
+      return settle(item, once, lineChange || final ? 1 : answering ? 2 : reviewItem ? 3 : undefined);   // keeps trying with backoff until a read shows it; a refusal (a code) stops it
     }).then(function (v) {
       if (send) pendingTaps--;
       savedEdits = Math.max(savedEdits, at); savedAt = v.updatedAt; savedStatus = v.status;
@@ -8999,9 +10143,31 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       answerBase = JSON.parse(JSON.stringify(confirmedActions[item.id].base));
       if (checkedForm) { if (newer(checkedForm)) refresh(checkedForm); apply(v); if (ssDrawn !== ssLane()) refresh(F); }
       if (Array.isArray(v.history)) { state.history = v.history; paintStatus(); }
+      if (conversion) stdSettle();
       var n = v.notificationAt && v.notificationAt[s];   // set when this save reserved the email notice
       return { notification: n && (!before || n > before) ? "sent" : "suppressed", revision: confirmedActions[item.id].revision, refused: confirmedActions[item.id].go_refused };
-    }, function (e) { if (send) pendingTaps--; failed(e); throw e; });
+    }, function (e) {
+      if (send) pendingTaps--;
+      if (conversion && (reviewItem || final || answering)) {
+        // Discard this intent before merging anything. The line or answer is
+        // still in its own draft. An approval always needs a new tap.
+        outboxDrop({ id: item.id });
+        if (!rgBusy.send && stdRefused(e, reviewItem ? reviewItem.item_id + (lineChange ? "/change" : "/yes") : "value/yes")) {
+          if (final) rgBad.value = STD_WORDS.moved;
+          throw e;
+        }
+        if (e && e.form && newer(e.form) && !rgBusy.send) refresh(e.form);
+        if (e && e.saved) apply(e.saved); else stdOverlay(false);
+        if (e && e.code === "unknown") closed();
+        else if (e && e.code === "unconfirmed" && !e.saved) { if (final) rgBad.value = "Not saved. Tap it again."; stdDisconnected(); }   // shown once the line is back; a tap that did land turns the card to Approved by itself
+        else if (final && e && /^(conflict|groups_open|review_changed)$/.test(e.code)) { rgBad.value = STD_WORDS.moved; paintStatus(); }
+        else if (final && e && e.code === "unconfirmed") { rgBad.value = "Not saved. Tap it again."; failed(e); setTimeout(function () { if ($("rg-card")) stdFocus("value/yes", true); }, 0); }   // this tap is gone: it says so where he tapped
+        else if (final) failed(e);
+      } else if (stdConversion() && e && e.code === "conflict" && e.saved && edits !== savedEdits) {
+        return recoverDraft(e).then(function () { afterEdit(); throw e; });
+      } else failed(e);
+      throw e;
+    });
     paintStatus();
     return writing;
   }
@@ -9084,7 +10250,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (state.status === "DRAFT" || customerReturned()) {   // returned questions save without a status tap
       conn("Saving…");
       clearTimeout(timer);
-      timer = setTimeout(function () { timer = null; write(false).then(function () { conn("Saved " + when(new Date().toISOString())); $("saved").hidden = false; }, function () {}); }, 1500);
+      timer = setTimeout(function () {
+        timer = null;
+        if (stdReview() && rgOn()) return stdSettle(false, false, true);
+        write(false).then(function () { conn("Saved " + when(new Date().toISOString())); $("saved").hidden = false; }, function () {});
+      }, 1500);
     } else {
       banner("Changed. Tap " + (stage === "open" ? (minimalCalls() ? "Start" : asked() && !startOptions() ? "Send answers" : "Ready") : "Request Changes") + " to save.", "warn");
     }
@@ -9093,6 +10263,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return (D.questions || []).filter(function (q) { var v = state.answers["q_" + q.id]; return q.kind !== "confirm" && (v == null || !String(v).trim()); }).length;
   }
   function setStatus(s) {
+    if (s === "DONE" && stdReview() && !stdChecked) return stdConfirm(stdLast && stdLast.stamp);
     if (s === "DONE" && rgBound() && !signedOff() && !rgReady()) { paintGroups(); return; }   // the last group, with the others approved
     if (s === "DONE" && (needsApprovalBlocked(D) || conversionItems() && !std() && !paintSignerChoices())) return;
     if (s === "READY" && startPage() && !readOnly && requiredMissing().length) {   // no Start until the required files arrive
@@ -9267,6 +10438,15 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     approved = stage === "returned" && (D.house_prompts || {}).lane === "review" && state.status === "DONE";
     conn(approved ? "Approved" : "");
     if (approved) { clearTimeout(timer); timer = null; tapped = null; pop(false); }
+    if (stdReview()) {
+      var draft = rgMarks(), migrated = false;
+      Object.values(draft.rows).forEach(function (rows) {
+        Object.values(rows).forEach(function (mark) {
+          if ("pending" in mark) { delete mark.pending; mark.at = 0; migrated = true; }
+        });
+      });
+      if (migrated) rgKeep();
+    }
     if (edits === savedEdits) {      // saved answers win over the prefill; never over unsent typing
       answerRevision = saved._revision || null;
       var mine = saved.answers && typeof saved.answers === "object" ? saved.answers : savedAt ? null : {};
@@ -9279,9 +10459,21 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       }
       if (controls.q_client_permits && saved.answers && saved.answers.q_client_permits) refresh(F);
       if (laneOptions(F).length && (laneForm(F, state.answers).selected_lane !== D.selected_lane || laneForm(F, state.answers).order.price !== O.price)) refresh(F);   // only a different saved lane or turn re-renders
+      if (stdReview()) { state.answers = Object.assign({}, state.answers); stdOverlay(true); }
       paintAll();
-      answerBase = JSON.parse(JSON.stringify({ answers: state.answers, changes: state.changes }));
+      answerBase = JSON.parse(JSON.stringify({ answers: stdReview() ? saved.answers || {} : state.answers, changes: state.changes }));
       callsLoadMark();
+    } else if (stdReview()) {
+      // A typing pause must not pin a Change to a refused revision. Keep
+      // just the local edits over this read, including any newer tapped choice.
+      var base = answerBase.answers || {}, fresh = saved.answers || {};
+      Object.keys(Object.assign({}, base, fresh)).forEach(function (key) {
+        if (canon(state.answers[key]) !== canon(base[key])) return;
+        if (key in fresh) state.answers[key] = fresh[key]; else delete state.answers[key];
+      });
+      answerRevision = saved._revision || null;
+      answerBase.answers = Object.assign({}, fresh);
+      stdOverlay(true);
     }
     if (reviewNeeds(D) || $("needs-review")) renderReport();
     paintStatus();
@@ -9363,9 +10555,22 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     Object.keys(low).forEach(function (k) { if (mine && twin(k) in mine) delete low[k]; });   // every lane: a lane switch never revives a call he cleared
     return Object.assign(low, mine || {});
   }
-  function refresh(f) {
+  function refresh(f, refusedAt) {
     var at = keepPlace();
+    if (stdConversion() && std(f) === "conversion" && D.review && f.review && D.review.id !== f.review.id &&
+        f.review.conversion && Array.isArray(f.review.items) && (refusedAt || rgOn()) && !stdPlainLink()) {
+      var active = at && at.a && at.a.getAttribute("data-rg");
+      rgDraft = stdMove(rgMarks(), f.review, !!f.review.round || +f.change_rounds > 0, active);
+      if (active && /\/line\/\d+\/note$/.test(active)) {
+        // Let paintGroups restore the cursor on the matching row, even if its position changed.
+        at.a.setAttribute("data-rg", rgDraft.focus || "");
+        at.a = null; delete rgDraft.focus;
+      }
+      rgDraft.notice = refusedAt || "top";
+      rgWant = ""; rgBad = {}; rgKeep();
+    }
     F = f; D = laneForm(F, state.answers); O = D.order || {}; state.answers=answersFrom(Object.fromEntries(Object.entries(state.answers).filter(function(x){return own[x[0]];}))); controls = {}; $("sections").innerHTML = "";
+    if (stdReview()) stdOverlay(false);
     renderOrder(); paintChecks(); renderSections(); renderLanes(); paintAll(); setStage(D.stage); regrow();
     if (state.status === "READY" && stage === "open") banner(readyNote(), "ok");
     restorePlace(at);
@@ -9386,7 +10591,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     renderStatus();
     paintAll();
     setStage(D.stage);
-    if (saved) apply(saved);
+    if (saved) apply(saved); if (stdReview()) stdSettle(); if (storageBlocked && stdConversion()) paintSync();
     if (ssDrawn !== ssLane()) refresh(F);   // a saved choice moved the order into or out of self-service: draw it again
     $("gate").hidden = true; $("main").hidden = false; jumpFeedback();
     paintReviewActions();   // its buttons follow the status bar's, which only measure once the page shows
@@ -9407,6 +10612,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   // A draft still waiting on its pause in typing goes out when the page is closed or put away.
   function flush() {
     if (INSTANT_START && ticket && !reviewingStart) return;
+    if (stdReview() && rgOn()) {
+      var typed = !!timer;
+      clearTimeout(timer); timer = null;
+      return stdSettle(false, true, typed);
+    }
     if (!online || readOnly || approved || (state.status !== "DRAFT" && !customerReturned()) || edits === savedEdits || !timer) return;
     clearTimeout(timer); timer = null;
     try { write(false, true).catch(function () {}); } catch (e) {}   // kept in the outbox: the next open replays it unless a read shows it landed
@@ -9424,13 +10634,16 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function poll() {
     if (INSTANT_START && ticket && !reviewingStart) return;
     paintStage();   // Checking becomes Still checking by age alone, with no new data
+    if (stdReview() && signoff() && !signedOff() && !connecting && (INLINE || document.visibilityState !== "hidden")) return stdSettle(true);
     if ((!INLINE && document.visibilityState === "hidden") || polling || readOnly || postBusy || !online || connecting || tapped || pendingTaps || edits !== savedEdits || timer || customerOutbox().length) return;
+    if (stdConversion() && (signerSending || rgBusy.send)) return;
     polling = true;
-    var readAt = savedAt;
+    var readAt = savedAt, reviewAt = stdConversion() && (D.review || {}).id;
     read().then(function (r) {
       polling = false;
       takeLog(r.form);   // P2: a reply shows even when nothing else on the form changed
       if (pendingTaps || readAt !== savedAt || edits !== savedEdits) return;
+      if (reviewAt && (reviewAt !== (D.review || {}).id || signerSending || rgBusy.send)) return;
       if (r.form && (r.form.closed_at || r.form.stage === "closed")) { closed(); return; }
       var was = state.status;
       if (r.form && newer(r.form)) { refresh(r.form); if (r.saved) apply(r.saved); else if (!savedAt) apply({}); }
@@ -10202,7 +11415,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
 
 
   if (window.watchPageVersion) watchPageVersion(function () {
-    return outbox.length || storageDamaged || timer || edits !== savedEdits || pendingTaps || tapped ||
+    return outbox.length || storageBroken() || timer || edits !== savedEdits || pendingTaps || tapped ||
       pendingStart || pendingApprove || goBusy || postBusy || feedbackBusy ||
       $("post-text").value || $("feedback-text").value || fileSending ||
       fileRows.some(row => row.state === "waiting" || row.state === "failed");
