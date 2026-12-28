@@ -6366,7 +6366,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       if (!e.text.trim() || e.handoff || cannedReply(e)) return until;   // taken down, "the desk will answer", or an old automatic line: no answer
       if (e.re) try { at = Date.parse(JSON.parse(saved.answers[e.re]).at); } catch (x) { return until; }
       return at > until ? at : until;
-    }, 0);
+    }, Date.parse("2026-12-28T06:56:29-06:00"));   // this list began then: what he wrote before is not on it
   }
   function stdHave(review, saved) {
     if (!review) return stdLast && stdLast.id === D.review.id ? stdLast.have : { lines: [], messages: [], silent: [] };
