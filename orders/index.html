@@ -371,9 +371,9 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   addStatus(["Preparing your form", "Checking files"], "Preparing your form", "", "neutral");
   addStatus(["Ready to start", "Questions", "start", "answer"], "Ready to start", "Start", "ready");
-  addStatus(["Files missing", "files"], "We're missing items we need from you!", "Add files", "you");
+  addStatus(["Files missing", "files"], "We still need files from you", "Add files", "you");
   addStatus(["Starting", "Building", "Checking", "Changes"], "In progress", "Add files", "neutral");
-  addStatus(["Needs more"], "We're missing items we need from you!", "Send", "you");
+  addStatus(["Needs more"], "We need more from you", "Send", "you");
   addStatus(["On hold"], "On hold", "Answer", "you");
   addStatus(["Your review", "review"], "Ready for your review", "Approve", "you");
   addStatus(["Delivering", "Approved"], "Approved", "Pay", "neutral");
@@ -382,7 +382,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   // Certified stage words read the same as the older word for the same step.
   [["Received", "Preparing your form"], ["Quote ready", "Ready to start"], ["In progress", "Starting"], ["Ready for your review", "Your review"]]
     .forEach(([word, same]) => orderStatuses.set(word, orderStatuses.get(same)));
-  addStatus(["Received"], "Received: we're setting it up", "", "neutral");
+  addStatus(["Received"], "We got your order. We’re setting it up.", "", "neutral");
 
   function orderStatus(o, done) {
     if (done) return orderStatuses.get("Delivered");
@@ -510,8 +510,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         if (r && r.ok && /^https:\/\/www\.googleapis\.com\/upload\//.test(r.url || "")) return r.url;
         var e = (r && r.error) || "";
         throw e === "type" ? { note: "We can't take this kind of file." } : e === "size" ? { note: "This file is over 500 MB.", email: true }
-          : e === "folder" || e === "unknown" ? { note: "We can't take files here for this order right now.", email: true } : { note: "Couldn't start sending.", email: true };
-      }, function (e) { throw e && e.note ? e : { note: "Couldn't reach us. Check your connection.", email: true }; });
+          : e === "folder" || e === "unknown" ? { note: "You can’t add files to this order right now.", email: true } : { note: "The upload didn’t start.", email: true };
+      }, function (e) { throw e && e.note ? e : { note: "Check your internet connection and try again.", email: true }; });
   }
   function pieces(it) {
     return new Promise(function (resolve, reject) {
@@ -628,8 +628,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function orders() {
     var o = byCode(location.hash.split("/")[1]);
     if (o) return orderPage(o, delivered().some(function (d) { return d.order === o.order; }));
-    var sent = newSent.length ? h("div.todo", h("p", h("b", newSent.length === 1 ? "Your new order is with the desk." : newSent.length + " new orders are with the desk."),
-      " It shows under Orders when the desk opens it.")) : null;
+    var sent = newSent.length ? h("div.todo", h("p", h("b", newSent.length === 1 ? "We got your new order." : newSent.length + " new orders sent."),
+      " You’ll see each one under Orders when we open it.")) : null;
     return h("div", h("section.top", h("h1", "Orders"), sent),
       h("section.sec", { style: "padding-top:0" }, findBox("orders"), h("div.rows", { id: "list" })));
   }
@@ -653,7 +653,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function revisionForm(o) {
     var d = drafts[o.order] || (drafts[o.order] = { text: "" });
-    var text = h("textarea", { rows: "4", "aria-label": "What the lender or client asks for" });
+    var text = h("textarea", { rows: "4", "aria-label": "What did the lender or client ask you to change?" });
     text.value = d.text;
     text.addEventListener("input", function () { d.text = text.value; });
     var go = h("button.btn", { type: "button" }, "Send revision"), cancel = h("button.btn.ghost", { type: "button" }, "Cancel");
@@ -661,7 +661,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       d.text = text.value;
       var words = d.text.trim(); if (!words) { text.focus(); return; }
       var msg = "Revision request: " + words;
-      if (msg.length > 3000) { blurRev(); status["rev-" + o.order] = { text: "Please shorten this by " + (msg.length - 3000) + " characters. Your words are kept.", bad: true }; paintPage(); return; }
+      if (msg.length > 3000) { blurRev(); status["rev-" + o.order] = { text: "Please shorten this by " + (msg.length - 3000) + " characters. Your message is still here.", bad: true }; paintPage(); return; }
       var sent = { text: d.text };
       sendFrom("rev-" + o.order, o.order, msg, function () {
         var now = drafts[o.order];
@@ -669,7 +669,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       });
     });
     cancel.addEventListener("click", function () { open[o.order] = false; delete drafts[o.order]; status["rev-" + o.order] = null; paintPage(); });
-    return h("div.rev", h("label", "What the lender or client asks for", text),
+    return h("div.rev", h("label", "What did the lender or client ask you to change?", text),
       o.files ? h("div", h("p", { style: "font-weight:600;margin-bottom:8px" }, "Add the lender's letter"), uploader(o)) : null, h("div.acts", go, cancel));
   }
   function orderPage(o, done) {
@@ -717,7 +717,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     var TOPICS = [
       ["Where does the delivered TOTAL file go?", ["Open your TOTAL folder, or tap Download TOTAL file under Orders.", "Find the file named with the order number and address.", "Open it in TOTAL, review, then sign."], "../total-file.html"],
       ["Fix a signing error", ["Open the report in TOTAL.", "Remove the signature.", "Make the fix.", "Run the error check.", "Sign again."]],
-      ["Export comps from your MLS", ["In your MLS, select the comps.", "Choose Export, CSV format.", "Save the file and add it to the order's files with Add files."]],
+      ["Export comps from your MLS", ["In your MLS, select the comps.", "Choose Export, CSV format.", "Save the file. Open the order and tap Add files."]],
       ["Unsign, fix, re-sign after a lender revision", ["Send the lender's conditions with Send a revision under Orders.", "Wait for the corrected report in your TOTAL folder.", "Open it, review the changes, then sign and deliver to your client."]]
     ];
     var list = h("ul.help");
@@ -762,7 +762,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function newOrderOk() { return Array.isArray(B.lanes) && B.lanes.length > 0 && !!B.new_order_files && B.new_order_files.how === "drive" && ID.test(B.new_order_files.id || ""); }
   function emailOrder() { return h("p", "For help submitting your order and files, ", msgButton("button.link-btn")); }
   function startNotice() {   // the same amber box as the upload form's, for an office that orders by email
-    return h("section.notice.start", h("h2", "What to expect"), h("ol", h("li", "Send your files."), h("li", "We check them and price your order."), h("li", "Your order shows \"Ready to start\" on your Orders page."), h("li", "Open it, check the price, and tap Start."), h("li", "We tell you when it\u2019s ready for your review.")));
+    return h("section.notice.start", h("h2", "What to expect"), h("ol", h("li", "Send your files."), h("li", "We check your files and set the price."), h("li", "Look for \"Ready to start\" under Orders."), h("li", "Open it, check the price, and tap Start."), h("li", "We tell you when it\u2019s ready for your review.")));
   }
   function newOrderPage() {
     if (!newOrderOk()) return h("div", h("section.top", h("h1", "New order"), emailOrder(), startNotice()));
@@ -805,7 +805,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
              createOrder: createOrder, uploadFile: uploadFile,
              afterCreate: function (rid) { newSent.push({ id: rid, at: new Date(Date.now()).toISOString() }); dropDraft(rid); newRid = ""; newMine = null; newDone = true; sentAt = Date.now(); soon(); } };
   }
-  var NEW_ERR = { lane: "That choice isn't on your list any more. Reload the page and try again.", type: "One of these files is a kind we can't take.",
+  var NEW_ERR = { lane: "That choice is no longer available. Reload the page and try again.", type: "We can’t take one of these file types.",
                   size: "A file is over 500 MB. Choose a smaller file.", folder: "We can't take new orders here right now. Send us a message for help.",
                   too_large: "Please shorten your notes.", busy: "We're busy for a moment. Try again." };
   var RID = /^[A-Za-z0-9_-]{16,80}$/;
@@ -858,8 +858,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
         var name = r && typeof r.name === "string" ? r.name.split(/[\\/]/).pop() : "";   // the file the server refused, by name
         if (name && r.error === "type") return { ok: false, error: "“" + name + "” is a kind we can't take. Send ZAP, ZTL, ZIP, PDF, photos (JPG, PNG, HEIC), XML, CSV, Excel (.xlsx), Word (.docx), text or email files." };
         if (name && r.error === "size") return { ok: false, error: "“" + name + "” is over 500 MB. Choose a smaller file." };
-        return { ok: false, error: NEW_ERR[r && r.error] || "Your order wasn't received. Try again." };
-      }, function () { return { ok: false, error: "Couldn't reach us. Check your connection and try again." }; });
+        return { ok: false, error: NEW_ERR[r && r.error] || "Your order didn’t go through. Try again." };
+      }, function () { return { ok: false, error: "Check your internet connection and try again." }; });
   }
   function uploadFile(url, file, onProgress) {
     if (!/^https:\/\/www\.googleapis\.com\/upload\//.test(url || "") || !file) return Promise.resolve({ ok: false, error: "That file can't be sent here." });
@@ -882,7 +882,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return (box || []).slice();
   }
   function keep(items) { box = items.slice(); boxStored = store(boxKey, JSON.stringify(box)); return boxStored; }
-  function kept() { return boxStored ? "It's kept here and will send." : "Keep this page open; it will send."; }
+  function kept() { return boxStored ? "It’s saved here. We’ll send it automatically." : "Keep this page open so we can send it."; }
   function entries(r) {
     var all = [], answers = (r.saved && r.saved.answers) || {};
     Object.keys(answers).forEach(function (k) {
@@ -937,7 +937,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function send(msg) {
     var text = String((msg && msg.text) || "").trim();
-    if (!B) return Promise.resolve({ ok: false, error: "Messages are not on for this page." });   // a general message goes with chat off too
+    if (!B) return Promise.resolve({ ok: false, error: "You can’t send messages from this page." });   // a general message goes with chat off too
     if (!text) return Promise.resolve({ ok: false, error: "Type your message first." });
     var id = msg.id ? String(msg.id) : "", queued = outbox();
     var legacy = msg.order && queued.find(i => i.order === msg.order && i.text === text && (!i.sent || i.key === id));
@@ -959,7 +959,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function settled(item) {
     return deliver(item).then(function (r) { if (r && item.t === T) last = r; syncReplies(); paintPage(); agentSync(); return { ok: true, id: item.key }; }, function (e) {
       failed(item); paintPage(); agentSync();
-      return { ok: false, id: item.key, error: e && e.code === "unknown" ? "This page has closed. Open your latest Orders link." : "Not sent yet. " + kept() };
+      return { ok: false, id: item.key, error: e && e.code === "unknown" ? "This page is closed. Use your latest Orders link." : "Not sent yet. " + kept() };
     });
   }
 
@@ -1506,7 +1506,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       talkStart();
       if (!DESK && !TAGGED && !Q.has("view")) store(SAVED, T);   // this device opens /orders straight to this page next time (never from a tagged link)
     }, function (e) {
-      if (e && e.code === "unknown") { forget(); gate("This link has closed. Open your latest portal link from the desk."); }
+      if (e && e.code === "unknown") { forget(); gate("This link no longer works. Use the latest Orders link we sent you."); }
       else if (!B) gate("Couldn't load your orders. Check your connection and try again.");
     });
   }
