@@ -4111,7 +4111,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function byDownload() { return deliveryMode() === "download"; }
   function closedLine() {
     var mode = deliveryMode(true);
-    return LINK_OFF ? "This link is no longer in use. Please open the newest email from us." : LINK_LOST ? LOST_WORDS : mode === "folder" ? "This form is closed. Your final report is in your folder." :
+    return LINK_OFF ? "This link is no longer in use. Your newest one is on your orders page." : LINK_LOST ? LOST_WORDS : mode === "folder" ? "This form is closed. Your final report is in your folder." :
       mode === "download" ? "This form is closed. Your final report comes to you by download link." :
       "This form is closed. We'll send your finished file when it's ready.";
   }
@@ -11180,7 +11180,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var title = unsavedSend ? (attemptedInMemory ? "We couldn't save that. Please reply to our email with the word Start." :
       "Please keep this page open while we send your Start.") : code === "permission" ?
       "We need your client's OK before we start. We'll email you." : code === "unknown" ?
-      "This link is no longer in use. Please open the newest email from us." : ticket.missing.length ?
+      "This link is no longer in use. Your newest one is on your orders page." : ticket.missing.length ?
       "Got it. We'll start as soon as your file arrives." : "Got it. We're starting.";
     $("start-card-title").textContent = title;
     $("start-check").hidden = unsavedSend || exception;
