@@ -1465,7 +1465,8 @@ html[data-short] #order { padding-bottom: 0; }
 #rv-short .rv-decided { padding: 0; list-style: none; }
 #rv-short .rv-decided > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-4); align-items: baseline; }
 #rv-short .rv-decided > li + li { padding-top: var(--s-3); border-top: 1px solid var(--line-2); }
-#rv-short .rv-decided b + span { grid-area: 2 / 1 / 3 / 3; }
+#rv-short .rv-decided b + span { grid-area: 2 / 1 / 3 / 3; display: block; }
+#rv-short .rv-decided b + span::first-letter { text-transform: uppercase; }
 #rv-short .rv-decided .link-inline { grid-area: 1 / 2; min-height: 44px; margin-block: -12px; padding: 0; }
 #rv-short .rv-tap-each { margin: 0 0 var(--s-3); font-size: 17px; }
 #rv-short .rv-each > li { display: block; }
