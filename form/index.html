@@ -1467,7 +1467,18 @@ html[data-short] #order { padding-bottom: 0; }
 #rv-short .rv-decided > li + li { padding-top: var(--s-3); border-top: 1px solid var(--line-2); }
 #rv-short .rv-decided b + span { grid-area: 2 / 1 / 3 / 3; }
 #rv-short .rv-decided .link-inline { grid-area: 1 / 2; min-height: 44px; margin-block: -12px; padding: 0; }
+#rv-short .rv-tap-each { margin: 0 0 var(--s-3); font-size: 17px; }
+#rv-short .rv-each > li { display: block; }
+#rv-short .rv-each > li > b { display: block; }
+#rv-short :is(.rv-each, .rv-fha) .taps, #rv-short .rv-item-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--s-3); }
+#rv-short .rv-each :is(.taps, .rv-item-choices) .tap { flex: 1 1 120px; min-height: 48px; }
+#rv-short .rv-fha .line { display: block; padding: 0; border: 0; }
+#rv-short .rv-fha .line + .line { margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line-2); }
+#rv-short .rv-fha .lbl { font-size: 17px; font-weight: 400; line-height: 1.5; }
+#rv-short .rv-fha .tap { flex: 1 1 100%; min-height: 48px; }
 #rv-short + .rv-actions { margin-top: var(--s-4); }
+#rv-short + .rv-actions #rv-approve:disabled { opacity: .45; }
+#rv-wait { margin: 0; text-align: center; }
 #rv-short .rv-yours { margin: 0; font-size: 16px; line-height: 1.5; }
 .rv-card > #post-request { margin-top: var(--s-4); }
 /* Each next view hides controls for other stages. Approved and delivered forms retain payment, messages
@@ -1543,6 +1554,7 @@ html[data-one-button="start"] #feedback :focus-visible { outline: 2px solid var(
     <div class="rv-actions">
       <a class="pdf-btn" id="rv-pdf" target="_blank" rel="noopener" hidden>View the PDF</a>
       <button type="button" class="st" id="rv-approve" hidden>These adjustments and value are mine. Approve.</button>
+      <p class="note" id="rv-wait" role="status" hidden></p>
       <button type="button" class="st" id="rv-change" hidden>I want to change some.</button>
     </div>
   </section>
@@ -4658,6 +4670,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       if (laneOptions(F).length && !D.selected_lane) return;
       if ((laneOptions(F).length || D.selected_lane) && (D.house_prompts || {}).lane !== "self-service" &&
           !sec.lines.some(function (line) { return line.kind === "questions"; })) return;
+      if (sec.lines.some(function (line) { return line.kind === "questions"; }) && shortReview()) return;   // a short review shows them itself
       var nodes = [];
       sec.lines.forEach(function (line) {
         var made = render(line);
@@ -4780,7 +4793,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       var confirmed = receipt && e.by === "recipient" && e.recipient === R && e.content_sha256 === signerDigest &&
         Date.parse(e.at) >= Date.parse(review.at) && Number.isFinite(Date.parse(e.time)) &&
         ["request_id", "event", "item_id", "review_id", "choice", "time", "at", "by", "recipient", "content_sha256"].every(function (k) { return receipt[k] === e[k]; });
-      var choice = confirmed ? e.choice : "";
+      var choice = row.choice = confirmed ? e.choice : "";
       if (choice === "APPROVED") count++;
       if (choice === "CHANGE") changed = true;
       row.buttons.forEach(function (button, i) {
@@ -4790,11 +4803,11 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         button.setAttribute("aria-pressed", String(selected));
       });
       row.status.textContent = signerSending === id ? "Saving…" : signerError === id ? "We couldn’t confirm your choice. Try again." :
-        choice ? (choice === "APPROVED" ? "Approved" : "Marked for change") + " · " + when(e.at) : current ? "Please choose" : "";
+        choice ? (choice === "APPROVED" ? "Approved" : "Marked for change") + " · " + when(e.at) : current && !shortShown ? "Please choose" : "";
     });
     var complete = signerRows.length > 0 && count === signerRows.length && !signerSending && tagged;
     var hint = $("rv-item-hint");
-    hint.hidden = !current || complete;
+    hint.hidden = !current || complete || tagged && !!shortShown;   // a short review says it above its own lines
     hint.textContent = !tagged ? "Open the link in your review email to make your choices." :
       changed ? "You can change your choices here. Approve each item before you approve the report." :
       "Tap Approve or Change for each item. Once you’ve approved them all, approve the report.";
@@ -4914,15 +4927,35 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return el("a", { cls: "pdf-btn dl", href: "https://drive.google.com/uc?export=download&id=" + id, target: target, rel: "noopener", text: label });
   }
   // The short review: the note is short lists and nothing else. "Know this first:" with "- " lines, then
-  // "What we decided:" with "- Title: what we did" lines, and if needed "After you approve:". An open question keeps the whole page.
+  // "What we decided:" with "- Title: what we did" lines, and if needed "After you approve:". Where the signer approves
+  // every line himself, each line has its own question (Approve, Change) or signed item, in the same order. FHA's own
+  // questions stand under the lines, in their own words. Anything else beside the note keeps the whole page.
   function shortReview() {
-    if (!F || D.stage !== "returned" || !D.review || std() || (D.house_prompts || {}).lane === "review" || D.note_kind === "not_ready") return null;
+    var r = F && D.stage === "returned" && D.review, items = r && conversionItems() && Array.isArray(r.items) ? r.items : [];
+    if (!r || std() || (D.house_prompts || {}).lane === "review" || D.note_kind === "not_ready") return null;
     var m = /^\s*Know this first:[ \t]*\n([\s\S]+?)\n\s*(What we (?:decided|assumed)):[ \t]*\n([\s\S]+?)(?:\n\s*After you approve:[ \t]*\n([\s\S]+))?$/.exec(orderNote(D.public_note).replace(/\r/g, ""));
-    if (!m || (D.questions || []).some(function (q) { return q && q.kind !== "confirm" && q.id !== "client_permits" && String(q.text || "").trim(); })) return null;
+    if (!m || !items.length && (r.items || []).length || (r.notes || []).length || (D.double_check || []).length) return null;
     var rows = [m[1], m[3], m[4] || ""].map(function (t) { return t.split("\n").map(function (l) { return l.replace(/^\s*[-•]\s*/, "").trim(); }).filter(Boolean); });
-    return { first: rows[0], heading: m[2], after: rows[2].join(" "), decided: rows[1].map(function (l) { var p = /^([^:]{2,60}):\s+(\S.*)$/.exec(l); return p ? { title: p[1], text: p[2] } : { title: "", text: l }; }) };
+    var decided = rows[1].map(function (l) { var p = /^([^:]{2,60}):\s+(\S.*)$/.exec(l); return p ? { title: p[1], text: p[2] } : { title: "", text: l }; });
+    var asks = (D.questions || []).filter(function (q) { return q && q.kind !== "confirm" && q.id !== "client_permits" && String(q.text || "").trim(); });
+    var own = asks.filter(function (q) { return q.kind === "choice" && /^fha_/.test(q.id); }), calls = asks.filter(function (q) { return own.indexOf(q) < 0; }), each = calls.concat(items);
+    if (calls.length && items.length || calls.some(function (q) { return q.kind !== "choice" || ["Approve", "Change"].some(function (c) { return (q.choices || []).indexOf(c) < 0; }); })) return null;
+    if (each.length && (each.length !== decided.length || each.some(function (x, i) { return String(x.text || "").replace(/^\d+\.\s*/, "").indexOf(decided[i].title || decided[i].text) !== 0; }))) return null;
+    each.forEach(function (x, i) { decided[i][calls.length ? "q" : "item"] = x; });
+    return { first: rows[0], heading: m[2], after: rows[2].join(" "), decided: decided, own: own, each: each.length > 0 };
   }
   function shortReady() { return !!shortReview() && signoff() && !signedOff() && !approved && reviewReady(); }
+  function shortWait() {   // what the last Approve still waits for; "" when nothing is left
+    var s = shortReady() ? shortReview() : null; if (!s) return "";
+    function said(q) { var v = state.answers["q_" + q.id]; return (q.choices || []).indexOf(v) >= 0 ? v : ""; }
+    function call(d) { return d.q ? said(d.q) : { APPROVED: "Approve", CHANGE: "Change" }[(signerRows.filter(function (r) { return r.item === d.item; })[0] || {}).choice] || ""; }
+    function names(list) { list = list.map(function (d) { return d.title || d.text; }); return list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] : list[0]; }
+    var lines = s.each ? s.decided : [], open = lines.filter(function (d) { return !call(d); }), change = lines.filter(function (d) { return call(d) === "Change"; });
+    if (open.length) return open.length > 3 ? "Tap Approve or Change on each line first." : "Still to tap: " + names(open) + ".";
+    if (change.length) return "You tapped Change on " + names(change) + ". Send us your change, or tap Approve there.";
+    if (s.own.some(function (q) { return !said(q); })) return "Answer the FHA questions first.";
+    return s.own.some(stdHold) ? "One of your FHA answers needs a change to the report first. Read the line under it." : "";
+  }
   // "Change" beside a line opens the one change box right here, with that line's name in it.
   function changeLine(title) {
     var box = $("post-text");
@@ -4936,9 +4969,16 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     box.setSelectionRange(box.value.length, box.value.length);
     $("post-request").scrollIntoView({ block: "center" });
   }
+  // He went back to Approve before writing anything: his empty "Name: " leaves the box, and the box folds again.
+  function dropLine(title) {
+    var box = $("post-text");
+    if (box.value.trim() !== title + ":") return;
+    box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true }));
+    postOpened = false; paintStatus();
+  }
   var shortShown = "", postHome = null;
   function paintShort(brief) {
-    var host = $("rv-short"), card = $("rv-card"), key = brief ? JSON.stringify([brief, approveLabel(), payFirstOwes(), byDownload()]) : "";
+    var host = $("rv-short"), card = $("rv-card"), key = brief ? JSON.stringify([brief, approveLabel(), payFirstOwes(), byDownload()]) : "", signed = brief && brief.decided.some(function (d) { return d.item; });
     if (!brief) {
       if (host) host.remove();
       shortShown = "";
@@ -4947,7 +4987,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     }
     if (!postHome) { var asked = $("post-request"); postHome = document.createTextNode(""); asked.replaceWith(postHome); card.appendChild(asked); }
     if (card.previousElementSibling !== $("order")) card.before($("order"));
-    if (host && shortShown === key) return;
+    if (host && shortShown === key && !signed) return;   // signed items are built anew with their own list of buttons
     if (host) host.remove();
     shortShown = key;
     function b(t) { return el("b", { text: t }); }
@@ -4957,15 +4997,38 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         el("h2", { cls: "rv-know-heading", id: "rv-short-title", text: "Know this first" }),
         el("ul", { cls: "rv-know-notes" }, brief.first.map(function (l) { return el("li", { text: l }); }))]),
       el("h2", { text: brief.heading }),
-      el("ul", { cls: "rv-list rv-decided" }, brief.decided.map(function (d) {
-        var change = el("button", { type: "button", cls: "link-inline", text: "Change", "aria-label": "Change: " + (d.title || d.text) });
-        change.addEventListener("click", function () { changeLine(d.title || d.text.slice(0, 40)); });
-        return el("li", null, [d.title ? b(d.title) : null, el("span", { text: d.text }), change]);
+      brief.each ? el("p", { cls: "rv-tap-each", text: "Tap Approve or Change on each one." }) : null,
+      el("ul", { cls: "rv-list rv-decided" + (brief.each ? " rv-each" : "") }, brief.decided.map(function (d) {
+        var name = d.title || d.text.slice(0, 40), li = el("li", null, [d.title ? b(d.title) : null, el("span", { text: d.text })]);
+        if (d.item) {
+          addItemList(li, d.item); addSignerRow(li, d.item);
+          signerRows[signerRows.length - 1].buttons.forEach(function (button, i) { button.addEventListener("click", function () { (i ? changeLine : dropLine)(name); }); });
+        } else if (d.q) {
+          var key = "q_" + d.q.id, pair = li.appendChild(taps(key, name, ["Approve", "Change"]));
+          controls[key].set(state.answers[key]);
+          pair.addEventListener("click", function (e) {   // first: the time of his tap goes into the same save
+            var tap = e.target.closest(".tap"); if (tap) put(key + "_at", state.answers[key] === tap.value ? "" : new Date().toISOString());
+          }, true);
+          pair.addEventListener("click", function () { (state.answers[key] === "Change" ? changeLine : dropLine)(name); paintReviewActions(); });
+        } else {
+          var change = li.appendChild(el("button", { type: "button", cls: "link-inline", text: "Change", "aria-label": "Change: " + name }));
+          change.addEventListener("click", function () { changeLine(name); });
+        }
+        return li;
       })),
+      brief.own.length ? el("h2", { text: brief.own.length > 1 ? "FHA questions" : "FHA question" }) : null,
+      brief.own.length ? el("div", { cls: "rv-fha" }, brief.own.map(function (q) {
+        var after = {}; Object.keys(q.after || {}).forEach(function (k) { after[k] = String(q.after[k]).replace(/\bmessage box above\b/g, "message box below"); });   // Messages stand under the buttons here
+        var row = questionRow(Object.assign({}, q, { after: after }));
+        controls["q_" + q.id].set(state.answers["q_" + q.id]);
+        row.addEventListener("click", function () { paintReviewActions(); });
+        return row;
+      })) : null,
       el("h2", { text: "How to finish" }),
       el("ol", { cls: "rv-list" }, [
         el("li", null, ["Tap ", b("View the PDF"), " and look it over."]),
-        el("li", null, ["Want something different? Tap ", b("Change"), " next to it, or ", b("I want to change some"), "."]),
+        brief.each ? el("li", null, ["Tap ", b("Approve"), " or ", b("Change"), " on each line above." + (brief.own.length ? " Answer the FHA questions." : "")]) :
+          el("li", null, [brief.own.length ? "Answer the FHA questions above. Want a line changed? Tap " : "Want something different? Tap ", b("Change"), " next to it, or ", b("I want to change some"), "."]),
         el("li", null, ["When it looks right, tap ", b(approveLabel()), ". " + then])]),
       el("p", { cls: "rv-yours", text: "Approving means the value, the adjustments and these decisions are yours. " + brief.after })]);
     card.querySelector(".rv-actions").before(host);
@@ -5030,7 +5093,9 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if ($("rv-card").hidden) return;
     var target = reviewApproveTarget(), approve = $("rv-approve"), open = $("post-open");
     approve.hidden = !target || target.hidden || !laidOut(target);
-    approve.disabled = !usable(target);
+    var why = shortWait(), wait = $("rv-wait");
+    approve.disabled = !usable(target) || !!why;
+    wait.hidden = !why; wait.textContent = why;
     approve.textContent = shortReady() ? approveLabel() : "These adjustments and value are mine. Approve.";
     $("rv-change").hidden = !usable(open);
   }
@@ -8675,7 +8740,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   $("pick").addEventListener("click", function (e) { if (e.target === this) closePick(); });
   $("rv-approve").addEventListener("click", function () {
     var target = reviewApproveTarget();
-    if (usable(target)) target.click();
+    if (usable(target) && !shortWait()) target.click();
   });
   $("rv-change").addEventListener("click", function () {
     var open = $("post-open");
