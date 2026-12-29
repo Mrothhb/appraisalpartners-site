@@ -5006,8 +5006,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         } else if (d.q) {
           var key = "q_" + d.q.id, pair = li.appendChild(taps(key, name, ["Approve", "Change"]));
           controls[key].set(state.answers[key]);
-          pair.addEventListener("click", function (e) {   // first: the time of his tap goes into the same save
-            var tap = e.target.closest(".tap"); if (tap) put(key + "_at", state.answers[key] === tap.value ? "" : new Date().toISOString());
+          pair.addEventListener("click", function (e) {   // first: the time of his tap goes into the same save. A second tap leaves his answer on.
+            var tap = e.target.closest(".tap"); if (!tap) return;
+            if (state.answers[key] !== tap.value) { put(key + "_at", new Date().toISOString()); return; }
+            e.stopPropagation(); if (tap.value === "Change") changeLine(name);
           }, true);
           pair.addEventListener("click", function () { (state.answers[key] === "Change" ? changeLine : dropLine)(name); paintReviewActions(); });
         } else {
@@ -5090,7 +5092,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     paintStd();
   }
   function paintReviewActions() {
-    if ($("rv-card").hidden) return;
+    if ($("rv-card").hidden) { $("rv-wait").textContent = ""; return; }
     var target = reviewApproveTarget(), approve = $("rv-approve"), open = $("post-open");
     approve.hidden = !target || target.hidden || !laidOut(target);
     var why = shortWait(), wait = $("rv-wait");
