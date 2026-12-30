@@ -601,10 +601,55 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function downloads(o, face) {
     var tf = o.total_file || versions(o)[0].total_file, links = [];
-    if (tf && ID.test(tf.id || "")) links.push(download("Download TOTAL file", tf.id));
-    if (ID.test(o.pdf || "")) links.push(download("Download report PDF", o.pdf, true));
+    var own = ownLink(o) && o.own_files || {};
+    if (tf && ID.test(tf.id || "")) links.push(download("Download TOTAL file", tf.id)); else if (own.total_file) links.push(ownDownload("Download TOTAL file", o, "file"));
+    if (ID.test(o.pdf || "")) links.push(download("Download report PDF", o.pdf, true)); else if (own.pdf) links.push(ownDownload("Download report PDF", o, "delivery-pdf", true));
     if (face) links.forEach(function (a) { a.className = "dl"; });
     return links;
+  }
+  // Some orders keep their files with their form, not in Drive (their form link has a # in it). Same buttons: a tap asks for the newest file, and the download starts.
+  var FORMS_API = "https://ap-prod-forms-311550319299.us-central1.run.app/exec", ownAsked = new Set(), ownNew = {};
+  function ownLink(o) { var link = formOf(o); return link.includes("#") ? link : ""; }
+  function ownForm(o) {
+    var stop = new AbortController(), late = setTimeout(function () { stop.abort(); }, 20000);
+    return fetch(FORMS_API, { method: "POST", credentials: "omit", cache: "no-store", signal: stop.signal, headers: { "Content-Type": "text/plain;charset=utf-8" },
+                              body: JSON.stringify({ t: FORM.exec(ownLink(o))[1], open: true, client: "2" }) })
+      .then(function (r) { return r.json(); }).then(function (r) { if (!r || !r.ok) throw r; return r; }).finally(function () { clearTimeout(late); });
+  }
+  function ownCode(f, what) {   // the newest delivery's own file, and only when the form itself would give it
+    var o = f.order || {}, last = (f.deliveries || []).slice(-1)[0] || {};
+    if (!f.delivered_at || !last.sha256 || f.pay_first_owes || o.payment_due && (f.house_prompts || {}).pay_first !== false) return "";
+    var file = (f.log || []).findLast(function (e) { return e && e.what === what && (what === "file" ? e.sha256 : e.delivery_sha256) === last.sha256; });
+    return file && (f.file_codes || {})[file.id] || "";
+  }
+  function ownDownload(label, o, what, ghost) {
+    var a = out(h(ghost ? "a.btn.ghost" : "a.btn", { href: ownLink(o) }, label));
+    a.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      var key = o.order + " " + what, link = ownLink(o); if (ownAsked.has(key)) return;
+      ownAsked.add(key);
+      ownForm(o).then(function (r) {
+        var f = r.form || {}, sent = ((f.deliveries || []).slice(-1)[0] || {}).review_id;
+        if (f.cancelled || sent && f.review && f.review.id !== sent) { location.href = link; return; }   // a revised report waits for him: his form opens, as by the order's own button
+        var code = ownCode(f, what), file = FORMS_API + "?f=" + encodeURIComponent(code) + (DESK ? "&desk" : ""); if (!code) return;
+        // It comes as a download, so this page stays. While a file of his is on its way up, a frame takes it: Safari would stop that upload.
+        if (upBusy || upQueue.length || Object.keys(newUps).some(function (k) { return newUps[k].sent < newUps[k].size; })) document.body.appendChild(h("iframe", { src: file, hidden: "" }));
+        else location.href = file;
+      }, function () { location.href = link; })   // no answer: the form itself, which has the file too
+        .finally(function () { setTimeout(function () { ownAsked.delete(key); }, 3000); });   // a double click is one tap
+    });
+    return a;
+  }
+  function ownReads() {   // which of our replies on such a form he has not read, from the form itself: once a minute, and at once while a mark stands
+    rows().concat(delivered()).forEach(function (o) {
+      var was = ownNew[o.order]; if (!ownLink(o) || ownAsked.has(o.order) || was && !was.n && Date.now() - was.at < 50000) return;
+      ownAsked.add(o.order);
+      ownForm(o).then(function (r) {
+        var read = new Set(r.seen_keys || []), all = r.available_reply_keys || [];
+        ownNew[o.order] = { at: Date.now(), n: all.length - 1 - all.findLastIndex(function (k) { return read.has(k); }) }; syncDots();
+      }).catch(function () {}).finally(function () { ownAsked.delete(o.order); });
+    });
   }
   function holdLine(o, done) { return !done && o.stage === "On hold" && o.next ? h("p.meta.hold", o.next) : null; }   // only a held order says why
   function orderRow(o, done, word) {
@@ -691,7 +736,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     if (done) more.appendChild(h("p.meta", h("b", "Version " + latest.n + " · Latest · " + day(latest.at))));
     if (open[o.order]) more.appendChild(revisionForm(o));
     var sent = statusLine("rev-" + o.order); if (sent) more.appendChild(sent);
-    if (done && (o.total_file || latest.total_file)) more.appendChild(h("p.meta", out(h("a", { href: "../total-file.html" }, "Where does the TOTAL file go?"))));
+    if (done && (o.total_file || latest.total_file || ownLink(o) && (o.own_files || {}).total_file)) more.appendChild(h("p.meta", out(h("a", { href: "../total-file.html" }, "Where does the TOTAL file go?"))));
     if (earlier.length) {
       var d = h("details.hist", h("summary", "Earlier versions (" + earlier.length + ")"));
       earlier.forEach(function (v) {
@@ -1105,6 +1150,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return false;
   }
   function unreadIn(order) {   // a staff view counts by the customer's own server mark only
+    if (order && ownLink(byCode(order))) return (ownNew[order] || { n: 0 }).n;
     // Only the customer's order count reads through the newest confirmed note, using its send time.
     var through = -Infinity;
     if (order && !DESK && exact) replies.forEach(function (m) {
@@ -1502,6 +1548,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       REVISION_BUTTON = (f.house_prompts || {}).revision_button !== false;
       takeServerSeen(r); takeExact(r);
       var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
+      ownReads();
       opened();
       talkStart();
       if (!DESK && !TAGGED && !Q.has("view")) store(SAVED, T);   // this device opens /orders straight to this page next time (never from a tagged link)
