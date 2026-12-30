@@ -2242,7 +2242,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (D.delivery_status && D.review && D.delivery_status.review_id === D.review.id && !(D.deliveries || []).some(function (d) { return d.review_id === D.review.id; }) && D.delivery_status.message)
       return D.delivery_status.message;
     var h = state.history.filter(function (e) { return e.status === "DONE"; });
-    return (pendingApprove ? "Approved ✓ " : "Approved ") + when(pendingApprove ? new Date().toISOString() : h.length ? h[h.length - 1].at : savedAt) + (OWN_LINK && signedOff() && approveShips() && !D.cancelled && !String(O.payment_due || "").trim() ? ". We're getting your file ready" : "") + (approveShips() ? byDownload() ? ". It comes to you by direct link next." : ". It goes to your TOTAL folder next." : byDownload() ? ". Your report is ready to download." : ". Your report is in your TOTAL folder.");
+    return (pendingApprove ? "Approved ✓ " : "Approved ") + when(pendingApprove ? new Date().toISOString() : h.length ? h[h.length - 1].at : savedAt) + (approveShips() ? byDownload() ? ". It comes to you by direct link next." : ". It goes to your TOTAL folder next." : byDownload() ? ". Your report is ready to download." : ". Your report is in your TOTAL folder.");
   }
 
   // ---------- small DOM helpers ----------
@@ -7983,7 +7983,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   var cancelBusy = false, cancelBad = "", cancelNode = null;
   function cancelIds() {
     var r = D.review || {}, asked = r.request_ids;
-    if (OWN_LINK || !customerReturned() || D.signoff !== true || !r.id || r.pdf !== D.report_pdf || !Array.isArray(asked) || signedOff() || pendingApprove ||
+    if (!customerReturned() || D.signoff !== true || !r.id || r.pdf !== D.report_pdf || !Array.isArray(asked) || signedOff() || pendingApprove ||
         pvDelivered(r.id)) return null;   // delivered = locked, the server's one rule (Code.gs reviewDelivered_): a delivery time, or this review's delivery
     var open = (state.post_changes || []).filter(function (p) { return p && asked.indexOf(p.id) < 0; });
     if (!open.length || open.some(function (p) { return p.pending || !p.id || !(Date.parse(p.at) >= Date.parse(r.at)) || (D.resolved_post_changes || []).indexOf(p.id) >= 0; })) return null;
@@ -8492,7 +8492,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     // The button once the delivered report is the current one and nothing is due.
     function paint() {
       var tf = delivered() && !payFirstOwes() && (payLater() || !String(O.payment_due || "").trim()) ? totalFile(D) : null, box = $("total-dl"), key = tf ? tf.id : "";
-      if (box.getAttribute("data-shown") !== key) { box.textContent = ""; box.setAttribute("data-shown", key); if (tf) box.appendChild(download(((D.deliveries || []).slice(-1)[0] || {}).instant ? "Download your TOTAL file" : "Download TOTAL file", tf.id)); }
+      if (box.getAttribute("data-shown") !== key) { box.textContent = ""; box.setAttribute("data-shown", key); if (tf) box.appendChild(download(!OWN_LINK && ((D.deliveries || []).slice(-1)[0] || {}).instant ? "Download your TOTAL file" : "Download TOTAL file", tf.id)); }
       box.hidden = !tf;
     }
     return { paint: paint, totalFile: totalFile };
