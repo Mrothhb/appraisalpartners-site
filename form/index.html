@@ -5364,7 +5364,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     tb.hidden = !bt; tb.textContent = serviceText(bt, lane, true);
     fieldNote(tb, "banner", bt ? D.banner : "");
     paintPay = function () { var due = String(O.payment_due || "").trim(), wait = payWait(), key = JSON.stringify([wait, due, payLater(), payFirstOwes(), O.pay_links, O.pay_note]); if ($("payment").drawn === key) return; $("payment").drawn = key; $("payment").classList.toggle("wait", !!wait); $("payment").textContent = "";
-    if (wait) $("payment").textContent = wait === "look" ? "Look it over first. When it’s final, tap Approve and pay. Your file comes right after you pay." : ""; else if (due) $("payment").textContent = payLater() && !payFirstOwes() ? "Payment due." : "Payment due. You’ll get your file once you pay.";
+    if (wait) $("payment").textContent = wait === "look" ? "Look it over first. When it’s final, tap Approve and pay. You’ll get your file once you pay." : ""; else if (due) $("payment").textContent = payLater() && !payFirstOwes() ? "Payment due." : "Payment due. You’ll get your file once you pay.";
     else if (payFirstOwes()) $("payment").textContent = "Payment due. You’ll get your file once you pay.";
     (!wait && due && Array.isArray(O.pay_links) ? O.pay_links : []).forEach(function (p) {
       if (p && /^https:\/\/buy\.stripe\.com\/[^\s"'<>]+$/.test(String(p.url || "")))
