@@ -394,7 +394,7 @@ body.rounds-locked #your-calls, body.rounds-locked .card:has(> #your-calls), bod
 .pay-btn:hover { background: var(--tint); color: var(--primary-hover); border-color: var(--primary-hover); }
 .pay-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* Pay buttons: big and red (2026-11-30) */
-#payment { background: #fdf3f3; color: #8f1f1f; border-color: #c62828; border-left-color: #c62828; }
+#payment { background: #fdf3f3; color: #8f1f1f; border-color: #c62828; border-left-color: #c62828; } #payment.wait { background: var(--tint); color: var(--ink); border-color: var(--tint-line); border-left-color: var(--primary); }
 #payment .pay-btn, #past-due .pay-btn { align-self: stretch; min-height: 60px; padding: var(--s-2) var(--s-6); background: #c62828; color: #fff; border: 1px solid #c62828; font: 700 19px/1.2 var(--font); white-space: normal; text-align: center; }
 #payment .pay-btn:hover, #payment .pay-btn:active:not(:hover), #past-due .pay-btn:hover, #past-due .pay-btn:active:not(:hover) { background: #a51f1f; color: #fff; border-color: #a51f1f; }
 #payment .pay-btn:focus-visible, #past-due .pay-btn:focus-visible { outline: 3px solid #8f1f1f; outline-offset: 2px; }
@@ -2222,7 +2222,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
   function payLater() { return (D.house_prompts || {}).pay_first === false; }
   // R-3115 (1B): the form server marks a pay-first form that owes (Code.gs payOwesShown_: no recorded payment, no opening, not
   // delivered) and sends it with no file id. Then this page reads "Approve and pay" and draws no download, even with no balance shown.
-  function payFirstOwes() { return D.pay_first_owes === true; }
+  function payFirstOwes() { return D.pay_first_owes === true; } /* pay-first review pages: no price and no pay button until the print that stands is approved. "look" = not approved yet, "change" = a change is open (or the approval is on its way), "" = as before. pay_after_approve comes from the newer order service only */ function payWait() { var ours = D.pay_after_approve === true, none = ours ? "change" : "", ch = changeState(); if (!payFirstOwes() || !customerReturned() || !(D.review && D.review.id) || !ours && String(O.pay_note || "").trim() && !(Array.isArray(O.pay_links) && O.pay_links.length)) return none; if (!roundsLocked() && (pendingApprove || ch && (ch.request.pending || ch.kind === "open" || ch.kind === "answered" && finalNeeded()))) return "change"; return signedOff() || !signoff() || !reviewReady() || roundsLocked() ? none : "look"; } function payCard() { var w = payWait(); return w ? w === "look" : !!String(O.payment_due || "").trim() || payFirstOwes(); } var paintPay = function () {}, payWaits = false; function payCame() { paintPay(); if (payWait()) { if (!signedOff()) payWaits = true; } else if (payWaits) { payWaits = false; if (payCard() && signedOff()) setTimeout(function () { $("payment").scrollIntoView({ block: "center" }); }, 0); } }
   function approveShips() { return (D.house_prompts || {}).approve_ships !== false && (!D.delivered_at || (D.house_prompts || {}).approve_ships === true); }
   function approveLabel() { return payFirstOwes() ? "Approve and pay" : approveShips() ? "Approve and deliver" : "Approve"; }
   function signoff() { return customerReturned() && D.signoff === true && (!D.delivered_at || (D.house_prompts || {}).approve_ships === false && D.review || D.review &&
@@ -4110,7 +4110,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var house = (D.house_prompts || {}).lane || "", lane = D.selected_lane || ((ssSubmission || {}).quote || {}).lane || (D.accepted_quote || {}).lane || house, r = D.review || {};
     return house !== "review" && (/^self-service|conversion/.test(lane) || (r.scope || {}).kind === "conversion" || !!r.groups);
   }
-  function shipsLine() { return finalApprove() ? "We’ll make your changes and post the report here for you to approve." : paysFirst() ? "We’ll make your changes and send the report once you pay." : "We’ll make your changes and send you the report."; }
+  function shipsLine() { return finalApprove() ? "We’ll make your changes and post the report here for you to approve." : paysFirst() && !payWait() ? "We’ll make your changes and send the report once you pay." : "We’ll make your changes and send you the report."; }
   function changesClosed() { return D.stage === "returned" && !D.delivered_at && (D.changes_closed === true || roundsApply() && (+D.change_rounds || 0) >= ROUND_CAP); }
 
 
@@ -5353,7 +5353,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     document.body.classList.toggle("minimal-calls", minimalCalls() || !!std());
     document.body.classList.toggle("questions-only", D.questions_only === true && (D.stage || "open") === "open" && asked());
     var due = String(O.payment_due || "").trim();
-    $("payment").hidden = !due && !payFirstOwes();
+    $("payment").hidden = !payCard();
     $("selfservice").hidden = (D.house_prompts || {}).lane !== "self-service";
     if (D.stage === "returned" && !$("selfservice").hidden) $("selfservice").replaceChildren(el("p", null, [el("b", { text: "Self-service: you review and sign this report. No one on our side reviews it." })]));   // MAIN 24551
     paintRounds();
@@ -5363,14 +5363,14 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     bt = bt.replace(/\s*·\s*(?:ready|due|within|rush|next[ -]?day)\b[^·]*/gi, "");   // no due, ready or rush text on any lane
     tb.hidden = !bt; tb.textContent = serviceText(bt, lane, true);
     fieldNote(tb, "banner", bt ? D.banner : "");
-    $("payment").textContent = "";
-    if (due) $("payment").textContent = payLater() && !payFirstOwes() ? "Payment due." : "Payment due. You’ll get your file once you pay.";
+    paintPay = function () { var due = String(O.payment_due || "").trim(), wait = payWait(), key = JSON.stringify([wait, due, payLater(), payFirstOwes(), O.pay_links, O.pay_note]); if ($("payment").drawn === key) return; $("payment").drawn = key; $("payment").classList.toggle("wait", !!wait); $("payment").textContent = "";
+    if (wait) $("payment").textContent = wait === "look" ? "Look it over first. When it’s final, tap Approve and pay. Your file comes right after you pay." : ""; else if (due) $("payment").textContent = payLater() && !payFirstOwes() ? "Payment due." : "Payment due. You’ll get your file once you pay.";
     else if (payFirstOwes()) $("payment").textContent = "Payment due. You’ll get your file once you pay.";
-    (due && Array.isArray(O.pay_links) ? O.pay_links : []).forEach(function (p) {
+    (!wait && due && Array.isArray(O.pay_links) ? O.pay_links : []).forEach(function (p) {
       if (p && /^https:\/\/buy\.stripe\.com\/[^\s"'<>]+$/.test(String(p.url || "")))
         $("payment").appendChild(el("a", { cls: "pay-btn", href: p.url, target: !!INLINE && location.protocol === "file:" ? "_self" : "_blank", rel: "noopener", text: String(p.label || "") + " " + String(p.amount || "") }));
     });
-    if (due && String(O.pay_note || "").trim()) $("payment").appendChild(el("p", { cls: "note", text: String(O.pay_note).trim() }));   // e.g. "Includes $55 for your earlier report."
+    if (!wait && due && String(O.pay_note || "").trim()) $("payment").appendChild(el("p", { cls: "note", text: String(O.pay_note).trim() })); }; paintPay();   // e.g. "Includes $55 for your earlier report."
     var box = $("order"), callsBox = $("calls"), nowRow = $("now").closest(".now-row");
     box.textContent = "";
     var head = box.appendChild(el("div", { cls: "order-head" }));
@@ -7515,7 +7515,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       again ? el("p", { cls: "rg-line", role: "status", text: "Approve " + again + " again, or mark the line you want changed." }) :
       rgAnyMarked() ? el("p", { cls: "rg-line", role: "status", text: "Send your changes first." }) : names ? el("p", { cls: "rg-line", role: "status", text: "Approve first: " + names + "." }) : null,
       stdAskLine() ? el("p", { cls: "rg-line", text: stdAskLine() }) : null,
-      String(O.payment_due || "").trim() && !payLater() || payFirstOwes() ? el("p", { cls: "rg-line", text: "You’ll get your report once you pay." }) : null])));
+      !payWait() && (String(O.payment_due || "").trim() && !payLater() || payFirstOwes()) ? el("p", { cls: "rg-line", text: "You’ll get your report once you pay." }) : null])));
   }
   // The desk matches the last signer choice for each item, including choices made on another device.
   function stdStanding(review, history) {
@@ -7671,7 +7671,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       if (why) kids.push(el("p", { cls: "rg-line", text: why }));
       if (rgAsks().length) kids.push(el("p", { cls: "rg-line", text: std() ? stdAskLine() : "Answer the questions above first." }));
     }
-    if (last && (String(O.payment_due || "").trim() && !payLater() || payFirstOwes())) kids.push(el("p", { cls: "rg-line", text: "You’ll get your report once you pay." }));
+    if (last && !payWait() && (String(O.payment_due || "").trim() && !payLater() || payFirstOwes())) kids.push(el("p", { cls: "rg-line", text: "You’ll get your report once you pay." }));
     if (last && only && !(D.house_prompts || {}).no_revision_fee) kids.push(el("p", { cls: "rg-line", text: "For more changes, edit the report in TOTAL or we can do it for $18." }));
     if (rgBad[part]) kids.push(el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad[part] }));
     return el("div", { cls: "rg-do" + (kids[1] === change ? " two" : "") }, kids);
@@ -7789,7 +7789,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       note.lists.filter(function (l) { return l.shown; }).forEach(function (l) { card.appendChild(el("section", { cls: "rg-group", "data-group": "changed" }, [el("h3", null, [el("span", { text: l.title })]), el("div", { cls: "rv-item-list" }, [el("ul", null, l.rows.map(function (x) { return el("li", { text: x }); }))])])); });
       card.appendChild(el("div", { cls: "rg-do" }, [ok, why ? el("p", { cls: "rg-line", text: why }) : null,
         el("p", { cls: "rg-line" }, [RG_LINE + " By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: /^software-/.test(g.terms) ? "Software Terms" : "Service Terms" }), "."]),
-        String(O.payment_due || "").trim() && !payLater() || payFirstOwes() ? el("p", { cls: "rg-line", text: "You’ll get your report once you pay." }) : null,
+        !payWait() && (String(O.payment_due || "").trim() && !payLater() || payFirstOwes()) ? el("p", { cls: "rg-line", text: "You’ll get your report once you pay." }) : null,
         rgBad.all ? el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad.all }) : null]));
       return;
     }
@@ -7814,7 +7814,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       el("div", { cls: "rg-do two" }, [yes, change,
         why ? el("p", { cls: "rg-line", text: why }) : null,
         el("p", { cls: "rg-line" }, [RG_LINE + " By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: /^software-/.test(g.terms) ? "Software Terms" : "Service Terms" }), "."]),
-        String(O.payment_due || "").trim() && !payLater() || payFirstOwes() ? el("p", { cls: "rg-line", text: "You’ll get your report once you pay." }) : null,
+        !payWait() && (String(O.payment_due || "").trim() && !payLater() || payFirstOwes()) ? el("p", { cls: "rg-line", text: "You’ll get your report once you pay." }) : null,
         rgBad.all || rgBad.send ? el("p", { cls: "rg-line rg-bad", role: "status", text: rgBad.all || rgBad.send }) : null])])));
   }
   function paintGroups() {
@@ -8520,7 +8520,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     $("help").hidden = approved || customerReturned() || inProduction() || simpleStart() && !customerReady() && !quoteMoved();
     $("order").hidden = false;
     $("testbanner").hidden = simpleStart() || !String(D.banner || "").trim();
-    $("payment").hidden = simpleStart() || !String(O.payment_due || "").trim() && !payFirstOwes();
+    $("payment").hidden = simpleStart() || !payCard(); payCame();
     document.querySelectorAll("[data-terms]").forEach(function (p) {
       var h = acceptance(), a = h && h.accepted;
       var terms = D.terms || (a && a.terms) || (selfOnly() ? laneOptions(F)[0].terms : "");
