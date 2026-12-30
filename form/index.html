@@ -1481,6 +1481,7 @@ html[data-short] #order { padding-bottom: 0; }
 #rv-short + .rv-actions { margin-top: var(--s-4); }
 #rv-short + .rv-actions #rv-approve:disabled { opacity: .45; }
 #rv-wait { margin: 0; text-align: center; }
+:is(#rv-short .tap, #rv-approve)[aria-disabled="true"] { opacity: .45; }
 #rv-short .rv-yours { margin: 0; font-size: 16px; line-height: 1.5; }
 .rv-card > #post-request { margin-top: var(--s-4); }
 /* Each next view hides controls for other stages. Approved and delivered forms retain payment, messages
@@ -4978,7 +4979,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     var s = shortReady() ? shortReview() : null; if (!s) return "";
     var at = s.bound ? rgState(D, state) : null;
     if (at && rgStaff()) return "";
-    if (at && rgBound().conversion && stdPlainLink()) return "Use the button in our email to open your report. You can approve it from there.";
+    if (at && rgBound().conversion && stdPlainLink()) return "Use the button in our newest email to open your report. You can approve it from there.";
     if (at && at.opened && rgBound().conversion && rgMarks().notice) return "Your report was updated. Tap View the PDF first.";
     if (at && !at.opened) return rgBusy.open ? "Saving the time you opened it…" : rgBad.open ? "That didn’t save. Tap View the PDF again." : "Tap View the PDF first.";
     function said(q) { var v = state.answers["q_" + q.id]; return (q.choices || []).indexOf(v) >= 0 ? v : ""; }
@@ -5033,10 +5034,22 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true }));
     postOpened = false; paintStatus();
   }
+  // A conversion opened without his own link can't save his taps: one sentence says so at the top, at the FHA questions and at Approve.
+  // His answer buttons and Approve are off there, and a tap on one brings him to the nearest of them.
+  var PLAIN_LINK = "Use the button in our newest email to open your report. You can approve it from there.";
+  function shortPlain() { return shortReady() && !!rgBound() && rgBound().conversion && stdPlainLink(); }
+  function plainBox() { return el("div", { cls: "rv-know-panel rv-plain", role: "note" }, [el("p", { cls: "rv-know-heading", text: PLAIN_LINK })]); }
+  document.addEventListener("click", function (e) {
+    var tap = e.target && e.target.closest ? e.target.closest('#rv-short .tap[aria-disabled="true"], #rv-approve[aria-disabled="true"]') : null;
+    if (!tap || !shortPlain()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var y = tap.getBoundingClientRect().top, far = function (n) { return Math.abs(n.getBoundingClientRect().top - y); };
+    Array.from(document.querySelectorAll(".rv-plain")).sort(function (a, b) { return far(a) - far(b); })[0].scrollIntoView({ block: "center", behavior: "smooth" });
+  }, true);
   var shortShown = "", postHome = null;
   function paintShort(brief) {
-    var host = $("rv-short"), card = $("rv-card"), at = brief && brief.bound ? rgState(D, state) : null, g = at && rgBound();
-    var key = brief ? JSON.stringify([brief, approveLabel(), payFirstOwes(), byDownload(), at && [at.opened, at.at, at.change, signerSending, signerError, rgBusy, rgBad, rgStuck(), !!signerDigest]]) : "", signed = !at && brief && brief.decided.some(function (d) { return d.item; });
+    var host = $("rv-short"), card = $("rv-card"), at = brief && brief.bound ? rgState(D, state) : null, g = at && rgBound(), plain = shortPlain();
+    var key = brief ? (plain ? "plain " : "") + JSON.stringify([brief, approveLabel(), payFirstOwes(), byDownload(), at && [at.opened, at.at, at.change, signerSending, signerError, rgBusy, rgBad, rgStuck(), !!signerDigest]]) : "", signed = !at && brief && brief.decided.some(function (d) { return d.item; });
     if (!brief) {
       if (host) host.remove();
       shortShown = "";
@@ -5052,6 +5065,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     function look() { return at && !at.opened ? el("span", null, ["First ", el("a", { href: String(D.report_pdf || D.review.pdf), target: "_blank", rel: "noopener noreferrer", text: "open your report" }), ". "]) : null; }   // these buttons turn on once he has
     var then = (payFirstOwes() ? "Once you’ve paid, we’ll " : "Then we’ll ") + (byDownload() ? "send you a link to your file." : "put the file in your TOTAL folder.");
     host = el("div", { id: "rv-short" }, [
+      plain ? plainBox() : null,
       el("section", { cls: "rv-know-panel", "aria-labelledby": "rv-short-title" }, [
         el("h2", { cls: "rv-know-heading", id: "rv-short-title", text: "Know this first" }),
         el("ul", { cls: "rv-know-notes" }, brief.first.map(function (l) { return el("li", { text: l }); }))]),
@@ -5094,6 +5108,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         return el("div", { cls: "line" }, [el("span", { cls: "lbl", text: r.text + (r.why ? " " + r.why : "") + (premise ? " The value is " + premise + "." : "") }), el("div", { cls: "taps" }, [yes]),
           rgBad[r.id] ? el("p", { cls: "note", role: "status", text: "Not saved. Tap it again." }) : null]);
       })) : null,
+      brief.own.length && plain ? plainBox() : null,
       brief.own.length ? el("div", { cls: "rv-fha" }, brief.own.map(function (q) {
         var after = {}; Object.keys(q.after || {}).forEach(function (k) { after[k] = String(q.after[k]).replace(/\bmessage box above\b/g, "message box below"); });   // Messages stand under the buttons here
         var row = questionRow(Object.assign({}, q, { after: after }));
@@ -5110,6 +5125,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
         el("li", null, ["When it looks right, tap ", b(approveLabel()), ". " + then])]),
       at ? el("p", { cls: "rv-yours" }, [SHORT_REST + " " + RG_LINE + " By approving you agree to our ", el("a", { href: rgTermsUrl(g), target: "_blank", rel: "noopener noreferrer", text: /^software-/.test(g.terms) ? "Software Terms" : "Service Terms" }), ". " + brief.after]) :
         el("p", { cls: "rv-yours", text: "Approving means the value, the adjustments and these decisions are yours. " + brief.after })]);
+    if (plain) host.querySelectorAll(".tap").forEach(function (b) { b.disabled = false; b.setAttribute("aria-disabled", "true"); });
     card.querySelector(".rv-actions").before(host);
   }
   function reviewKnowPanel(level, titleId) {
@@ -5177,6 +5193,10 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     approve.disabled = bound ? !!why || rgStuck() || !!signerSending : !usable(target) || !!why;
     if (bound && !why) why = rgBad.all || rgBad.value || "";
     wait.hidden = !why; wait.textContent = why;
+    if (shortPlain()) {
+      approve.disabled = false; approve.setAttribute("aria-disabled", "true");
+      wait.className = "rv-know-panel rv-plain"; wait.textContent = ""; wait.appendChild(el("b", { cls: "rv-know-heading", text: why }));
+    } else if (wait.className !== "note") { approve.removeAttribute("aria-disabled"); wait.className = "note"; }
     approve.textContent = bound && (rgBusy.all || rgBusy.value || pendingApprove) ? "Saving…" : short ? approveLabel() : "These adjustments and value are mine. Approve.";
     $("rv-change").hidden = !usable(open);
   }
@@ -7849,7 +7869,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
       el("p", { cls: "note" + (rgBad.open ? " rg-bad" : ""), role: "status", text: rgBad.open || (s.opened ? "Opened ✓ " + when(s.opened) : rgBusy.open ? "Saving the time you opened it…" : (g.conversion && (stdPlainLink() || m.notice) ? "" : rgOne() ? "Open the report before you tap Approve." : "Open the report before you can approve each item.")) })
     ]));
     if (g.conversion) {
-      if (stdPlainLink()) card.appendChild(el("p", { cls: "rg-line rg-bad", id: "rg-plain", role: "status", text: "Use the button in our email to open your report. You can approve it from there." }));
+      if (stdPlainLink()) card.appendChild(el("p", { cls: "rg-line rg-bad", id: "rg-plain", role: "status", text: "Use the button in our newest email to open your report. You can approve it from there." }));
       stdAskRows(card);
       g.risks.forEach(function (it, i) { card.appendChild(stdItem(it, i, s)); });
       var papers = stdPapers(); if (papers) card.appendChild(papers);
