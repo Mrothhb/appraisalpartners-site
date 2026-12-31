@@ -401,6 +401,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       if (!balanceDue(o)) return downloads(o, face);
       action = "Pay";
     } else if (action === "Pay" && !balanceDue(o)) return [];
+    if (action === "Pay" && !ownPay(o).pay) return [];
     if (action === "Add files") return canUpload(o) ? [uploader(o, face)] : [];
     return action && formOf(o) ? [h(face ? "a.mini" : "a.btn", { href: formOf(o) }, action)] : [];
   }
@@ -616,23 +617,22 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
                               body: JSON.stringify({ t: FORM.exec(ownLink(o))[1], open: true, client: "2" }) })
       .then(function (r) { return r.json(); }).then(function (r) { if (!r || !r.ok) throw r; return r; }).finally(function () { clearTimeout(late); });
   }
-  function ownCode(f, what) {   // the newest delivery's own file, and only when the form itself would give it
-    var o = f.order || {}, last = (f.deliveries || []).slice(-1)[0] || {};
+  function ownCode(f, what, n) {   // the newest delivery's own file, or version n's, and only when the form itself would give it
+    var o = f.order || {}, last = (n ? (f.deliveries || [])[n - 1] : (f.deliveries || []).slice(-1)[0]) || {};
     if (!f.delivered_at || !last.sha256 || f.pay_first_owes || o.payment_due && (f.house_prompts || {}).pay_first !== false) return "";
-    var file = (f.log || []).findLast(function (e) { return e && e.what === what && (what === "file" ? e.sha256 : e.delivery_sha256) === last.sha256; });
+    var file = (f.log || []).findLast(function (e) { return e && e.what === what && (what === "file" ? e.sha256 : e.delivery_sha256) === last.sha256 && (!n || e.delivery_at === last.at); });
     return file && (f.file_codes || {})[file.id] || "";
   }
-  function ownDownload(label, o, what, ghost) {
+  function ownDownload(label, o, what, ghost, n) {
     var a = out(h(ghost ? "a.btn.ghost" : "a.btn", { href: ownLink(o) }, label));
     a.addEventListener("click", function (e) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      var key = o.order + " " + what, link = ownLink(o); if (ownAsked.has(key)) return;
+      var key = [o.order, what, n].join(" "), link = ownLink(o); if (ownAsked.has(key)) return;
       ownAsked.add(key);
       ownForm(o).then(function (r) {
-        var f = r.form || {}, sent = ((f.deliveries || []).slice(-1)[0] || {}).review_id;
-        if (f.cancelled || sent && f.review && f.review.id !== sent) { location.href = link; return; }   // a revised report waits for him: his form opens, as by the order's own button
-        var code = ownCode(f, what), file = FORMS_API + "?f=" + encodeURIComponent(code) + (DESK ? "&desk" : ""); if (!code) return;
+        var f = r.form || {}; if (f.cancelled) { location.href = link; return; }   // called off: his form opens, as by the order's own button
+        var code = ownCode(f, what, n), file = FORMS_API + "?f=" + encodeURIComponent(code) + (DESK ? "&desk" : ""); if (!code) return;
         // It comes as a download, so this page stays. While a file of his is on its way up, a frame takes it: Safari would stop that upload.
         if (upBusy || upQueue.length || Object.keys(newUps).some(function (k) { return newUps[k].sent < newUps[k].size; })) document.body.appendChild(h("iframe", { src: file, hidden: "" }));
         else location.href = file;
@@ -641,17 +641,39 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     });
     return a;
   }
-  function ownReads() {   // which of our replies on such a form he has not read, from the form itself: once a minute, and at once while a mark stands
+  function ownReads() {   // which of our replies on such a form he has not read, from the form itself: once a minute, at once while a mark stands, and soon again while he owes
     rows().concat(delivered()).forEach(function (o) {
-      var was = ownNew[o.order]; if (!ownLink(o) || ownAsked.has(o.order) || was && !was.n && Date.now() - was.at < 50000) return;
+      var was = ownNew[o.order]; if (!ownLink(o) || ownAsked.has(o.order) || was && !was.n && Date.now() - was.at < (balanceDue(o) ? 10000 : 50000)) return;
       ownAsked.add(o.order);
       ownForm(o).then(function (r) {
         var read = new Set(r.seen_keys || []), all = r.available_reply_keys || [];
-        ownNew[o.order] = { at: Date.now(), n: all.length - 1 - all.findLastIndex(function (k) { return read.has(k); }) }; syncDots();
+        ownNew[o.order] = { at: Date.now(), n: all.length - 1 - all.findLastIndex(function (k) { return read.has(k); }), money: ownMoney(r) }; syncDots();
+        if (balanceDue(o) && JSON.stringify(ownNew[o.order].money) !== JSON.stringify(was && was.money)) paintPage();
       }).catch(function () {}).finally(function () { ownAsked.delete(o.order); });
+      if (!was && balanceDue(o)) setTimeout(function () { if (!ownNew[o.order]) { ownNew[o.order] = { at: 0, n: 0 }; paintPage(); } }, 5000);   // no answer: the button as the list has it
     });
   }
-  function holdLine(o, done) { return !done && o.stage === "On hold" && o.next ? h("p.meta.hold", o.next) : null; }   // only a held order says why
+  // Such an order's Pay button stands while its own form has one. When the form has none, the row says what the form says there instead. null = as the list has it.
+  function ownMoney(r) {
+    var f = r.form || {}, s = r.saved || {}, o = f.order || {}, review = f.review || {}, due = String(o.payment_due || "").trim(), note = String(o.pay_note || "").trim();
+    if (due) return !o.pay_link && !(o.pay_links || []).length ? { pay: false, says: note, form: true } : null;
+    if (f.delivered_at) return { pay: false, says: "", form: true };   // paid and out: nothing more to pay, also while the list is behind
+    var sent = s.customer_submission || {}, asked = (s.post_changes || []).slice(-1)[0], signed = s.status === "DONE" && review.id && (s.approved_review || {}).id === review.id;
+    if (!f.pay_after_approve || !signed || asked && (review.request_ids || []).indexOf(asked.id) < 0 && !(Date.parse(review.at) > Date.parse(asked.at))) return { pay: false, says: "" };
+    var wrote = f.pay_after_message || Object.keys(s.answers || {}).some(function (k) {   // a line of his that came after his Approve
+      var e = {}; if (!/^q_fb_/.test(k)) return false; try { e = JSON.parse(s.answers[k]) || {}; } catch (x) {}
+      return !/^Rated [1-5] of 5 stars\.$/.test(e.text) && (/^q_fb_(pc|em)_/.test(k) ? Date.parse(e.at) >= Date.parse(sent.at) : s.answers[k] !== (sent.answers || {})[k]);
+    });
+    return { pay: false, says: wrote ? "We got your message. We’ll answer it first, then you can pay right here." : "We’re taking one more look at your report. You can pay right here when it’s ready." };
+  }
+  function ownPay(o) {   // { pay, says }; an order that is not such a one: as the list says
+    var own = ownNew[o.order];
+    return !ownLink(o) || own && !own.money ? { pay: true, says: "" } : own ? own.money : { pay: false, says: "" };   // asked, and not answered yet: no button for that moment
+  }
+  function holdLine(o, done) {   // only a held order says why, and one with its own form what stands there about paying
+    var says = !done && o.stage === "On hold" ? o.next : balanceDue(o) && orderStatus(o, done).action in { Pay: 1, Download: 1 } && ownPay(o).says;
+    return says ? h("p.meta.hold", says) : null;
+  }
   function orderRow(o, done, word) {
     var state = orderStatus(o, done), actions = h("div.act"), mark = talkMark(o, word);
     actions.append(...statusActions(o, state, true));
@@ -726,7 +748,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     var pay = balanceDue(o);
     acts.append(...statusActions(o, state, false));
     // A delivered order keeps a plain way back to its form, where a revision's review and its Approve button live.
-    if (done && link && !pay) acts.insertBefore(h("a.btn", { href: link }, "Open your form"), acts.firstChild);
+    if (done && link && (!pay || ownPay(o).form)) acts.insertBefore(h("a.btn", { href: link }, "Open your form"), acts.firstChild);
     if (done && messaging() && REVISION_BUTTON && link && !pay) {
       var rev = h("button.btn.ghost", { type: "button", "aria-expanded": String(!!open[o.order]) }, "Send a revision");
       rev.addEventListener("click", function () { open[o.order] = !open[o.order]; paintPage(); });
@@ -742,6 +764,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       earlier.forEach(function (v) {
         var r = h("div.acts", h("span.meta", "Version " + v.n + " · " + day(v.at)));
         if (!pay && v.total_file && ID.test(v.total_file.id || "")) r.appendChild(download("Download TOTAL file", v.total_file.id, true));
+        else if (!pay && v.own_file && ownLink(o)) r.appendChild(ownDownload("Download TOTAL file", o, "file", true, v.n));
         d.appendChild(r);
       });
       more.appendChild(d);
