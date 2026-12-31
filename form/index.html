@@ -2243,8 +2243,8 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (!later && state.instant_skipped === "signed_date" && signedOff()) return "Approved. We'll put your file here to download.";
     if (D.delivery_status && D.review && D.delivery_status.review_id === D.review.id && !(D.deliveries || []).some(function (d) { return d.review_id === D.review.id; }) && D.delivery_status.message)
       return D.delivery_status.message;
-    var h = state.history.filter(function (e) { return e.status === "DONE"; });
-    return (pendingApprove ? "Approved ✓ " : "Approved ") + when(pendingApprove ? new Date().toISOString() : h.length ? h[h.length - 1].at : savedAt) + (later ? "." : approveShips() ? byDownload() ? ". It comes to you by direct link next." : ". It goes to your TOTAL folder next." : byDownload() || downloadButtonShown() ? ". Your report is ready to download." : ". Your report is in your TOTAL folder.");
+    var h = state.history.filter(function (e) { return e.status === "DONE"; }), due = payFirstOwes() || !payLater() && !!String((D.order || {}).payment_due || "").trim();
+    return (pendingApprove ? "Approved ✓ " : "Approved ") + when(pendingApprove ? new Date().toISOString() : h.length ? h[h.length - 1].at : savedAt) + (later ? "." : approveShips() ? (downloadsHere() ? ". It will be ready to download here" + (due ? " once it’s paid." : " in a few minutes.") : ". It goes to your TOTAL folder" + (due ? " once it’s paid." : " next.")) : byDownload() || downloadButtonShown() ? ". Your report is ready to download." : ". Your report is in your TOTAL folder.");
   }
 
   // ---------- small DOM helpers ----------
@@ -4143,6 +4143,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     return closedOrUnknown ? "" : "folder";
   }
   function byDownload() { return deliveryMode() === "download"; }
+  function downloadsHere() { return byDownload() || String((D.house_prompts || {}).delivery || "").toLowerCase() === "both"; }
   function closedLine() {
     var mode = deliveryMode(true);
     return LINK_OFF ? "This link is no longer in use. Your newest one is on your orders page." : LINK_LOST ? LOST_WORDS : mode === "folder" ? "This form is closed. Your final report is in your folder." :
@@ -9824,7 +9825,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (deskCard.said[kind]) return;
     var due = String(O.payment_due || "").trim() && !payLater() || payFirstOwes(), at = new Date().toISOString(), text = {
       start: "Start received. We’re building your report now. We’ll write here when it’s ready for you to review.",
-      approve: "Approved. " + (approveShips() ? (byDownload() ? "Your report comes to you by direct link" : "Your report goes to your TOTAL folder") + (due ? " once it’s paid." : " next.") : "Thank you."),
+      approve: "Approved. " + (approveShips() ? (downloadsHere() ? "Your report will be ready to download here" + (due ? " once it’s paid." : " in a few minutes.") : "Your report goes to your TOTAL folder" + (due ? " once it’s paid." : " next.")) : "Thank you."),
       change: "Put every change in the box below, in one message, and tap Send. We’ll update your report and bring it back here for you to review.",
       pay: "Finish paying in the page that just opened. Your file follows payment."
     }[kind];
