@@ -7848,7 +7848,7 @@ var SELF_NOTICE = "https://appraisalpartners.net/self-service-notice-2026-12-18.
     if (!on) { if (card) card.remove(); return; }
     var g = rgBound(), s = rgState(D, state), m = rgMarks(), marks = {}, edits = {};
     rgParts().forEach(function (p) { var rows = m.rows[p.id] || {}; marks[p.id] = Object.keys(rows).map(function (k) { return [k, rows[k].pick, !!String(rows[k].note || "").trim()]; }); edits[p.id] = !!m.edit[p.id]; });
-    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), rgAsks().length, rgOne() ? [D.public_note, !!m.edit.all, rgOneBoxes().map(function (k) { return [k, !!rgOneTyped(k)]; }), rgOneAsks().map(function (q) { return [q.text, state.answers["q_" + q.id] || ""]; })] : 0, std() ? [signerSending, signerError, !!signerDigest, stdPlainLink(), stdQuestions().map(function (q) { return state.answers["q_" + q.id] || ""; })] : 0, O.payment_due || "", payLater(), roundsUsed(), rgAll]);
+    var key = JSON.stringify([D.review.id, s, marks, edits, rgBusy, rgBad, rgStuck(), rgReady(), rgAsks().length, rgOne() ? [D.public_note, !!m.edit.all, rgOneBoxes().map(function (k) { return [k, !!rgOneTyped(k)]; }), rgOneAsks().map(function (q) { return [q.text, state.answers["q_" + q.id] || ""]; })] : 0, std() ? [signerSending, signerError, !!signerDigest, stdPlainLink(), stdQuestions().map(function (q) { return state.answers["q_" + q.id] || ""; })] : 0, O.payment_due || "", payLater(), payFirstOwes(), roundsUsed(), rgAll]);
     if (g.conversion) {
       key += JSON.stringify([m.rest, m.notice, m.left, stdHave(), stdCheckLine(), g.risks.map(function (it) { return stdOwes(it.id); })]);
     }
