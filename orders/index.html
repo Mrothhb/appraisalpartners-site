@@ -384,11 +384,13 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     .forEach(([word, same]) => orderStatuses.set(word, orderStatuses.get(same)));
   addStatus(["Received"], "We got your order. We’re setting it up.", "", "neutral");
 
-  function orderStatus(o, done) {
-    if (done) return orderStatuses.get("Delivered");
+  function stageKey(o) {
     const need = needsOf(o.order).find(n => ["start", "files", "answer", "review"].includes(n.kind));
     const key = o.stage || (need && need.kind);
-    return orderStatuses.get(key === "Delivered" ? "updating" : key) || orderStatuses.get("updating");
+    return key !== "Delivered" && orderStatuses.has(key) ? key : "updating";
+  }
+  function orderStatus(o, done) {
+    return orderStatuses.get(done ? "Delivered" : B ? stageKey(o) : o.stage);
   }
 
   function balanceDue(o) {
@@ -413,10 +415,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       host.textContent = "";
       NAV.forEach(function (n) { var a = h("a", { href: n[0] }, n[1]); if (n[0] === "#" + page) a.setAttribute("aria-current", "page"); host.appendChild(a); });
       var nw = h("a.newbtn", { href: "#new" }, "Start New Order"); if (page === "new") nw.setAttribute("aria-current", "page"); host.appendChild(nw);
-      if (!talkViewer()) host.appendChild(msgButton("button.msgbtn"));   // a pilot board: the desk's talk at the top is where he writes
+      if (!(preview ? preview.talk : talkViewer())) host.appendChild(msgButton("button.msgbtn"));   // a pilot board: the desk's talk at the top is where he writes
     });
     if (!document.querySelector(".right .talk")) $("who").before(talk());
-    $("who").textContent = B.person || "";
+    $("who").textContent = (B || preview).person || "";
   }
 
   function talk() {
@@ -562,7 +564,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function svgUse(id) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#" + id); s.setAttribute("aria-hidden", "true"); s.appendChild(u); return s; }
   function findBox(page) {
     var input = h("input", { type: "text", placeholder: "Find by address or order number", "aria-label": "Find by address or order number", value: find[page] || "" });
-    input.addEventListener("input", function () { find[page] = input.value; paintList(page); });
+    input.addEventListener("input", function () { find[page] = input.value; if (preview) checkExpiry(); paintList(page); });
     return h("label.find", svgUse("icon-search"), input);
   }
   function match(o, page) { var q = (find[page] || "").trim().toLowerCase(); return !q || [o.street, o.address, o.order, o.city].join(" ").toLowerCase().indexOf(q) >= 0; }
@@ -585,7 +587,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return "Reviewed · Build from scratch" + (id === "partial-we-set" ? " · We set comp order and weights" : both || specified ? " · You set comp order and weights" : "");
   }
   function cardTitle(o, done) {
-    var link = (!done && formOf(o)) || "#orders/" + o.order;
+    var link = !B && o.hasForm ? null : (!done && formOf(o)) || "#orders/" + o.order;
     var a = h("a.street", { href: link, "data-message": o.order, "aria-label": "Open order " + o.order + (o.street ? ", " + o.street : "") }, o.street || o.order);
     a.addEventListener("keydown", function (e) {
       if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) a.click(); }
@@ -595,10 +597,11 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function versions(o) {
     return o.versions && o.versions.length ? o.versions : [{ n: 1, at: o.delivered_at, total_file: o.total_file }];
   }
+  function isUpdate(v) { return v.kind === "updated" && Number(v.n) > 1; }
   function deliveryLabel(o) {
     var v = versions(o)[0], date = day(v.at || o.delivered_at);
     var year = new Date(Date.now()).toLocaleDateString("en-US", { timeZone: "America/Chicago", year: "numeric" });
-    return [(v.kind === "updated" && Number(v.n) > 1 ? "Updated" : "Delivered"), date.replace(", " + year, "")].filter(Boolean).join(" ");
+    return [((B ? isUpdate(v) : o.updated) ? "Updated" : "Delivered"), date.replace(", " + year, "")].filter(Boolean).join(" ");
   }
   function downloads(o, face) {
     var tf = o.total_file || versions(o)[0].total_file, links = [];
@@ -676,28 +679,38 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function orderRow(o, done, word) {
     var state = orderStatus(o, done), actions = h("div.act"), mark = talkMark(o, word);
-    actions.append(...statusActions(o, state, true));
+    if (B) actions.append(...statusActions(o, state, true));
+    else if (done) {
+      if (o.total) actions.append(h("span.dl", "Download TOTAL file"));
+      if (o.report) actions.append(h("span.dl", "Download report PDF"));
+    } else if (state.action === "Add files" ? o.upload : o.hasForm && state.action && state.action !== "Pay")
+      actions.append(h("button.mini", { type: "button", disabled: true }, state.action));
     if (mark) actions.append(mark);   // what waits for him on its form
     var title = cardTitle(o, done);
+    // Keep the street's stretched ::after link out from under pending actions on touch screens.
+    if (!B && actions.children.length) title.style.position = "relative";
     var row = h("article.row", { "data-tone": state.tone }, title, h("p.meta", [o.city, o.order].filter(Boolean).join(" · ")),
-      h("p.state", h("b", done ? deliveryLabel(o) : state.label)), holdLine(o, done), actions.children.length ? actions : null);
+      h("p.state", h("b", done ? deliveryLabel(o) : state.label)), B && holdLine(o, done), actions.children.length ? actions : null);
     markButton(title);
     return row;
   }
-  function paintList(page) {   // one list: open orders, then delivered, each newest first as the board sends them
+  function paintList(page, active) {   // one list: open orders, then delivered, each newest first as the board sends them
     var host = $("list"); if (!host) return;
+    active = active || document.activeElement;
     host.textContent = "";
-    var open = rows(), done = delivered(), marks = talkMarks();
+    var open = B ? rows() : preview.orders, done = B ? delivered() : preview.delivered, marks = B ? talkMarks() : {};
     open.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o, false, marks[o.order])); });
     done.filter(function (o) { return match(o, page); }).forEach(function (o) { host.appendChild(orderRow(o, true, marks[o.order])); });
     if (!host.children.length) host.appendChild(h("p.empty", open.length + done.length ? "No order matches that." : "No open orders, and nothing delivered in the last 30 days."));
+    var title = active && active.matches("a.street") && streetFor(active.dataset.message);
+    if (title && title.hasAttribute("href")) title.focus({ preventScroll: true });
   }
   function orders() {
-    var o = byCode(location.hash.split("/")[1]);
+    var o = B && byCode(location.hash.split("/")[1]);
     if (o) return orderPage(o, delivered().some(function (d) { return d.order === o.order; }));
     var sent = newSent.length ? h("div.todo", h("p", h("b", newSent.length === 1 ? "We got your new order." : newSent.length + " new orders sent."),
       " You’ll see each one under Orders when we open it.")) : null;
-    return h("div", h("section.top", h("h1", "Orders"), sent),
+    return h("div", h("section.top", h("h1", "Orders", !B && h("span.meta", { role: "status" }, " · updating…")), sent),
       h("section.sec", { style: "padding-top:0" }, findBox("orders"), h("div.rows", { id: "list" })));
   }
   function download(label, id, ghost) { return out(h(ghost ? "a.btn.ghost" : "a.btn", { href: "https://drive.usercontent.google.com/download?id=" + id + "&export=download&confirm=t" }, label)); }
@@ -810,17 +823,44 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     });
     return box;
   }
+  function streetFor(code) {
+    return Array.prototype.find.call(document.querySelectorAll("#list .street"), a => a.dataset.message === code);
+  }
+  function listPosition() {
+    var active = document.activeElement, host = active && active.closest("#nav, #tabs, #foot-line"), code, top;
+    if (window.scrollY && !$("main").hidden) {
+      var edge = Math.max(0, document.querySelector(".appbar").getBoundingClientRect().bottom);
+      var row = Array.prototype.find.call(document.querySelectorAll("#list .row"), r => r.getBoundingClientRect().bottom > edge);
+      if (row) { code = row.querySelector(".street").dataset.message; top = row.getBoundingClientRect().top; }
+    }
+    return function () {
+      if (host) {
+        var link = Array.prototype.find.call(host.querySelectorAll("a"), a => a.href === active.href);
+        if (link) link.focus({ preventScroll: true });
+      }
+      var title = code && streetFor(code);
+      if (title) window.scrollTo(0, window.scrollY + title.closest(".row").getBoundingClientRect().top - top);
+    };
+  }
   function paintPage() {
+    if (ended) return;
     var page = route(), main = $("main"), y = window.scrollY, active = document.activeElement;
     if (page !== "new") SOLO = false;
     document.body.classList.toggle("solo", SOLO);
-    if (active && active.closest && active.closest("#main .find")) return paintList(page);
+    if (active && active.closest && active.closest("#main .find")) {
+      if (B) {
+        main.querySelector(".top [role=status]")?.remove();
+        main.querySelector(".notice")?.remove();
+        var pending = notice(); if (pending) main.insertBefore(pending, main.firstChild);
+      }
+      return paintList(page);
+    }
     if (active && active.closest && active.closest("#main .rev")) return;
     if (page === "new" && newMounted && main.querySelector(".aap-new-root")) return;
     main.textContent = "";
-    var n = notice(); if (n) main.appendChild(n);
+    var n = B && notice(); if (n) main.appendChild(n);
     main.appendChild(({ orders: orders, billing: billing, help: help, new: newOrderPage })[page]());
-    if (page === "orders") paintList(page);
+    if (page === "orders") paintList(page, active);
     window.scrollTo(0, y);
   }
 
@@ -937,10 +977,124 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
 
   var SAVED = "aap-orders-token";
-  function forget() { if (store(SAVED) === T) try { localStorage.removeItem(SAVED); } catch (e) {} }
+  // The saved list contains no form or file links.
+  var LIST = "aap-orders-list-", listKey = "", preview = null, expiry, ended = false;
+  function listRoute() { return route() === "orders" && !location.hash.split("/")[1]; }
+  function clearLists(except) {
+    var keys = [];
+    for (var i = localStorage.length - 1; i >= 0; i--) {
+      var key = localStorage.key(i);
+      if (key && key.startsWith(LIST) && key !== except) keys.push(key);
+    }
+    keys.forEach(function (k) { localStorage.removeItem(k); });
+  }
+  function resetPreview() { clearTimeout(expiry); preview = null; }
+  function hideBoard() {
+    resetPreview();
+    ["nav", "tabs", "who", "main", "foot-line"].forEach(function (id) { $(id).textContent = ""; });
+    document.querySelector(".right .talk")?.remove();
+    $("msg-banner").hidden = true;
+    gate(loadError || "Loading…");
+  }
+  function discardList() {
+    try { if (listKey) localStorage.removeItem(listKey); } catch (e) {}
+    if (preview) hideBoard();
+  }
+  function listRow(o, done) {
+    var row = { order: o.order, street: o.street || "", address: o.address || "", city: o.city || "" };
+    if (!done) {
+      row.stage = stageKey(o);
+      row.hasForm = !!formOf(o);
+      row.upload = canUpload(o);
+    } else {
+      var v = versions(o)[0], file = o.total_file || v.total_file, paid = !balanceDue(o);
+      row.delivered_at = v.at || o.delivered_at || "";
+      row.updated = isUpdate(v);
+      row.total = !!(paid && file && ID.test(file.id || ""));
+      row.report = paid && ID.test(o.pdf || "");
+    }
+    return row;
+  }
+  function validRow(o, done) {
+    return o && typeof o.order === "string" && o.order && typeof o.street === "string" &&
+      typeof o.address === "string" && typeof o.city === "string" &&
+      (done ? Object.keys(o).length === 8 && typeof o.updated === "boolean" && typeof o.total === "boolean" &&
+        typeof o.report === "boolean" && typeof o.delivered_at === "string" && (!o.delivered_at || Number.isFinite(Date.parse(o.delivered_at))) :
+        Object.keys(o).length === 7 && typeof o.upload === "boolean" && typeof o.hasForm === "boolean" &&
+        orderStatuses.has(o.stage) && o.stage !== "Delivered");
+  }
+  function expires(list) {
+    return Math.min(list.at, list.as_of ? Date.parse(list.as_of) : list.at) + 14 * 864e5;
+  }
+  function current(list) {
+    var now = Date.now();
+    return Number.isFinite(list.at) && list.at <= now && typeof list.as_of === "string" &&
+      (!list.as_of || Date.parse(list.as_of) <= now) && expires(list) >= now;
+  }
+  function validList(list) {
+    return list && list.v === 2 && list.owner === listKey && Object.keys(list).length === 8 && current(list) &&
+      typeof list.person === "string" && typeof list.talk === "boolean" &&
+      Array.isArray(list.orders) && list.orders.every(o => validRow(o, false)) &&
+      Array.isArray(list.delivered) && list.delivered.every(o => validRow(o, true));
+  }
+  function smallList(raw) { return raw.length <= 1000000 && new TextEncoder().encode(raw).length <= 1000000; }
+  function saveList() {
+    try {
+      clearLists(listKey);
+      if (!listKey || !ownView() || last.form.practice && last.form.practice !== "0") return discardList();
+      var list = { v: 2, owner: listKey, at: Date.now(), as_of: B.as_of || "", talk: DESK_TALK, person: B.person || "",
+        orders: rows().map(o => listRow(o, false)), delivered: delivered().map(o => listRow(o, true)) };
+      var raw = JSON.stringify(list);
+      if (!validList(list) || !smallList(raw) || !store(listKey, raw)) discardList();
+    } catch (e) { discardList(); }
+  }
+  function checkExpiry() {
+    if (!preview) return;
+    if (!current(preview)) return store(listKey) === JSON.stringify(preview) ? discardList() : hideBoard();
+    clearTimeout(expiry);
+    expiry = setTimeout(checkExpiry, expires(preview) - Date.now() + 1);
+  }
+  function showList() {
+    if (!listKey || B || !remember || !listRoute() || !ownVisit() || store(SAVED) !== T) return;
+    var raw = store(listKey);
+    if (raw === null) return;
+    try {
+      var list = smallList(raw) && JSON.parse(raw);
+      if (!validList(list)) return discardList();
+      preview = list;
+      paint();
+      checkExpiry();
+      soon();
+    } catch (e) { discardList(); }
+  }
+
+  function endVisit() {
+    ended = true; remember = CUSTOMER = PRACTICE = DESK_TALK = false;
+    clearTimeout(timer);
+    hideBoard();
+    if (msgUi) msgUi.box.remove();
+    document.querySelector(".desk-message")?.remove();
+  }
+  function forget() {
+    endVisit();
+    discardList();
+    if (store(SAVED) === T) {
+      try { localStorage.removeItem(SAVED); } catch (e) {}
+      if (!listKey) try { clearLists(); } catch (e) {}
+    }
+  }
   function store(key, value) {
     try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); return true; }
-    catch (e) { return value === undefined ? null : false; }
+    catch (e) {
+      if (value === undefined) return null;
+      // Every tab shares the quota, even tabs with different links.
+      if (key !== listKey) {
+        try { clearLists(); }
+        catch (x) { try { if (listKey) localStorage.removeItem(listKey); } catch (y) {} }
+        try { localStorage.setItem(key, value); return true; } catch (x) {}
+      }
+      return false;
+    }
   }
   var box = null, boxStored = true;
   function outbox() {
@@ -986,7 +1140,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return delivery;
   }
   function failed(item) { var all = outbox(); all.forEach(function (i) { if (i.key === item.key) i.failed = (i.failed || 0) + 1; }); keep(all); }
-  function flush() {
+  function flush(loaded) {
+    if (!B || ended || loaded === false) return;
     var pending = outbox().filter(function (i) { return !i.sent; });
     return pending.reduce(function (p, item) {
       return p.then(function () { return deliver(item); }).then(function (r) { if (r && item.t === T) last = r; }, function () { failed(item); });
@@ -1005,7 +1160,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   function send(msg) {
     var text = String((msg && msg.text) || "").trim();
-    if (!B) return Promise.resolve({ ok: false, error: "You can’t send messages from this page." });   // a general message goes with chat off too
+    if (!B || ended) return Promise.resolve({ ok: false, error: "You can’t send messages from this page." });   // a general message goes with chat off too
     if (!text) return Promise.resolve({ ok: false, error: "Type your message first." });
     var id = msg.id ? String(msg.id) : "", queued = outbox();
     var legacy = msg.order && queued.find(i => i.order === msg.order && i.text === text && (!i.sent || i.key === id));
@@ -1038,6 +1193,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   // mark. A desk viewer or a tagged link reading a customer's board changes nothing; on a practice board (the record's
   // practice flag) it does.
   var PRACTICE = false, CUSTOMER = false, TAGGED = Q.has("r");
+  var remember = !!T && !Q.has("signout") && ownVisit(), savedLink = remember && store(SAVED);
   function marksRead() { return PRACTICE || ownView(); }
   // The customer's own read mark comes from the server, so a reply he read on another device
   // or on his order's form stays read here. A general read never clears an order's messages.
@@ -1187,6 +1343,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     }).length;
   }
   function markButton(button) {
+    if (!B) return;
     var dot = button.querySelector(".reply-dot"), n = unreadIn(button.dataset.message);   // an order's button counts that order only; every other one, general messages only
     if (button.matches("a.street")) {
       var meta = button.parentNode.querySelector(".meta"), flag = meta.querySelector(".new-message");
@@ -1201,6 +1358,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     dot.setAttribute("aria-label", DESK ? n + " not read yet" : n === 1 ? "1 new reply" : n + " new replies");
   }
   function syncDots() {
+    if (ended) return;
     unreadCount = unreadIn("");
     unread = unreadCount > 0;
     document.querySelectorAll("[data-message]").forEach(markButton);
@@ -1225,6 +1383,8 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     else syncDots();
   }
   window.addEventListener("storage", function (e) {
+    if (e.key === null || e.key === SAVED || e.key === "aap-desk-device") checkVisit(false, e.key === SAVED && !e.newValue);
+    if (preview && e.key === listKey && e.newValue === null && store(listKey) === null) hideBoard();
     if (dismissedKey && e.key === dismissedKey) { loadDismissed(); syncDots(); }
   });
   var bannerBtn = document.getElementById("msg-banner-btn");
@@ -1233,6 +1393,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   function msgIcon() { var t = document.createElement("template"); t.innerHTML = MSG_ICON; return t.content.firstChild; }   // the speech bubble, as on the form's Messages card
   function msgButton(spec, order) {
     var b = h(spec, { type: "button", "data-message": order || "" }, msgIcon(), "Send us a message");
+    if (!B) { b.disabled = true; return b; }
     markButton(b); b.addEventListener("click", function () { 
       var link = order && formOf(byCode(order));   // an order's messages live on its form; only an order with no form link writes here
       if (talkViewer()) talkWrite(order); else if (link) location.href = link + (link.includes("#") ? "&go=" : "#") + "feedback"; else openMsg(order || "");
@@ -1405,9 +1566,10 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
       return { who: (fromCustomer(m) ? "You" : "Desk") + (m.order ? " · " + m.order : ""), at: m.at, text: m.text, formHref: replyFormHref(m, talkOrder()), noteKey: isReply(m) ? exactKey(m) : "", read: staff ? receipt(m) : null };
     });
   }
-  function ownView() {
+  function ownView() { return CUSTOMER && !PRACTICE && ownVisit(); }
+  function ownVisit() {
     var q = new URLSearchParams(location.search);
-    return CUSTOMER && !PRACTICE && !DESK && !q.has("desk") && !q.has("r") && !q.has("view") && deskSign() === false;
+    return !DESK && q.getAll("t").length === 1 && q.get("t") === T && !q.has("desk") && !q.has("r") && !q.has("view") && deskSign() === false;
   }
   var generalRetry = "";
   function generalReply(text) {   // written in the talk with nothing new on show, as Send us a message sent it: on an order's page with that order, else a general message
@@ -1535,6 +1697,7 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     return rows().map(function (o) { return o.order || ""; }).sort(function (a, b) { return (Number(b.replace(/\D/g, "")) || 0) - (Number(a.replace(/\D/g, "")) || 0); })[0] || "";
   }
   function agentSync() {
+    if (ended) return;
     var A = window.AAPAgent;
     if (!B || !messaging() || !A || typeof A.init !== "function" || typeof A.update !== "function") return;
     try {
@@ -1553,32 +1716,85 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
 
   function paint() {
-    bar(); paintPage();
-    var stale = Date.now() - Date.parse(B.as_of) > 20 * 60000, line = $("foot-line");
+    bar();
+    if (!B && !listRoute()) return gate(loadError || "Loading…");
+    paintPage();
+    var at = (B || preview).as_of, stale = !B || Date.now() - Date.parse(at) > 20 * 60000, line = $("foot-line");
     line.textContent = "";
     line.appendChild(h("span", ["Private to your office.", "The desk answers 7 AM to 9 PM Central, every day.",
-      B.as_of ? "Updated " + when(B.as_of) + " Central" + (stale ? ", updating…" : "") : ""].filter(Boolean).join(" · ") + " · ", h("a", { href: "#help" }, "Help")));
+      at ? "Updated " + when(at, !B) + " Central" + (stale ? ", updating…" : "") : B ? "" : "updating…"].filter(Boolean).join(" · ") + " · ", h("a", { href: "#help" }, "Help")));
     $("gate").hidden = true; $("main").hidden = $("foot").hidden = false;
     agentSync();
   }
+  function checkVisit(restored, signedOut) {
+    if (ended || !remember && !((signedOut || restored) && savedLink === T)) return;
+    var saved;
+    try { saved = localStorage.getItem(SAVED); } catch (e) {}
+    if (signedOut || saved !== savedLink || !ownVisit()) {
+      remember = false;
+      if (signedOut || savedLink === T && (!B && saved === null || restored || document.body.hidden)) {
+        if (signedOut && saved === T) forget(); else endVisit();
+        gate("Open it from the link in any email from the desk, or tap New order on your form.");
+      } else if (preview) hideBoard();
+    } else if (preview) {
+      if (restored && store(listKey) !== JSON.stringify(preview)) hideBoard();
+      else checkExpiry();
+    }
+  }
+  function completeBoard(b, f) {
+    function records(a) { return Array.isArray(a) && a.every(o => o && typeof o === "object" && !Array.isArray(o)); }
+    function order(o) {
+      return typeof o.order === "string" && o.order && (!o.street || typeof o.street === "string") &&
+        (!o.versions || records(o.versions));
+    }
+    return records(b.orders) && b.orders.every(order) && records(b.delivered) && b.delivered.every(order) &&
+      (!b.needs || records(b.needs)) && (!b.messages || records(b.messages)) && (!f.log || records(f.log));
+  }
+  var issued = 0, applied = 0, loadError = "";
   function load() {
+    checkVisit();
+    if (ended) return Promise.resolve(false);
+    var request = ++issued;
+    function failedRead(e) {
+      if (ended || request < applied) return false;
+      if (e && e.code === "unknown") { forget(); gate("This link no longer works. Use the latest Orders link we sent you."); }
+      else if (!B) {
+        loadError = "Couldn't load your orders. Check your connection and try again.";
+        if (!preview || !listRoute()) gate(loadError);
+      }
+      return false;
+    }
     return read().then(function (r) {
+      checkVisit();
+      if (ended || request < applied) return false;
       var f = r.form || {}, b = (f.house_prompts || {}).board || f.board;
-      if (!b || typeof b !== "object") { gate(f.kind === "customer-board" ? "Your page is being set up. Check back in a few minutes." : "This link isn't an orders page."); return; }
-      PRACTICE = f.practice === true || f.practice === 1 || f.practice === "1";
+      if (r.t != null && r.t !== T || f.t != null && f.t !== T) return failedRead();
+      var practice = f.practice === true || f.practice === 1 || f.practice === "1";
+      var wrongKind = (preview || CUSTOMER || remember && f.kind) && f.kind !== "customer-board" && !practice;
+      if (!b || typeof b !== "object" || wrongKind) {
+        applied = request;
+        discardList();
+        if (B) endVisit();
+        gate(f.kind === "customer-board" ? "Your page is being set up. Check back in a few minutes." : "This link isn't an orders page.");
+        return false;
+      }
+      if (!completeBoard(b, f) || B && Date.parse(b.as_of) < Date.parse(B.as_of)) return failedRead();
+      applied = request;
+      PRACTICE = practice;
       CUSTOMER = f.kind === "customer-board";
       DESK_TALK = (f.house_prompts || {}).talk === true;
       REVISION_BUTTON = (f.house_prompts || {}).revision_button !== false;
       takeServerSeen(r); takeExact(r);
-      var first = !B; last = r; B = b; syncReplies(); paint(); if (first) toUpload();
+      var first = !B, restore = preview && listPosition();
+      resetPreview(); last = r; B = b; syncReplies(); paint();
+      if (restore) restore();
+      if (first) toUpload();
       ownReads();
       opened();
       talkStart();
-      if (!DESK && !TAGGED && !Q.has("view")) store(SAVED, T);   // this device opens /orders straight to this page next time (never from a tagged link)
-    }, function (e) {
-      if (e && e.code === "unknown") { forget(); gate("This link no longer works. Use the latest Orders link we sent you."); }
-      else if (!B) gate("Couldn't load your orders. Check your connection and try again.");
-    });
+      if (remember && store(SAVED, T)) { savedLink = T; saveList(); }
+      return true;
+    }, failedRead);
   }
   var visitSent = false;
   function opened() {
@@ -1587,14 +1803,18 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
     try { post(JSON.stringify({ t: T, opened: { source: "web", device: /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent || "") ? "phone" : "desktop" } })).catch(function () {}); } catch (e) {}
   }
   function soon() {
+    if (ended) return;
     clearTimeout(timer);
     var since = Date.now() - sentAt;   // he just wrote: every 3 s for 3 minutes (a pilot board's desk answers in seconds), then as before
     timer = setTimeout(function () { if (document.visibilityState !== "hidden") load().then(flush); soon(); }, since < 3 * 60000 && DESK_TALK ? 3000 : since < 30 * 60000 ? 30000 : 60000);
   }
   function showRoute() {
-    window.DeskMessage?.refreshAttachments?.();
+    if (preview) checkVisit();
+    if (ended) return;
+    if (!preview) window.DeskMessage?.refreshAttachments?.();
     if (msgUi?.box.open) msgLog();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (preview) { paint(); window.scrollTo(0, 0); return; }
     leaveNewOrder();
     if (B) { bar(); paintPage(); agentSync(); if (!toUpload()) window.scrollTo(0, 0); }
   }
@@ -1609,16 +1829,20 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   if ("IntersectionObserver" in window) new IntersectionObserver(function (e) {
     document.documentElement.classList.toggle("aap-agent-scrolled", !e[0].isIntersecting);
   }).observe(document.querySelector(".appbar"));
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") load().then(flush); });
   if (window.watchPageVersion) watchPageVersion(function () {
     return outbox().some(item => !item.sent) || newDraft() || newMine ||
       Object.values(drafts).some(draft => draft.text) || (msgUi && (msgUi.busy || msgUi.text.value)) ||
       upBusy || upQueue.length || Object.values(ups).some(items => items.some(item => item.state === "failed")) ||
       Object.values(newUps).some(item => item.done < item.size);
   });
-  if (!T) {   // appraisalpartners.net/orders with no link: this device's own page, or a way to get the link
-    if (Q.has("signout")) try { localStorage.removeItem(SAVED); } catch (e) {}   // /orders/?signout: this device forgets the page
-    var saved = store(SAVED);
+  if (!T || Q.has("signout")) {
+    if (Q.has("signout")) {
+      // Notify pending visits even if no link has been saved yet.
+      try { localStorage.setItem(SAVED, ""); } catch (e) {}
+      try { localStorage.removeItem(SAVED); } catch (e) {}
+      try { clearLists(); } catch (e) {}
+    }
+    var saved = !Q.has("signout") && store(SAVED);
     // A link with a recipient tag (r) never jumps to the saved page; a desk sign jumps only with &desk, which the page keeps.
     if (!TAGGED && /^[A-Za-z0-9_-]{16,80}$/.test(saved || "")) { location.replace("?t=" + encodeURIComponent(saved) + (DESK ? "&desk" : "") + (Q.has("view") ? "&view=" + encodeURIComponent(Q.get("view")) : "") + (location.hash || "#orders")); return; }
     $("gate").hidden = true; $("main").hidden = false;
@@ -1629,17 +1853,30 @@ body.solo .nav, body.solo .tabs, body.solo .right, body.solo .aap-agent-root, bo
   }
   // A retired link opens nothing, and this device forgets it.
   if (["1lfq8as.xk0d67"].indexOf(hashKey(T)) >= 0) {
-    try { if (localStorage.getItem(SAVED) === T) localStorage.removeItem(SAVED); } catch (e) {}
+    forget();
     gate("This link isn't an orders page.");
     return;
   }
   // Scope read state without copying a private board link into another storage key.
-  var initSeen = window.crypto && crypto.subtle ? crypto.subtle.digest("SHA-256", new TextEncoder().encode(T)).then(function (buf) {
-    dismissedKey = "aap-board-seen-" + Array.from(new Uint8Array(buf), function (n) { return n.toString(16).padStart(2, "0"); }).join("");
-    loadDismissed();
-  }).catch(function () {}) : Promise.resolve();
+  var initSeen = Promise.resolve();
+  try {
+    if (window.crypto && crypto.subtle) initSeen = crypto.subtle.digest("SHA-256", new TextEncoder().encode(T)).then(function (buf) {
+      var fingerprint = Array.from(new Uint8Array(buf), function (n) { return n.toString(16).padStart(2, "0"); }).join("");
+      listKey = LIST + fingerprint;
+      dismissedKey = "aap-board-seen-" + fingerprint;
+      loadDismissed();
+    }).catch(function () {});
+  } catch (e) {}
+  window.addEventListener("pagehide", function (e) {
+    if (e.persisted && (remember || savedLink === T)) document.body.hidden = true;
+  });
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted) { checkVisit(true); document.body.hidden = false; }
+  });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") load().then(flush); });
   document.addEventListener("visibilitychange", opened);
-  initSeen.then(load).then(function () { if (B && messaging()) flush(); }).then(soon);
+  initSeen.then(load).then(function (ok) { if (ok && messaging()) flush(); }).then(soon);
+  initSeen.then(showList);
 })();
 </script>
 </body>
